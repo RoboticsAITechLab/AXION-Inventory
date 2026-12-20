@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Axion.Interop/Axion.Interop.csproj" />
+  <Project Path="Axion.Services/Axion.Services.csproj" />
+  <Project Path="Axion.Desktop/Axion.Desktop.csproj" />
+</Solution>

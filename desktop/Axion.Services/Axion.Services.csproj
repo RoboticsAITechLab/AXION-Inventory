@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Axion.Services</RootNamespace>
+    <AssemblyName>Axion.Services</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Axion.Interop\Axion.Interop.csproj" />
+  </ItemGroup>
+</Project>

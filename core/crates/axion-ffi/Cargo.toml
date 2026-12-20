@@ -1,0 +1,17 @@
+[package]
+name = "axion-ffi"
+description = "Versioned C ABI boundary exposing the AXION Inventory Rust core to .NET."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "axion_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+axion-domain = { path = "../axion-domain" }
+
+[lints]
+workspace = true

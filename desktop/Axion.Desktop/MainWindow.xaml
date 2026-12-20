@@ -1,0 +1,20 @@
+<Window x:Class="Axion.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AXION Inventory — Foundation Shell"
+        Height="420"
+        Width="720"
+        WindowStartupLocation="CenterScreen">
+  <Grid Margin="24">
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock Text="AXION Inventory"
+                 FontSize="28"
+                 FontWeight="SemiBold"
+                 HorizontalAlignment="Center" />
+      <TextBlock Text="Phase 0 Engineering Foundation Shell (No Business Features Implemented)"
+                 Margin="0,8,0,0"
+                 Foreground="#555555"
+                 HorizontalAlignment="Center" />
+    </StackPanel>
+  </Grid>
+</Window>

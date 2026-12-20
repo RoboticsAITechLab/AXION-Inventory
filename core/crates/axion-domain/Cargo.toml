@@ -1,0 +1,10 @@
+[package]
+name = "axion-domain"
+description = "Pure domain core and invariants for AXION Inventory (Phase 0 foundation)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

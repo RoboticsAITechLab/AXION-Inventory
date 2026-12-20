@@ -1,0 +1,68 @@
+# ==============================================================================
+# AXION Inventory — .gitignore
+# ==============================================================================
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vs/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# .NET Build Outputs
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+TestResults/
+*.nupkg
+*.snupkg
+publish/
+
+# Rust Build Outputs
+/core/target/
+/cloud/target/
+**/target/
+
+# Local Databases & Runtime Data (NEVER commit merchant data)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.bak
+
+# Secrets, Keys, Certificates & Environment Files
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+*.cer
+*.lic
+*.secrets.json
+appsettings.Local.json
+appsettings.*.local.json
+
+# Packaging / Installer Artifacts
+*.exe
+*.msi
+*.msix
+*.msixbundle
+*.appx
+*.zip
+!docs/**/*.zip
