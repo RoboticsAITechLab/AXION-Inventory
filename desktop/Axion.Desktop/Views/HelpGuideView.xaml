@@ -1,0 +1,83 @@
+<UserControl x:Class="Axion.Desktop.Views.HelpGuideView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+  <DockPanel Margin="24,18,24,18" LastChildFill="True">
+    <!-- Header & Live Search -->
+    <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Padding="16" Margin="0,0,0,14">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="280" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0">
+          <TextBlock Text="AXION Inventory — User Guide &amp; Field Reference" FontSize="16" FontWeight="Bold" />
+          <TextBlock Text="Step-by-step instructions and real examples for every module &amp; input field (100% offline)."
+                     Style="{StaticResource CaptionTextStyle}" Margin="0,2,0,0" />
+        </StackPanel>
+        <TextBox Grid.Column="1" VerticalAlignment="Center"
+                 Style="{StaticResource AxionTextBoxStyle}"
+                 Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                 ToolTip="Search module, field name, or example (e.g. Barcode, SKU, GST, Password)" />
+      </Grid>
+    </Border>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="250" />
+        <ColumnDefinition Width="14" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Topic List -->
+      <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="8">
+        <ListBox ItemsSource="{Binding FilteredTopics}"
+                 SelectedItem="{Binding SelectedTopic}"
+                 DisplayMemberPath="ModuleName"
+                 BorderThickness="0"
+                 Background="Transparent"
+                 Foreground="{DynamicResource TextPrimaryBrush}"
+                 FontSize="13" />
+      </Border>
+
+      <!-- Topic Detail: Summary + Steps + Field Reference Table -->
+      <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+          <Border Style="{StaticResource CardStyle}" Padding="18" Margin="0,0,0,12">
+            <StackPanel>
+              <TextBlock Text="{Binding SelectedTopic.ModuleName}" FontSize="18" FontWeight="Bold" />
+              <TextBlock Text="{Binding SelectedTopic.Summary}" Style="{StaticResource CaptionTextStyle}"
+                         FontSize="13" TextWrapping="Wrap" Margin="0,4,0,14" />
+
+              <TextBlock Text="How to Use (Step-by-Step)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" />
+              <ItemsControl ItemsSource="{Binding CurrentSteps}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,6"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource CardStyle}" Padding="0">
+            <DockPanel>
+              <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="16,12">
+                <TextBlock Text="Field Guide — What to Enter &amp; Examples" FontSize="14" FontWeight="SemiBold" />
+              </Border>
+              <DataGrid ItemsSource="{Binding CurrentFields}" Style="{StaticResource AxionDataGridStyle}" BorderThickness="0">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Field" Binding="{Binding FieldName}" Width="160" />
+                  <DataGridTextColumn Header="Kya Aayega (Purpose)" Binding="{Binding Purpose}" Width="1.3*" />
+                  <DataGridTextColumn Header="Example (Ex.)" Binding="{Binding Example}" Width="1.1*" />
+                  <DataGridTextColumn Header="Rule / Tip" Binding="{Binding RuleOrTip}" Width="1.3*" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </DockPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

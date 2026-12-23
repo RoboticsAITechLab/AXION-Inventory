@@ -23,12 +23,16 @@
       <TabItem Header="Warehouses &amp; Allocation">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
-            <WrapPanel>
-              <TextBox Width="90" Margin="0,0,8,4" Text="{Binding NewWhCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Code (e.g. BR-1)" />
-              <TextBox Width="180" Margin="0,0,8,4" Text="{Binding NewWhName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Warehouse Name" />
-              <TextBox Width="200" Margin="0,0,8,4" Text="{Binding NewWhAddress, UpdateSourceTrigger=PropertyChanged}" ToolTip="Address (optional)" />
-              <Button Content="Add Warehouse" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateWarehouseCommand}" />
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel>
+                <TextBox Width="90" Margin="0,0,8,4" Text="{Binding NewWhCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Warehouse Code — Ex: BR-1, GODOWN-A" />
+                <TextBox Width="180" Margin="0,0,8,4" Text="{Binding NewWhName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Warehouse Name — Ex: Branch Store Andheri" />
+                <TextBox Width="200" Margin="0,0,8,4" Text="{Binding NewWhAddress, UpdateSourceTrigger=PropertyChanged}" ToolTip="Address (optional) — Ex: Shop 12, Main Market" />
+                <Button Content="Add Warehouse" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateWarehouseCommand}" />
+              </WrapPanel>
+              <TextBlock Text="Tip — Code (Ex: BR-1)  |  Name (Ex: Branch Store)  |  Address (optional, Ex: Main Market Road)"
+                         Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,0" />
+            </StackPanel>
           </Border>
           <Grid>
             <Grid.ColumnDefinitions>
@@ -60,15 +64,19 @@
       <TabItem Header="Transfers">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
-            <WrapPanel>
-              <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding Warehouses}" SelectedItem="{Binding FromWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="From Warehouse" />
-              <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding Warehouses}" SelectedItem="{Binding ToWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="To Warehouse" />
-              <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" DisplayMemberPath="Name" ToolTip="Product" />
-              <TextBox Width="85" Margin="0,0,8,4" Text="{Binding TransferQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity" />
-              <TextBox Width="85" Margin="0,0,8,4" Text="{Binding TransferBin, UpdateSourceTrigger=PropertyChanged}" ToolTip="Bin (optional)" />
-              <Button Content="Allocate" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Command="{Binding AllocateStockCommand}" />
-              <Button Content="Transfer Stock" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding TransferStockCommand}" />
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel>
+                <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding Warehouses}" SelectedItem="{Binding FromWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="From Warehouse (source) — Ex: MAIN" />
+                <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding Warehouses}" SelectedItem="{Binding ToWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="To Warehouse (destination) — Ex: BR-1" />
+                <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" DisplayMemberPath="Name" ToolTip="Select product to allocate or transfer" />
+                <TextBox Width="85" Margin="0,0,8,4" Text="{Binding TransferQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity — Ex: 10 or 2.5000" />
+                <TextBox Width="85" Margin="0,0,8,4" Text="{Binding TransferBin, UpdateSourceTrigger=PropertyChanged}" ToolTip="Bin / Shelf (optional) — Ex: A-01" />
+                <Button Content="Allocate" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Command="{Binding AllocateStockCommand}" />
+                <Button Content="Transfer Stock" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding TransferStockCommand}" />
+              </WrapPanel>
+              <TextBlock Text="Tip — Qty (Ex: 10 or 2.5000)  |  Bin (optional, Ex: A-01, RACK-3)  |  Allocate sets stock in From-Warehouse; Transfer moves From → To"
+                         Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,0" />
+            </StackPanel>
           </Border>
           <DataGrid ItemsSource="{Binding Transfers}" Style="{StaticResource AxionDataGridStyle}">
             <DataGrid.Columns>
@@ -88,14 +96,18 @@
       <TabItem Header="Stock Verification">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
-            <WrapPanel>
-              <TextBox Width="180" Margin="0,0,8,4" Text="{Binding NewVerificationNotes, UpdateSourceTrigger=PropertyChanged}" ToolTip="Count session notes" />
-              <Button Content="New Count Session" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,14,4" Command="{Binding CreateVerificationCommand}" />
-              <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" DisplayMemberPath="Name" />
-              <TextBox Width="85" Margin="0,0,8,4" Text="{Binding CountedQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Counted Qty" />
-              <Button Content="Record Count" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Command="{Binding RecordCountCommand}" />
-              <Button Content="Post Adjustments" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding PostVerificationCommand}" />
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel>
+                <TextBox Width="180" Margin="0,0,8,4" Text="{Binding NewVerificationNotes, UpdateSourceTrigger=PropertyChanged}" ToolTip="Session Notes — Ex: Monthly physical count" />
+                <Button Content="New Count Session" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,14,4" Command="{Binding CreateVerificationCommand}" />
+                <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" DisplayMemberPath="Name" ToolTip="Select counted product" />
+                <TextBox Width="85" Margin="0,0,8,4" Text="{Binding CountedQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Actual physical count — Ex: 9.5000" />
+                <Button Content="Record Count" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Command="{Binding RecordCountCommand}" />
+                <Button Content="Post Adjustments" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding PostVerificationCommand}" />
+              </WrapPanel>
+              <TextBlock Text="Tip — Step 1: New Count Session (Ex: Dec Audit) → Step 2: Enter physical Counted Qty (Ex: 9) → Step 3: Post Adjustments to ledger"
+                         Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,0" />
+            </StackPanel>
           </Border>
           <Grid>
             <Grid.ColumnDefinitions>

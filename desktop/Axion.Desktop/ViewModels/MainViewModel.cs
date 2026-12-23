@@ -30,6 +30,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly SecurityViewModel _security;
     private readonly DataProtectionViewModel _dataProtection;
     private readonly OperationsViewModel _operations;
+    private readonly HelpGuideViewModel _helpGuide = new();
     private readonly SettingsViewModel _settings;
 
     [ObservableProperty]
@@ -116,11 +117,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             "Accounting" => _accounting,
             "Security" => _security,
             "DataProtection" => _dataProtection,
-            "Help" => new PlaceholderPageViewModel(
-                "Help & Support",
-                "Offline-first documentation and diagnostic information",
-                "Phase 2 Foundation",
-                "AXION Inventory operates offline-first with local SQLite owned exclusively by Rust. Check Settings for native runtime diagnostics."),
+            "Help" => _helpGuide,
             _ => _dashboard
         };
     }

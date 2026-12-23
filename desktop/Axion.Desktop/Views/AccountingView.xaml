@@ -87,11 +87,15 @@
       <TabItem Header="Chart of Accounts">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
-            <StackPanel Orientation="Horizontal">
-              <TextBox Width="90" Margin="0,0,8,0" Text="{Binding NewAccountCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Code (e.g. 5500)" />
-              <TextBox Width="220" Margin="0,0,8,0" Text="{Binding NewAccountName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Account Name" />
-              <ComboBox Width="130" Margin="0,0,8,0" ItemsSource="{Binding AccountTypes}" SelectedItem="{Binding NewAccountType}" />
-              <Button Content="Add Account" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateAccountCommand}" />
+            <StackPanel>
+              <StackPanel Orientation="Horizontal">
+                <TextBox Width="90" Margin="0,0,8,0" Text="{Binding NewAccountCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Account Code — Ex: 5500 (1xxx Asset, 2xxx Liability, 3xxx Equity, 4xxx Revenue, 5xxx Expense)" />
+                <TextBox Width="220" Margin="0,0,8,0" Text="{Binding NewAccountName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Account Name — Ex: Packaging Material" />
+                <ComboBox Width="130" Margin="0,0,8,0" ItemsSource="{Binding AccountTypes}" SelectedItem="{Binding NewAccountType}" ToolTip="Type — ASSET, LIABILITY, EQUITY, REVENUE, or EXPENSE" />
+                <Button Content="Add Account" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateAccountCommand}" />
+              </StackPanel>
+              <TextBlock Text="Tip — Code (Ex: 5500)  |  Name (Ex: Packaging Material)  |  Type (Ex: EXPENSE)  — Full guide in Help &amp; Support"
+                         Style="{StaticResource CaptionTextStyle}" Margin="0,5,0,0" />
             </StackPanel>
           </Border>
           <DataGrid ItemsSource="{Binding Accounts}" Style="{StaticResource AxionDataGridStyle}">

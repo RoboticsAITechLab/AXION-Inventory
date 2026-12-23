@@ -65,15 +65,19 @@
       <TabItem Header="Backups">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
-            <WrapPanel>
-              <ComboBox Width="100" Margin="0,0,8,4" ItemsSource="{Binding BackupTypes}" SelectedItem="{Binding SelectedBackupType}" />
-              <TextBox Width="260" Margin="0,0,8,4" Text="{Binding DestinationDir, UpdateSourceTrigger=PropertyChanged}" ToolTip="Backup destination folder" />
-              <PasswordBox x:Name="BackupPassphraseBox" Width="170" Margin="0,0,8,4" Padding="6,4" ToolTip="Optional AES-256-GCM passphrase (8+ chars)" />
-              <Button Content="Create Backup" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,4" Click="OnCreateBackupClick" />
-              <Button Content="Verify L1" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Click="OnVerifyL1Click" />
-              <Button Content="Verify L2" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Click="OnVerifyL2Click" />
-              <Button Content="Delete" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,0,4" Command="{Binding DeleteSelectedBackupCommand}" />
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel>
+                <ComboBox Width="100" Margin="0,0,8,4" ItemsSource="{Binding BackupTypes}" SelectedItem="{Binding SelectedBackupType}" ToolTip="Backup Type — FULL or MANUAL" />
+                <TextBox Width="260" Margin="0,0,8,4" Text="{Binding DestinationDir, UpdateSourceTrigger=PropertyChanged}" ToolTip="Destination folder — Ex: D:\AXION-Backups or USB drive" />
+                <PasswordBox x:Name="BackupPassphraseBox" Width="170" Margin="0,0,8,4" Padding="6,4" ToolTip="Optional AES-256-GCM passphrase (8+ chars) — Ex: BackupKey#2026" />
+                <Button Content="Create Backup" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,4" Click="OnCreateBackupClick" />
+                <Button Content="Verify L1" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Click="OnVerifyL1Click" />
+                <Button Content="Verify L2" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Click="OnVerifyL2Click" />
+                <Button Content="Delete" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,0,4" Command="{Binding DeleteSelectedBackupCommand}" />
+              </WrapPanel>
+              <TextBlock Text="Tip — Folder (Ex: D:\AXION-Backups)  |  Passphrase (optional, Ex: BackupKey#2026; NOT stored anywhere, remember it to restore!)  |  Verify L1 = checksum, Verify L2 = full decrypt &amp; DB check"
+                         Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,0" />
+            </StackPanel>
           </Border>
           <DataGrid ItemsSource="{Binding Backups}" SelectedItem="{Binding SelectedBackup}" Style="{StaticResource AxionDataGridStyle}">
             <DataGrid.Columns>

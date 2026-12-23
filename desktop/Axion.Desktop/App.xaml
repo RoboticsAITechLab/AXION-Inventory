@@ -55,6 +55,9 @@
       <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
         <views:SettingsView />
       </DataTemplate>
+      <DataTemplate DataType="{x:Type vm:HelpGuideViewModel}">
+        <views:HelpGuideView />
+      </DataTemplate>
       <DataTemplate DataType="{x:Type vm:PlaceholderPageViewModel}">
         <views:PlaceholderPageView />
       </DataTemplate>
