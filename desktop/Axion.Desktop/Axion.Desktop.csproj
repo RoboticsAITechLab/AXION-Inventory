@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <ProjectReference Include="..\Axion.Services\Axion.Services.csproj" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,184 @@
+using System.Text.Json.Serialization;
+
+namespace Axion.Services;
+
+public sealed record SupplierDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("supplier_code")] string? SupplierCode,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("contact_name")] string? ContactName,
+    [property: JsonPropertyName("phone")] string? Phone,
+    [property: JsonPropertyName("email")] string? Email,
+    [property: JsonPropertyName("is_active")] bool IsActive,
+    [property: JsonPropertyName("outstanding_minor")] long OutstandingMinor)
+{
+    public string FormattedOutstanding => $"{OutstandingMinor / 100.0m:F2}";
+}
+
+public sealed record CustomerDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("customer_code")] string? CustomerCode,
+    [property: JsonPropertyName("customer_type")] string CustomerType,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("phone")] string? Phone,
+    [property: JsonPropertyName("email")] string? Email,
+    [property: JsonPropertyName("credit_limit_minor")] long CreditLimitMinor,
+    [property: JsonPropertyName("is_active")] bool IsActive,
+    [property: JsonPropertyName("outstanding_minor")] long OutstandingMinor)
+{
+    public string FormattedCreditLimit => $"{CreditLimitMinor / 100.0m:F2}";
+    public string FormattedOutstanding => $"{OutstandingMinor / 100.0m:F2}";
+}
+
+public sealed record PurchaseOrderDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("supplier_name")] string SupplierName,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("total_minor")] long TotalMinor,
+    [property: JsonPropertyName("created_at")] long CreatedAt)
+{
+    public string FormattedTotal => $"{CurrencyCode} {TotalMinor / 100.0m:F2}";
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAt).ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+}
+
+public sealed record SalesOrderDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("customer_name")] string? CustomerName,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("total_minor")] long TotalMinor,
+    [property: JsonPropertyName("created_at")] long CreatedAt)
+{
+    public string CustomerDisplay => CustomerName ?? "Walk-in";
+    public string FormattedTotal => $"{CurrencyCode} {TotalMinor / 100.0m:F2}";
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAt).ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+}
+
+public sealed record SalesInvoiceDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("customer_name")] string? CustomerName,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("total_minor")] long TotalMinor,
+    [property: JsonPropertyName("paid_minor")] long PaidMinor,
+    [property: JsonPropertyName("created_at")] long CreatedAt)
+{
+    public string CustomerDisplay => CustomerName ?? "Walk-in";
+    public string FormattedTotal => $"{CurrencyCode} {TotalMinor / 100.0m:F2}";
+    public string FormattedPaid => $"{CurrencyCode} {PaidMinor / 100.0m:F2}";
+    public string FormattedDue => $"{CurrencyCode} {Math.Max(0, TotalMinor - PaidMinor) / 100.0m:F2}";
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAt).ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+}
+
+public sealed record CreatedDocDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("total_minor")] long TotalMinor);
+
+public sealed record PoItemDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("product_id")] string ProductId,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("sku")] string Sku,
+    [property: JsonPropertyName("ordered_scaled")] long OrderedScaled,
+    [property: JsonPropertyName("received_scaled")] long ReceivedScaled,
+    [property: JsonPropertyName("unit_cost_minor")] long UnitCostMinor)
+{
+    public long RemainingScaled => Math.Max(0, OrderedScaled - ReceivedScaled);
+}
+
+public sealed record SoItemDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("product_id")] string ProductId,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("sku")] string Sku,
+    [property: JsonPropertyName("ordered_scaled")] long OrderedScaled,
+    [property: JsonPropertyName("fulfilled_scaled")] long FulfilledScaled,
+    [property: JsonPropertyName("unit_price_minor")] long UnitPriceMinor)
+{
+    public long RemainingScaled => Math.Max(0, OrderedScaled - FulfilledScaled);
+}
+
+public sealed record RequisitionDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("justification")] string? Justification,
+    [property: JsonPropertyName("created_at")] long CreatedAt)
+{
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAt).ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+}
+
+public sealed record GrnItemDto(
+    [property: JsonPropertyName("grn_id")] string GrnId,
+    [property: JsonPropertyName("grn_number")] string GrnNumber,
+    [property: JsonPropertyName("grn_item_id")] string GrnItemId,
+    [property: JsonPropertyName("product_id")] string ProductId,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("accepted_scaled")] long AcceptedScaled,
+    [property: JsonPropertyName("returned_scaled")] long ReturnedScaled)
+{
+    public long EligibleReturnScaled => Math.Max(0, AcceptedScaled - ReturnedScaled);
+    public string AcceptedDisplay => $"{AcceptedScaled / 10_000.0m:0.####}";
+    public string ReturnedDisplay => $"{ReturnedScaled / 10_000.0m:0.####}";
+    public string EligibleDisplay => $"{EligibleReturnScaled / 10_000.0m:0.####}";
+}
+
+public sealed record PurchaseInvoiceDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("supplier_invoice_no")] string SupplierInvoiceNo,
+    [property: JsonPropertyName("supplier_name")] string SupplierName,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("match_status")] string MatchStatus,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("total_minor")] long TotalMinor,
+    [property: JsonPropertyName("paid_minor")] long PaidMinor)
+{
+    public string FormattedTotal => $"{CurrencyCode} {TotalMinor / 100.0m:F2}";
+}
+
+public sealed record SalesReturnDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("quantity_scaled")] long QuantityScaled,
+    [property: JsonPropertyName("refund_minor")] long RefundMinor,
+    [property: JsonPropertyName("restocked")] bool Restocked,
+    [property: JsonPropertyName("reason")] string? Reason,
+    [property: JsonPropertyName("created_at")] long CreatedAt)
+{
+    public string QtyDisplay => $"{QuantityScaled / 10_000.0m:0.####}";
+    public string RefundDisplay => $"{RefundMinor / 100.0m:F2}";
+    public string RestockedDisplay => Restocked ? "Yes" : "No";
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAt).ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+}
+
+public sealed record BackupReportDto(
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("size_bytes")] ulong SizeBytes,
+    [property: JsonPropertyName("sha256")] string Sha256);
+
+public sealed record ReportsSummaryDto(
+    [property: JsonPropertyName("total_sales_orders")] long TotalSalesOrders,
+    [property: JsonPropertyName("total_invoiced_minor")] long TotalInvoicedMinor,
+    [property: JsonPropertyName("total_collected_minor")] long TotalCollectedMinor,
+    [property: JsonPropertyName("total_due_minor")] long TotalDueMinor,
+    [property: JsonPropertyName("total_purchase_orders")] long TotalPurchaseOrders,
+    [property: JsonPropertyName("total_purchase_spend_minor")] long TotalPurchaseSpendMinor,
+    [property: JsonPropertyName("total_returns_count")] long TotalReturnsCount,
+    [property: JsonPropertyName("total_refunded_minor")] long TotalRefundedMinor,
+    [property: JsonPropertyName("active_products")] long ActiveProducts,
+    [property: JsonPropertyName("low_stock_products")] long LowStockProducts,
+    [property: JsonPropertyName("out_of_stock_products")] long OutOfStockProducts)
+{
+    public string InvoicedDisplay => $"INR {TotalInvoicedMinor / 100.0m:F2}";
+    public string CollectedDisplay => $"INR {TotalCollectedMinor / 100.0m:F2}";
+    public string DueDisplay => $"INR {TotalDueMinor / 100.0m:F2}";
+    public string SpendDisplay => $"INR {TotalPurchaseSpendMinor / 100.0m:F2}";
+    public string RefundedDisplay => $"INR {TotalRefundedMinor / 100.0m:F2}";
+}

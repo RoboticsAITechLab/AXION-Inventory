@@ -1,7 +1,24 @@
-//! Pure domain foundation crate for AXION Inventory.
+//! Pure domain core and invariants for AXION Inventory.
 //!
-//! Phase 0 defines only core identity and ABI contract constants.
-//! No business features or persistence logic belong in this phase.
+//! Contains exact integer monetary arithmetic, fixed-point quantity handling,
+//! offline UUIDv7 identifiers, UTC timestamps, and immutable stock ledger types.
+
+pub mod accounting;
+pub mod catalog;
+pub mod commerce;
+pub mod error;
+pub mod ids;
+pub mod inventory;
+pub mod ledger;
+pub mod money;
+pub mod quantity;
+pub mod security;
+
+pub use error::DomainError;
+pub use ids::{EntityId, UtcTimestamp};
+pub use ledger::MovementType;
+pub use money::{Currency, Money, RoundingMode};
+pub use quantity::{QUANTITY_SCALE, Quantity};
 
 /// Semantic identifier of the core engine.
 pub const CORE_ENGINE_NAME: &str = "axion-core";

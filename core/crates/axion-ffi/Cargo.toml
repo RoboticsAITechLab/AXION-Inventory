@@ -12,6 +12,12 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 axion-domain = { path = "../axion-domain" }
+axion-storage = { path = "../axion-storage" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true

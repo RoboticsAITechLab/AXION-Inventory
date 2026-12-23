@@ -1,0 +1,87 @@
+//! SQLite storage engine for AXION Inventory.
+//!
+//! Rust (`axion-storage`) is the sole owner of the local SQLite database.
+//! Provides WAL connection management, `BEGIN IMMEDIATE` transactions,
+//! checksummed schema migrations, immutable stock ledger helpers, and
+//! WAL-aware verified backup/restore primitives.
+
+pub mod accounting;
+pub mod backup;
+pub mod catalog;
+pub mod commerce;
+pub mod connection;
+pub mod dataprotection;
+pub mod error;
+pub mod inventory;
+pub mod ledger;
+pub mod migrations;
+pub mod security;
+
+pub use accounting::{
+    AccountRecord, AccountingPeriodRecord, AgingInvoiceRow, AgingReport, BalanceSheetReport,
+    BankAccountView, BankStatementLineInput, BankStatementLineView, BiDashboardSummary,
+    CashFlowReport, ExpenseRecord, GeneralLedgerReport, GeneralLedgerRow, JournalEntrySummary,
+    JournalLineDetail, JournalLineInput, ProductValuationRow, ProfitAndLossReport, StatementLine,
+    TrialBalanceReport, TrialBalanceRow, archive_account, create_account, create_accounting_period,
+    create_and_post_expense, create_and_post_journal, get_ap_aging, get_ar_aging,
+    get_balance_sheet, get_bi_dashboard_summary, get_cash_flow_statement, get_general_ledger,
+    get_inventory_valuation_summary, get_journal_entry_lines, get_profit_and_loss,
+    get_trial_balance, import_bank_statement_lines, list_accounting_periods, list_accounts,
+    list_bank_accounts, list_bank_statement_lines, list_expenses, list_journal_entries,
+    match_bank_statement_line, record_cash_bank_transfer, reverse_journal_entry,
+    seed_default_accounts, set_accounting_period_status,
+};
+pub use backup::{
+    BackupReport, create_verified_backup, restore_verified_backup, verify_backup_file,
+};
+pub use catalog::{
+    BrandRecord, BusinessContext, CategoryRecord, CreateProductInput, DEFAULT_UNITS, ProductPage,
+    ProductQuery, ProductRecord, ProductSortField, ProductStatusFilter, SortDirection, UnitRecord,
+    UpdateProductInput, archive_brand, archive_category, archive_product, create_brand,
+    create_category, create_product, create_unit, ensure_default_business, get_product,
+    list_brands, list_categories, list_products, list_units, update_brand, update_category,
+    update_product,
+};
+pub use commerce::{
+    CustomerRecord, GrnItemSummary, PoItemSummary, PoLineInput, PurchaseInvoiceSummary,
+    PurchaseOrderSummary, RequisitionSummary, SalesInvoiceSummary, SalesOrderSummary,
+    SalesReturnSummary, SoItemSummary, SupplierRecord, archive_supplier, create_customer,
+    create_purchase_invoice, create_purchase_order, create_purchase_return, create_requisition,
+    create_sales_order, create_sales_return, create_supplier, fulfil_sales_order_line,
+    issue_sales_invoice, list_customers, list_grn_items, list_po_items, list_purchase_invoices,
+    list_purchase_orders, list_requisitions, list_sales_invoices, list_sales_orders,
+    list_sales_returns, list_so_items, list_suppliers, receive_po_goods,
+    record_sales_invoice_payment, update_requisition_status,
+};
+pub use connection::{Database, DatabaseConfig, SynchronousMode};
+pub use dataprotection::{
+    BackupManifestRecord, BackupScheduleRecord, DatabaseDiagnosticsReport,
+    MaintenanceHistoryRecord, RecoveryHistoryRecord, StorageStatusReport, VerificationReport,
+    create_managed_backup, decrypt_backup_bytes, delete_managed_backup, encrypt_backup_bytes,
+    get_backup_schedule, get_storage_status, list_backup_manifests, list_maintenance_history,
+    list_recovery_history, restore_managed_backup_to_path, run_database_diagnostics,
+    run_database_optimize, run_wal_checkpoint, save_backup_schedule, verify_managed_backup,
+};
+pub use error::StorageError;
+pub use inventory::{
+    InventoryItemRecord, InventoryMovementInput, InventoryOverview, InventoryPage, InventoryQuery,
+    InventorySortField, MovementHistoryQuery, MovementPage, ProductStockDetail,
+    ReconciliationDiscrepancy, ReconciliationReport, StockMovementView, StockStatusFilter,
+    get_inventory_overview, get_product_stock_detail, list_inventory, list_stock_movements,
+    reconcile_inventory, record_damaged_goods, record_expired_goods, record_opening_stock,
+    record_stock_adjustment, record_stock_in, record_stock_out,
+};
+pub use ledger::{StockMovementEntry, record_stock_movement, sum_ledger_balance};
+pub use migrations::{
+    AppliedMigration, MIGRATIONS, Migration, apply_migrations, compute_checksum,
+    current_schema_version, list_applied_migrations, run_migrations,
+};
+pub use security::{
+    ApprovalRequestRecord, LoginSessionResult, PermissionRecord, SecurityEventRecord,
+    SecurityPolicyRecord, SecurityRoleRecord, SessionSummary, UserRecord, assign_role_to_user,
+    authenticate_user, authorize_session, change_password, create_custom_role, create_user,
+    decide_approval_request, get_security_policy, has_any_user, hash_password,
+    list_approval_requests, list_permissions, list_roles, list_security_events, list_sessions,
+    list_users, revoke_session, seed_default_security, set_role_permissions, set_user_active,
+    setup_initial_owner, submit_approval_request, validate_session_token, verify_password,
+};

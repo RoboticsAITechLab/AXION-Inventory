@@ -1,0 +1,717 @@
+using System.Collections.ObjectModel;
+using Axion.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Axion.Desktop.ViewModels;
+
+public sealed partial class SuppliersViewModel : ObservableObject
+{
+    private readonly CommerceService _commerce;
+    private bool _initialized;
+
+    [ObservableProperty] private string _searchText = string.Empty;
+    [ObservableProperty] private string _newCode = string.Empty;
+    [ObservableProperty] private string _newName = string.Empty;
+    [ObservableProperty] private string _newContact = string.Empty;
+    [ObservableProperty] private string _newPhone = string.Empty;
+    [ObservableProperty] private SupplierDto? _selectedSupplier;
+    [ObservableProperty] private string? _errorMessage;
+    [ObservableProperty] private string? _statusMessage;
+
+    public ObservableCollection<SupplierDto> Suppliers { get; } = [];
+
+    public SuppliersViewModel(CommerceService commerce) => _commerce = commerce;
+
+    public async Task EnsureLoadedAsync()
+    {
+        if (_initialized)
+        {
+            return;
+        }
+        _initialized = true;
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshAsync()
+    {
+        ErrorMessage = null;
+        var res = await _commerce.ListSuppliersAsync(string.IsNullOrWhiteSpace(SearchText) ? null : SearchText);
+        Suppliers.Clear();
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        foreach (var s in res.Data)
+        {
+            Suppliers.Add(s);
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddSupplierAsync()
+    {
+        ErrorMessage = null;
+        var res = await _commerce.CreateSupplierAsync(
+            string.IsNullOrWhiteSpace(NewCode) ? null : NewCode,
+            NewName,
+            string.IsNullOrWhiteSpace(NewContact) ? null : NewContact,
+            string.IsNullOrWhiteSpace(NewPhone) ? null : NewPhone,
+            null);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        NewCode = NewName = NewContact = NewPhone = string.Empty;
+        StatusMessage = "Supplier added.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task ArchiveSelectedAsync()
+    {
+        if (SelectedSupplier is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.ArchiveSupplierAsync(SelectedSupplier.Id);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = "Supplier archived.";
+        await RefreshAsync();
+    }
+}
+
+public sealed partial class CustomersViewModel : ObservableObject
+{
+    private readonly CommerceService _commerce;
+    private bool _initialized;
+
+    [ObservableProperty] private string _searchText = string.Empty;
+    [ObservableProperty] private string _newCode = string.Empty;
+    [ObservableProperty] private string _newName = string.Empty;
+    [ObservableProperty] private string _newPhone = string.Empty;
+    [ObservableProperty] private string _newType = "INDIVIDUAL";
+    [ObservableProperty] private string? _errorMessage;
+    [ObservableProperty] private string? _statusMessage;
+
+    public ObservableCollection<CustomerDto> Customers { get; } = [];
+    public IReadOnlyList<string> CustomerTypes { get; } = ["INDIVIDUAL", "BUSINESS"];
+
+    public CustomersViewModel(CommerceService commerce) => _commerce = commerce;
+
+    public async Task EnsureLoadedAsync()
+    {
+        if (_initialized)
+        {
+            return;
+        }
+        _initialized = true;
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshAsync()
+    {
+        ErrorMessage = null;
+        var res = await _commerce.ListCustomersAsync(string.IsNullOrWhiteSpace(SearchText) ? null : SearchText);
+        Customers.Clear();
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        foreach (var c in res.Data)
+        {
+            Customers.Add(c);
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddCustomerAsync()
+    {
+        ErrorMessage = null;
+        var res = await _commerce.CreateCustomerAsync(
+            string.IsNullOrWhiteSpace(NewCode) ? null : NewCode,
+            NewType,
+            NewName,
+            string.IsNullOrWhiteSpace(NewPhone) ? null : NewPhone,
+            null,
+            0);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        NewCode = NewName = NewPhone = string.Empty;
+        StatusMessage = "Customer added.";
+        await RefreshAsync();
+    }
+}
+
+public sealed partial class PurchasesViewModel : ObservableObject
+{
+    private readonly CommerceService _commerce;
+    private readonly CatalogService _catalog;
+    private bool _initialized;
+
+    [ObservableProperty] private string? _errorMessage;
+    [ObservableProperty] private string? _statusMessage;
+    [ObservableProperty] private string? _selectedSupplierId;
+    [ObservableProperty] private string? _selectedProductId;
+    [ObservableProperty] private string _orderQtyText = "1";
+    [ObservableProperty] private string _unitCostText = "0.00";
+    [ObservableProperty] private string _taxPercentText = "0";
+    [ObservableProperty] private PurchaseOrderDto? _selectedOrder;
+    [ObservableProperty] private string _reqQtyText = "1";
+    [ObservableProperty] private string _reqJustification = string.Empty;
+    [ObservableProperty] private RequisitionDto? _selectedRequisition;
+    [ObservableProperty] private GrnItemDto? _selectedGrnItem;
+    [ObservableProperty] private string _returnQtyText = "1";
+    [ObservableProperty] private string _returnReason = string.Empty;
+    [ObservableProperty] private string _supInvNo = string.Empty;
+    [ObservableProperty] private string _supInvTotalText = "0.00";
+
+    public ObservableCollection<PurchaseOrderDto> Orders { get; } = [];
+    public ObservableCollection<RequisitionDto> Requisitions { get; } = [];
+    public ObservableCollection<GrnItemDto> GrnItems { get; } = [];
+    public ObservableCollection<PurchaseInvoiceDto> PurchaseInvoices { get; } = [];
+    public ObservableCollection<LookupOption> SupplierOptions { get; } = [];
+    public ObservableCollection<LookupOption> ProductOptions { get; } = [];
+
+    public PurchasesViewModel(CommerceService commerce, CatalogService catalog)
+    {
+        _commerce = commerce;
+        _catalog = catalog;
+    }
+
+    public async Task EnsureLoadedAsync()
+    {
+        if (_initialized)
+        {
+            return;
+        }
+        _initialized = true;
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshAsync()
+    {
+        ErrorMessage = null;
+        var supRes = await _commerce.ListSuppliersAsync();
+        SupplierOptions.Clear();
+        if (supRes.IsSuccess && supRes.Data is not null)
+        {
+            foreach (var s in supRes.Data)
+            {
+                SupplierOptions.Add(new LookupOption(s.Id, s.Name));
+            }
+            SelectedSupplierId ??= SupplierOptions.FirstOrDefault()?.Id;
+        }
+
+        var prodRes = await _catalog.ListProductsAsync(null, null, null, "active", "name", "asc", 1, 100);
+        ProductOptions.Clear();
+        if (prodRes.IsSuccess && prodRes.Data is not null)
+        {
+            foreach (var p in prodRes.Data.Items)
+            {
+                ProductOptions.Add(new LookupOption(p.Id, $"{p.Sku} — {p.Name}"));
+            }
+            SelectedProductId ??= ProductOptions.FirstOrDefault()?.Id;
+        }
+
+        var res = await _commerce.ListPurchaseOrdersAsync();
+        Orders.Clear();
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        foreach (var po in res.Data)
+        {
+            Orders.Add(po);
+        }
+
+        var reqRes = await _commerce.ListRequisitionsAsync();
+        Requisitions.Clear();
+        if (reqRes.IsSuccess && reqRes.Data is not null)
+        {
+            foreach (var r in reqRes.Data)
+            {
+                Requisitions.Add(r);
+            }
+        }
+
+        var grnRes = await _commerce.ListGrnItemsAsync();
+        GrnItems.Clear();
+        if (grnRes.IsSuccess && grnRes.Data is not null)
+        {
+            foreach (var g in grnRes.Data)
+            {
+                GrnItems.Add(g);
+            }
+        }
+
+        var pinvRes = await _commerce.ListPurchaseInvoicesAsync();
+        PurchaseInvoices.Clear();
+        if (pinvRes.IsSuccess && pinvRes.Data is not null)
+        {
+            foreach (var p in pinvRes.Data)
+            {
+                PurchaseInvoices.Add(p);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task CreateRequisitionAsync()
+    {
+        ErrorMessage = null;
+        if (string.IsNullOrWhiteSpace(SelectedProductId) || !decimal.TryParse(ReqQtyText, out var q) || q <= 0)
+        {
+            ErrorMessage = "Select a product and enter a valid positive quantity.";
+            return;
+        }
+        var res = await _commerce.CreateRequisitionAsync(SelectedProductId, (long)Math.Round(q * 10_000m), string.IsNullOrWhiteSpace(ReqJustification) ? null : ReqJustification);
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        ReqJustification = string.Empty;
+        StatusMessage = $"Created requisition {res.Data.DocNumber}.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task ApproveRequisitionAsync()
+    {
+        if (SelectedRequisition is null)
+        {
+            return;
+        }
+        var res = await _commerce.UpdateRequisitionStatusAsync(SelectedRequisition.Id, "APPROVED");
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Approved {SelectedRequisition.DocNumber}.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task RejectRequisitionAsync()
+    {
+        if (SelectedRequisition is null)
+        {
+            return;
+        }
+        var res = await _commerce.UpdateRequisitionStatusAsync(SelectedRequisition.Id, "REJECTED");
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Rejected {SelectedRequisition.DocNumber}.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task CreatePurchaseReturnAsync()
+    {
+        if (SelectedGrnItem is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        if (!decimal.TryParse(ReturnQtyText, out var q) || q <= 0 || string.IsNullOrWhiteSpace(ReturnReason))
+        {
+            ErrorMessage = "Enter a valid positive return quantity and reason.";
+            return;
+        }
+        var res = await _commerce.CreatePurchaseReturnAsync(
+            SelectedGrnItem.GrnItemId,
+            (long)Math.Round(q * 10_000m),
+            0,
+            ReturnReason,
+            Guid.NewGuid().ToString("N"));
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        ReturnReason = string.Empty;
+        StatusMessage = $"Recorded purchase return {res.Data}; stock deducted.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task CreatePurchaseInvoiceAsync()
+    {
+        ErrorMessage = null;
+        if (string.IsNullOrWhiteSpace(SelectedSupplierId) || string.IsNullOrWhiteSpace(SupInvNo) ||
+            !decimal.TryParse(SupInvTotalText, out var total) || total < 0)
+        {
+            ErrorMessage = "Select supplier, enter invoice #, and valid total.";
+            return;
+        }
+        var res = await _commerce.CreatePurchaseInvoiceAsync(
+            SelectedSupplierId,
+            SelectedOrder?.Id,
+            SupInvNo,
+            "INR",
+            (long)Math.Round(total * 100m),
+            0);
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        SupInvNo = string.Empty;
+        StatusMessage = $"Recorded {res.Data.DocNumber} — 3-Way Match: {res.Data.MatchStatus}.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task CreateOrderAsync()
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (string.IsNullOrWhiteSpace(SelectedSupplierId) || string.IsNullOrWhiteSpace(SelectedProductId))
+        {
+            ErrorMessage = "Select both a supplier and a product.";
+            return;
+        }
+        if (!decimal.TryParse(OrderQtyText, out var qty) || qty <= 0 ||
+            !decimal.TryParse(UnitCostText, out var cost) || cost < 0 ||
+            !decimal.TryParse(TaxPercentText, out var tax))
+        {
+            ErrorMessage = "Enter valid numeric quantity, cost, and tax %.";
+            return;
+        }
+
+        var res = await _commerce.CreatePurchaseOrderAsync(
+            SelectedSupplierId,
+            "INR",
+            0,
+            null,
+            SelectedProductId,
+            (long)Math.Round(qty * 10_000m),
+            (long)Math.Round(cost * 100m),
+            0,
+            (long)Math.Round(tax * 100m));
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to create purchase order.";
+            return;
+        }
+        StatusMessage = $"Created {res.Data.DocNumber} (Total: INR {res.Data.TotalMinor / 100.0m:F2}).";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task ReceiveFullSelectedOrderAsync()
+    {
+        if (SelectedOrder is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        StatusMessage = null;
+        var itemsRes = await _commerce.ListPoItemsAsync(SelectedOrder.Id);
+        if (!itemsRes.IsSuccess || itemsRes.Data is null || itemsRes.Data.Count == 0)
+        {
+            ErrorMessage = itemsRes.Error?.Message ?? "No items found on selected PO.";
+            return;
+        }
+        var first = itemsRes.Data[0];
+        if (first.RemainingScaled <= 0)
+        {
+            ErrorMessage = "Selected PO is already fully received.";
+            return;
+        }
+        var grnRes = await _commerce.ReceivePoGoodsAsync(
+            SelectedOrder.Id,
+            first.Id,
+            first.ProductId,
+            first.RemainingScaled,
+            0,
+            first.UnitCostMinor,
+            null,
+            Guid.NewGuid().ToString("N"));
+        if (!grnRes.IsSuccess)
+        {
+            ErrorMessage = grnRes.Error?.Message ?? "Failed to receive goods.";
+            return;
+        }
+        StatusMessage = $"Goods received ({grnRes.Data}); stock ledger updated.";
+        await RefreshAsync();
+    }
+}
+
+public sealed partial class SalesViewModel : ObservableObject
+{
+    private readonly CommerceService _commerce;
+    private readonly CatalogService _catalog;
+    private bool _initialized;
+
+    [ObservableProperty] private string? _errorMessage;
+    [ObservableProperty] private string? _statusMessage;
+    [ObservableProperty] private string? _selectedCustomerId;
+    [ObservableProperty] private string? _selectedProductId;
+    [ObservableProperty] private string _orderQtyText = "1";
+    [ObservableProperty] private string _unitPriceText = "0.00";
+    [ObservableProperty] private string _taxPercentText = "0";
+    [ObservableProperty] private SalesOrderDto? _selectedOrder;
+    [ObservableProperty] private SalesInvoiceDto? _selectedInvoice;
+    [ObservableProperty] private string _paymentAmountText = "0.00";
+    [ObservableProperty] private string _paymentMethod = "CASH";
+    [ObservableProperty] private string _returnQtyText = "1";
+    [ObservableProperty] private string _returnRefundText = "0.00";
+    [ObservableProperty] private bool _returnRestock = true;
+    [ObservableProperty] private string _returnReason = string.Empty;
+
+    public ObservableCollection<SalesOrderDto> Orders { get; } = [];
+    public ObservableCollection<SalesInvoiceDto> Invoices { get; } = [];
+    public ObservableCollection<SalesReturnDto> SalesReturns { get; } = [];
+    public ObservableCollection<LookupOption> CustomerOptions { get; } = [];
+    public ObservableCollection<LookupOption> ProductOptions { get; } = [];
+    public IReadOnlyList<string> PaymentMethods { get; } = ["CASH", "WALLET_UPI", "CARD", "BANK_TRANSFER"];
+
+    public SalesViewModel(CommerceService commerce, CatalogService catalog)
+    {
+        _commerce = commerce;
+        _catalog = catalog;
+    }
+
+    public async Task EnsureLoadedAsync()
+    {
+        if (_initialized)
+        {
+            return;
+        }
+        _initialized = true;
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshAsync()
+    {
+        ErrorMessage = null;
+        var custRes = await _commerce.ListCustomersAsync();
+        CustomerOptions.Clear();
+        CustomerOptions.Add(new LookupOption(null, "Walk-in Customer"));
+        if (custRes.IsSuccess && custRes.Data is not null)
+        {
+            foreach (var c in custRes.Data)
+            {
+                CustomerOptions.Add(new LookupOption(c.Id, c.Name));
+            }
+        }
+
+        var prodRes = await _catalog.ListProductsAsync(null, null, null, "active", "name", "asc", 1, 100);
+        ProductOptions.Clear();
+        if (prodRes.IsSuccess && prodRes.Data is not null)
+        {
+            foreach (var p in prodRes.Data.Items)
+            {
+                ProductOptions.Add(new LookupOption(p.Id, $"{p.Sku} — {p.Name}"));
+            }
+            SelectedProductId ??= ProductOptions.FirstOrDefault()?.Id;
+        }
+
+        var soRes = await _commerce.ListSalesOrdersAsync();
+        Orders.Clear();
+        if (soRes.IsSuccess && soRes.Data is not null)
+        {
+            foreach (var so in soRes.Data)
+            {
+                Orders.Add(so);
+            }
+        }
+        else
+        {
+            ErrorMessage = soRes.Error?.Message;
+        }
+
+        var invRes = await _commerce.ListSalesInvoicesAsync();
+        Invoices.Clear();
+        if (invRes.IsSuccess && invRes.Data is not null)
+        {
+            foreach (var inv in invRes.Data)
+            {
+                Invoices.Add(inv);
+            }
+        }
+
+        var retRes = await _commerce.ListSalesReturnsAsync();
+        SalesReturns.Clear();
+        if (retRes.IsSuccess && retRes.Data is not null)
+        {
+            foreach (var r in retRes.Data)
+            {
+                SalesReturns.Add(r);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task RecordSalesReturnAsync()
+    {
+        ErrorMessage = null;
+        if (string.IsNullOrWhiteSpace(SelectedProductId) || !decimal.TryParse(ReturnQtyText, out var q) || q <= 0 ||
+            !decimal.TryParse(ReturnRefundText, out var refund) || refund < 0 || string.IsNullOrWhiteSpace(ReturnReason))
+        {
+            ErrorMessage = "Select product and enter valid qty, refund amount, and reason.";
+            return;
+        }
+        var res = await _commerce.CreateSalesReturnAsync(
+            SelectedProductId,
+            (long)Math.Round(q * 10_000m),
+            (long)Math.Round(refund * 100m),
+            PaymentMethod,
+            ReturnRestock,
+            ReturnReason);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        ReturnReason = string.Empty;
+        StatusMessage = $"Sales return {res.Data} recorded (Restocked: {(ReturnRestock ? "Yes" : "No")}).";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task CreateOrderAsync()
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (string.IsNullOrWhiteSpace(SelectedProductId))
+        {
+            ErrorMessage = "Select a product first.";
+            return;
+        }
+        if (!decimal.TryParse(OrderQtyText, out var qty) || qty <= 0 ||
+            !decimal.TryParse(UnitPriceText, out var price) || price < 0 ||
+            !decimal.TryParse(TaxPercentText, out var tax))
+        {
+            ErrorMessage = "Enter valid numeric quantity, price, and tax %.";
+            return;
+        }
+
+        var res = await _commerce.CreateSalesOrderAsync(
+            SelectedCustomerId,
+            "INR",
+            0,
+            SelectedProductId,
+            (long)Math.Round(qty * 10_000m),
+            (long)Math.Round(price * 100m),
+            0,
+            (long)Math.Round(tax * 100m));
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to create sales order.";
+            return;
+        }
+        StatusMessage = $"Created {res.Data.DocNumber} (Total: INR {res.Data.TotalMinor / 100.0m:F2}). Stock reserved (no movement yet).";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task FulfilSelectedOrderAsync()
+    {
+        if (SelectedOrder is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        StatusMessage = null;
+        var itemsRes = await _commerce.ListSoItemsAsync(SelectedOrder.Id);
+        if (!itemsRes.IsSuccess || itemsRes.Data is null || itemsRes.Data.Count == 0)
+        {
+            ErrorMessage = itemsRes.Error?.Message ?? "No items on selected SO.";
+            return;
+        }
+        var first = itemsRes.Data[0];
+        if (first.RemainingScaled <= 0)
+        {
+            ErrorMessage = "Order is already fulfilled.";
+            return;
+        }
+        var fulRes = await _commerce.FulfilSalesOrderLineAsync(
+            SelectedOrder.Id,
+            first.Id,
+            first.ProductId,
+            first.RemainingScaled,
+            Guid.NewGuid().ToString("N"));
+        if (!fulRes.IsSuccess)
+        {
+            ErrorMessage = fulRes.Error?.Message ?? "Fulfilment failed.";
+            return;
+        }
+        StatusMessage = $"Fulfilled ({fulRes.Data}); stock deducted via ledger.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task IssueInvoiceForSelectedOrderAsync()
+    {
+        if (SelectedOrder is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.IssueSalesInvoiceAsync(
+            null,
+            SelectedOrder.Id,
+            SelectedOrder.CurrencyCode,
+            SelectedOrder.TotalMinor,
+            0);
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to issue invoice.";
+            return;
+        }
+        StatusMessage = $"Issued immutable invoice {res.Data.DocNumber}.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task RecordPaymentAsync()
+    {
+        if (SelectedInvoice is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        if (!decimal.TryParse(PaymentAmountText, out var amount) || amount <= 0)
+        {
+            ErrorMessage = "Enter a valid positive payment amount.";
+            return;
+        }
+        var res = await _commerce.RecordSalesInvoicePaymentAsync(
+            SelectedInvoice.Id,
+            PaymentMethod,
+            SelectedInvoice.CurrencyCode,
+            (long)Math.Round(amount * 100m),
+            null,
+            Guid.NewGuid().ToString("N"));
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message ?? "Payment failed.";
+            return;
+        }
+        StatusMessage = $"Payment recorded. Invoice status: {res.Data}.";
+        await RefreshAsync();
+    }
+}

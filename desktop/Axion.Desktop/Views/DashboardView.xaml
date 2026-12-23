@@ -1,0 +1,247 @@
+<UserControl x:Class="Axion.Desktop.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Axion.Desktop.ViewModels"
+             xmlns:svc="clr-namespace:Axion.Services;assembly=Axion.Services"
+             d:DataContext="{d:DesignInstance Type=vm:DashboardViewModel}"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="24,20">
+      <!-- Top Action Bar -->
+      <DockPanel Margin="0,0,0,18">
+        <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+          <TextBlock Text="Live Inventory Overview" Style="{StaticResource SectionTitleStyle}" FontSize="16" />
+          <TextBlock Text="Real metrics loaded directly from local SQLite through the Rust core engine."
+                     Style="{StaticResource CaptionTextStyle}" Margin="0,2,0,0" />
+        </StackPanel>
+        <Button DockPanel.Dock="Right"
+                Style="{StaticResource SecondaryButtonStyle}"
+                Command="{Binding RefreshCommand}"
+                HorizontalAlignment="Right"
+                AutomationProperties.Name="Refresh dashboard metrics">
+          <StackPanel Orientation="Horizontal">
+            <Path Data="{StaticResource IconRefresh}"
+                  Width="13" Height="13"
+                  Stretch="Uniform"
+                  Stroke="{DynamicResource TextSecondaryBrush}"
+                  StrokeThickness="1.8"
+                  StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round"
+                  Margin="0,0,7,0" />
+            <TextBlock Text="Refresh Data" />
+          </StackPanel>
+        </Button>
+      </DockPanel>
+
+      <!-- Error Banner -->
+      <Border Style="{StaticResource ErrorBannerStyle}"
+              Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
+        <StackPanel Orientation="Horizontal">
+          <Path Data="{StaticResource IconAlert}" Width="14" Height="14" Stretch="Uniform"
+                Stroke="{DynamicResource DangerBrush}" StrokeThickness="1.8" Margin="0,0,8,0" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+
+      <!-- Live KPI Cards with Semantic Accent Strip -->
+      <UniformGrid Columns="5" Margin="0,0,0,18">
+        <Border Style="{StaticResource CardStyle}" Padding="0" Margin="0,0,12,0">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Height="3" Background="{DynamicResource BorderBrushStrong}" CornerRadius="8,8,0,0" />
+            <StackPanel Margin="16,13,16,14">
+              <TextBlock Text="ACTIVE PRODUCTS" Style="{StaticResource KpiLabelStyle}" />
+              <TextBlock Text="{Binding TotalActiveProducts}" Style="{StaticResource KpiValueStyle}" />
+              <TextBlock Text="In catalogue" Style="{StaticResource CaptionTextStyle}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource CardStyle}" Padding="0" Margin="0,0,12,0">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Height="3" Background="{DynamicResource SuccessBrush}" CornerRadius="8,8,0,0" />
+            <StackPanel Margin="16,13,16,14">
+              <TextBlock Text="IN STOCK" Style="{StaticResource KpiLabelStyle}" />
+              <TextBlock Text="{Binding InStockProducts}" Style="{StaticResource KpiValueStyle}" Foreground="{DynamicResource SuccessBrush}" />
+              <TextBlock Text="Above reorder level" Style="{StaticResource CaptionTextStyle}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource CardStyle}" Padding="0" Margin="0,0,12,0">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Height="3" Background="{DynamicResource WarningBrush}" CornerRadius="8,8,0,0" />
+            <StackPanel Margin="16,13,16,14">
+              <TextBlock Text="LOW STOCK" Style="{StaticResource KpiLabelStyle}" />
+              <TextBlock Text="{Binding LowStockProducts}" Style="{StaticResource KpiValueStyle}" Foreground="{DynamicResource WarningBrush}" />
+              <TextBlock Text="At or below reorder" Style="{StaticResource CaptionTextStyle}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource CardStyle}" Padding="0" Margin="0,0,12,0">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Height="3" Background="{DynamicResource DangerBrush}" CornerRadius="8,8,0,0" />
+            <StackPanel Margin="16,13,16,14">
+              <TextBlock Text="OUT OF STOCK" Style="{StaticResource KpiLabelStyle}" />
+              <TextBlock Text="{Binding OutOfStockProducts}" Style="{StaticResource KpiValueStyle}" Foreground="{DynamicResource DangerBrush}" />
+              <TextBlock Text="Zero or negative" Style="{StaticResource CaptionTextStyle}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource CardStyle}" Padding="0">
+          <DockPanel>
+            <Border DockPanel.Dock="Top" Height="3" Background="{DynamicResource AccentBrush}" CornerRadius="8,8,0,0" />
+            <StackPanel Margin="16,13,16,14">
+              <TextBlock Text="LEDGER MOVEMENTS" Style="{StaticResource KpiLabelStyle}" />
+              <TextBlock Text="{Binding TotalMovements}" Style="{StaticResource KpiValueStyle}" Foreground="{DynamicResource AccentBrush}" />
+              <TextBlock Text="Immutable audit rows" Style="{StaticResource CaptionTextStyle}" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </UniformGrid>
+
+      <!-- Main Grid -->
+      <Grid Margin="0,0,0,18">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="1.65*" />
+          <ColumnDefinition Width="16" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Recent Stock Movements (Live) -->
+        <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="0">
+          <StackPanel>
+            <Border BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="16,13">
+              <DockPanel>
+                <TextBlock Text="Recent Stock Movements" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" />
+                <Border DockPanel.Dock="Right" Style="{StaticResource AccentBadgeStyle}" HorizontalAlignment="Right">
+                  <TextBlock Text="Live Ledger" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                </Border>
+              </DockPanel>
+            </Border>
+            <DataGrid ItemsSource="{Binding RecentMovements}"
+                      Style="{StaticResource AxionDataGridStyle}"
+                      BorderThickness="0"
+                      MinHeight="200">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Date / Time" Binding="{Binding TimestampDisplay}" Width="145" />
+                <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="1.4*" />
+                <DataGridTextColumn Header="Type" Binding="{Binding MovementType}" Width="130" />
+                <DataGridTextColumn Header="Change" Binding="{Binding FormattedDelta}" Width="105" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Text="No stock movements recorded yet. Movements posted from Inventory, Purchases, or Sales will appear here."
+                       Padding="16,12"
+                       TextWrapping="Wrap">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource CaptionTextStyle}">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding HasRecentMovements}" Value="False">
+                      <Setter Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+          </StackPanel>
+        </Border>
+
+        <!-- Low-Stock Alerts (Live) -->
+        <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="0">
+          <StackPanel>
+            <Border BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="0,0,0,1" Padding="16,13">
+              <DockPanel>
+                <TextBlock Text="Low-Stock Alerts" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" />
+                <Border DockPanel.Dock="Right" Style="{StaticResource WarningBadgeStyle}" HorizontalAlignment="Right">
+                  <TextBlock Text="Reorder Watch" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}" />
+                </Border>
+              </DockPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding LowStockItems}" Margin="16,6,16,10">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type svc:InventoryItemDto}">
+                  <Border BorderBrush="{DynamicResource BorderBrushSubtle}"
+                          BorderThickness="0,0,0,1"
+                          Padding="0,10">
+                    <DockPanel>
+                      <Border DockPanel.Dock="Right" Style="{StaticResource WarningBadgeStyle}" Margin="8,0,0,0">
+                        <TextBlock Text="{Binding FormattedOnHand}"
+                                   FontWeight="SemiBold"
+                                   FontSize="11.5"
+                                   Typography.NumeralAlignment="Tabular"
+                                   Foreground="{DynamicResource WarningBrush}" />
+                      </Border>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Sku}" Style="{StaticResource MonoTextStyle}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="All active products are currently above their reorder threshold."
+                       FontSize="12"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       Margin="16,6,16,16"
+                       TextWrapping="Wrap">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding HasLowStock}" Value="False">
+                      <Setter Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Honest Module & Valuation Status Cards -->
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="16" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Style="{StaticResource CardStyle}">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,6">
+              <TextBlock Text="Commerce &amp; Accounting" Style="{StaticResource SectionTitleStyle}" />
+              <Border DockPanel.Dock="Right" Style="{StaticResource SuccessBadgeStyle}" HorizontalAlignment="Right">
+                <TextBlock Text="Available" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+              </Border>
+            </DockPanel>
+            <TextBlock Text="Live Sales Orders, Invoices, Purchases, Customers, Suppliers, and the Double-Entry Accounting Ledger are active in the sidebar (Ctrl+4 through Ctrl+9). Use Reports for live financial and collection totals."
+                       Style="{StaticResource CaptionTextStyle}"
+                       FontSize="12"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="2" Style="{StaticResource CardStyle}">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,6">
+              <TextBlock Text="Inventory Valuation" Style="{StaticResource SectionTitleStyle}" />
+              <Border DockPanel.Dock="Right" Style="{StaticResource WarningBadgeStyle}" HorizontalAlignment="Right">
+                <TextBlock Text="Policy Pending" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}" />
+              </Border>
+            </DockPanel>
+            <TextBlock Text="Costing method (FIFO vs Weighted Average) is intentionally pending approval. No estimated inventory valuation is displayed on the dashboard."
+                       Style="{StaticResource CaptionTextStyle}"
+                       FontSize="12"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

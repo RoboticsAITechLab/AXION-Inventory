@@ -1,0 +1,444 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using Axion.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Axion.Desktop.ViewModels;
+
+/// <summary>
+/// ViewModel for Phase 6 Double-Entry Accounting, Financial Statements, AR/AP,
+/// Cash &amp; Bank, Expenses, Periods, and Executive BI.
+/// </summary>
+public sealed partial class AccountingViewModel : ObservableObject
+{
+    private readonly AccountingService _service;
+
+    public ObservableCollection<AccountDto> Accounts { get; } = [];
+    public ObservableCollection<AccountDto> ExpenseAccounts { get; } = [];
+    public ObservableCollection<AccountingPeriodDto> Periods { get; } = [];
+    public ObservableCollection<JournalEntryDto> JournalEntries { get; } = [];
+    public ObservableCollection<GeneralLedgerRowDto> LedgerRows { get; } = [];
+    public ObservableCollection<TrialBalanceRowDto> TrialBalanceRows { get; } = [];
+    public ObservableCollection<StatementLineDto> RevenueLines { get; } = [];
+    public ObservableCollection<StatementLineDto> ExpenseLines { get; } = [];
+    public ObservableCollection<StatementLineDto> AssetLines { get; } = [];
+    public ObservableCollection<StatementLineDto> LiabilityLines { get; } = [];
+    public ObservableCollection<StatementLineDto> EquityLines { get; } = [];
+    public ObservableCollection<AgingInvoiceRowDto> ArAgingRows { get; } = [];
+    public ObservableCollection<AgingInvoiceRowDto> ApAgingRows { get; } = [];
+    public ObservableCollection<BankAccountDto> BankAccounts { get; } = [];
+    public ObservableCollection<ExpenseDto> Expenses { get; } = [];
+
+    [ObservableProperty] private string _statusMessage = "Ready";
+    [ObservableProperty] private bool _isBusy;
+
+    // BI KPIs
+    [ObservableProperty] private string _salesInvoicedDisplay = "₹0.00";
+    [ObservableProperty] private string _arOutstandingDisplay = "₹0.00";
+    [ObservableProperty] private string _apOutstandingDisplay = "₹0.00";
+    [ObservableProperty] private string _expensesTotalDisplay = "₹0.00";
+    [ObservableProperty] private string _netProfitDisplay = "₹0.00";
+    [ObservableProperty] private string _cashBankTotalDisplay = "₹0.00";
+    [ObservableProperty] private string _postedJournalCount = "0";
+    [ObservableProperty] private string _openPeriodCount = "0";
+
+    // Statements KPIs
+    [ObservableProperty] private string _trialBalanceStatus = "—";
+    [ObservableProperty] private string _trialBalanceTotals = "₹0.00 / ₹0.00";
+    [ObservableProperty] private string _balanceSheetStatus = "—";
+    [ObservableProperty] private string _pnlRevenueDisplay = "₹0.00";
+    [ObservableProperty] private string _pnlExpenseDisplay = "₹0.00";
+    [ObservableProperty] private string _pnlNetDisplay = "₹0.00";
+    [ObservableProperty] private string _bsAssetsDisplay = "₹0.00";
+    [ObservableProperty] private string _bsLiabilitiesEquityDisplay = "₹0.00";
+
+    // New account form
+    [ObservableProperty] private string _newAccountCode = "";
+    [ObservableProperty] private string _newAccountName = "";
+    [ObservableProperty] private string _newAccountType = "EXPENSE";
+    public string[] AccountTypes { get; } = ["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"];
+
+    // Quick journal form
+    [ObservableProperty] private AccountDto? _journalDebitAccount;
+    [ObservableProperty] private AccountDto? _journalCreditAccount;
+    [ObservableProperty] private string _journalAmountText = "";
+    [ObservableProperty] private string _journalDescription = "";
+    [ObservableProperty] private JournalEntryDto? _selectedJournal;
+
+    // General ledger selector
+    [ObservableProperty] private AccountDto? _selectedLedgerAccount;
+    [ObservableProperty] private string _ledgerClosingDisplay = "₹0.00";
+
+    // Quick expense form
+    [ObservableProperty] private AccountDto? _selectedExpenseAccount;
+    [ObservableProperty] private AccountDto? _selectedExpensePaymentAccount;
+    [ObservableProperty] private string _expenseDescription = "";
+    [ObservableProperty] private string _expenseAmountText = "";
+    [ObservableProperty] private string _expenseTaxText = "0";
+
+    // Transfer form
+    [ObservableProperty] private BankAccountDto? _transferFromAccount;
+    [ObservableProperty] private BankAccountDto? _transferToAccount;
+    [ObservableProperty] private string _transferAmountText = "";
+    [ObservableProperty] private string _transferDescription = "Cash / Bank Transfer";
+
+    public AccountingViewModel(AccountingService service)
+    {
+        _service = service;
+        _ = RefreshAllAsync();
+    }
+
+    private static bool TryParseMinor(string text, out long minor)
+    {
+        minor = 0;
+        if (decimal.TryParse(text.Trim(), NumberStyles.Number, CultureInfo.InvariantCulture, out var amount) && amount >= 0)
+        {
+            minor = (long)Math.Round(amount * 100m, MidpointRounding.AwayFromZero);
+            return true;
+        }
+        return false;
+    }
+
+    [RelayCommand]
+    private async Task RefreshAllAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            var biTask = _service.GetBiSummaryAsync();
+            var acctTask = _service.ListAccountsAsync();
+            var jeTask = _service.ListJournalEntriesAsync();
+            var tbTask = _service.GetTrialBalanceAsync();
+            var pnlTask = _service.GetProfitAndLossAsync();
+            var bsTask = _service.GetBalanceSheetAsync();
+            var arTask = _service.GetArAgingAsync();
+            var apTask = _service.GetApAgingAsync();
+            var bankTask = _service.ListBankAccountsAsync();
+            var expTask = _service.ListExpensesAsync();
+            var periodTask = _service.ListPeriodsAsync();
+
+            await Task.WhenAll(biTask, acctTask, jeTask, tbTask, pnlTask, bsTask, arTask, apTask, bankTask, expTask, periodTask);
+
+            var biRes = await biTask;
+            if (biRes.IsSuccess && biRes.Data is { } bi)
+            {
+                SalesInvoicedDisplay = AccountingFormat.Money(bi.TotalSalesInvoicedMinor);
+                ArOutstandingDisplay = AccountingFormat.Money(bi.TotalArOutstandingMinor);
+                ApOutstandingDisplay = AccountingFormat.Money(bi.TotalApOutstandingMinor);
+                ExpensesTotalDisplay = AccountingFormat.Money(bi.TotalExpensesMinor);
+                NetProfitDisplay = AccountingFormat.Money(bi.NetProfitMinor);
+                CashBankTotalDisplay = AccountingFormat.Money(bi.TotalCashBankMinor);
+                PostedJournalCount = bi.PostedJournalCount.ToString(CultureInfo.InvariantCulture);
+                OpenPeriodCount = bi.OpenPeriodCount.ToString(CultureInfo.InvariantCulture);
+            }
+
+            var acctRes = await acctTask;
+            if (acctRes.IsSuccess && acctRes.Data is { } acctList)
+            {
+                var prevLedger = SelectedLedgerAccount?.Id;
+                Accounts.Clear();
+                ExpenseAccounts.Clear();
+                foreach (var a in acctList)
+                {
+                    Accounts.Add(a);
+                    if (a.AccountType == "EXPENSE")
+                    {
+                        ExpenseAccounts.Add(a);
+                    }
+                }
+                JournalDebitAccount ??= Accounts.FirstOrDefault(a => a.Code == "1000");
+                JournalCreditAccount ??= Accounts.FirstOrDefault(a => a.Code == "3000");
+                SelectedExpenseAccount ??= ExpenseAccounts.FirstOrDefault();
+                SelectedExpensePaymentAccount ??= Accounts.FirstOrDefault(a => a.Code == "1000");
+                SelectedLedgerAccount = Accounts.FirstOrDefault(a => a.Id == prevLedger) ?? Accounts.FirstOrDefault(a => a.Code == "1000");
+            }
+
+            var jeRes = await jeTask;
+            if (jeRes.IsSuccess && jeRes.Data is { } jeList)
+            {
+                JournalEntries.Clear();
+                foreach (var j in jeList)
+                {
+                    JournalEntries.Add(j);
+                }
+            }
+
+            var tbRes = await tbTask;
+            if (tbRes.IsSuccess && tbRes.Data is { } tb)
+            {
+                TrialBalanceRows.Clear();
+                foreach (var r in tb.Rows)
+                {
+                    TrialBalanceRows.Add(r);
+                }
+                TrialBalanceStatus = tb.IsBalanced ? "BALANCED" : "UNBALANCED";
+                TrialBalanceTotals = $"{AccountingFormat.Money(tb.TotalDebitMinor)} / {AccountingFormat.Money(tb.TotalCreditMinor)}";
+            }
+
+            var pnlRes = await pnlTask;
+            if (pnlRes.IsSuccess && pnlRes.Data is { } pnl)
+            {
+                RevenueLines.Clear();
+                ExpenseLines.Clear();
+                foreach (var r in pnl.RevenueLines) { RevenueLines.Add(r); }
+                foreach (var e in pnl.ExpenseLines) { ExpenseLines.Add(e); }
+                PnlRevenueDisplay = AccountingFormat.Money(pnl.TotalRevenueMinor);
+                PnlExpenseDisplay = AccountingFormat.Money(pnl.TotalExpenseMinor);
+                PnlNetDisplay = AccountingFormat.Money(pnl.NetProfitMinor);
+            }
+
+            var bsRes = await bsTask;
+            if (bsRes.IsSuccess && bsRes.Data is { } bs)
+            {
+                AssetLines.Clear();
+                LiabilityLines.Clear();
+                EquityLines.Clear();
+                foreach (var a in bs.AssetLines) { AssetLines.Add(a); }
+                foreach (var l in bs.LiabilityLines) { LiabilityLines.Add(l); }
+                foreach (var eq in bs.EquityLines) { EquityLines.Add(eq); }
+                BsAssetsDisplay = AccountingFormat.Money(bs.TotalAssetsMinor);
+                BsLiabilitiesEquityDisplay = AccountingFormat.Money(bs.TotalLiabilitiesMinor + bs.TotalEquityMinor);
+                BalanceSheetStatus = bs.IsBalanced ? "BALANCED (A = L + E)" : "OUT OF BALANCE";
+            }
+
+            var arRes = await arTask;
+            if (arRes.IsSuccess && arRes.Data is { } ar)
+            {
+                ArAgingRows.Clear();
+                foreach (var r in ar.Rows) { ArAgingRows.Add(r); }
+            }
+
+            var apRes = await apTask;
+            if (apRes.IsSuccess && apRes.Data is { } ap)
+            {
+                ApAgingRows.Clear();
+                foreach (var r in ap.Rows) { ApAgingRows.Add(r); }
+            }
+
+            var bankRes = await bankTask;
+            if (bankRes.IsSuccess && bankRes.Data is { } banks)
+            {
+                BankAccounts.Clear();
+                foreach (var b in banks) { BankAccounts.Add(b); }
+                TransferFromAccount ??= BankAccounts.FirstOrDefault();
+                TransferToAccount ??= BankAccounts.Skip(1).FirstOrDefault();
+            }
+
+            var expRes = await expTask;
+            if (expRes.IsSuccess && expRes.Data is { } exps)
+            {
+                Expenses.Clear();
+                foreach (var e in exps) { Expenses.Add(e); }
+            }
+
+            var periodRes = await periodTask;
+            if (periodRes.IsSuccess && periodRes.Data is { } ps)
+            {
+                Periods.Clear();
+                foreach (var p in ps) { Periods.Add(p); }
+            }
+
+            await LoadLedgerAsync();
+            StatusMessage = $"Accounting refreshed at {DateTime.Now:HH:mm:ss}.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    partial void OnSelectedLedgerAccountChanged(AccountDto? value)
+    {
+        if (value is not null)
+        {
+            _ = LoadLedgerAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task LoadLedgerAsync()
+    {
+        if (SelectedLedgerAccount is null)
+        {
+            return;
+        }
+        var res = await _service.GetGeneralLedgerAsync(SelectedLedgerAccount.Id);
+        if (res.IsSuccess && res.Data is { } gl)
+        {
+            LedgerRows.Clear();
+            foreach (var r in gl.Rows)
+            {
+                LedgerRows.Add(r);
+            }
+            LedgerClosingDisplay = AccountingFormat.Money(gl.ClosingBalanceMinor);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CreateAccountAsync()
+    {
+        if (string.IsNullOrWhiteSpace(NewAccountCode) || string.IsNullOrWhiteSpace(NewAccountName))
+        {
+            StatusMessage = "Account code and name are required.";
+            return;
+        }
+        var res = await _service.CreateAccountAsync(NewAccountCode.Trim(), NewAccountName.Trim(), NewAccountType);
+        if (!res.IsSuccess)
+        {
+            StatusMessage = res.Error?.Message ?? "Failed to create account.";
+            return;
+        }
+        NewAccountCode = "";
+        NewAccountName = "";
+        StatusMessage = $"Created account {res.Data?.Code} — {res.Data?.Name}.";
+        await RefreshAllAsync();
+    }
+
+    [RelayCommand]
+    private async Task PostJournalAsync()
+    {
+        if (JournalDebitAccount is null || JournalCreditAccount is null)
+        {
+            StatusMessage = "Select both debit and credit accounts.";
+            return;
+        }
+        if (JournalDebitAccount.Id == JournalCreditAccount.Id)
+        {
+            StatusMessage = "Debit and credit accounts must be different.";
+            return;
+        }
+        if (!TryParseMinor(JournalAmountText, out var amountMinor) || amountMinor <= 0)
+        {
+            StatusMessage = "Enter a valid positive amount.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(JournalDescription))
+        {
+            StatusMessage = "Enter a journal description.";
+            return;
+        }
+        var res = await _service.CreateAndPostJournalAsync(
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            JournalDescription.Trim(),
+            JournalDebitAccount.Id,
+            JournalCreditAccount.Id,
+            amountMinor,
+            $"ui-je-{Guid.NewGuid():N}");
+        if (!res.IsSuccess)
+        {
+            StatusMessage = res.Error?.Message ?? "Failed to post journal.";
+            return;
+        }
+        JournalAmountText = "";
+        JournalDescription = "";
+        StatusMessage = $"Posted journal {res.Data?.DocNumber}.";
+        await RefreshAllAsync();
+    }
+
+    [RelayCommand]
+    private async Task ReverseSelectedJournalAsync()
+    {
+        if (SelectedJournal is null)
+        {
+            StatusMessage = "Select a journal entry to reverse.";
+            return;
+        }
+        var res = await _service.ReverseJournalEntryAsync(SelectedJournal.Id, "Manual reversal from desktop");
+        if (!res.IsSuccess)
+        {
+            StatusMessage = res.Error?.Message ?? "Reversal failed.";
+            return;
+        }
+        StatusMessage = $"Created reversal entry {res.Data?.DocNumber}.";
+        await RefreshAllAsync();
+    }
+
+    [RelayCommand]
+    private async Task PostExpenseAsync()
+    {
+        if (SelectedExpenseAccount is null || SelectedExpensePaymentAccount is null)
+        {
+            StatusMessage = "Select expense and payment accounts.";
+            return;
+        }
+        if (!TryParseMinor(ExpenseAmountText, out var amountMinor) || amountMinor <= 0)
+        {
+            StatusMessage = "Enter a valid expense amount.";
+            return;
+        }
+        if (!TryParseMinor(ExpenseTaxText, out var taxMinor))
+        {
+            taxMinor = 0;
+        }
+        if (string.IsNullOrWhiteSpace(ExpenseDescription))
+        {
+            StatusMessage = "Enter an expense description.";
+            return;
+        }
+        var res = await _service.CreateAndPostExpenseAsync(
+            SelectedExpenseAccount.Id,
+            SelectedExpensePaymentAccount.Id,
+            ExpenseDescription.Trim(),
+            amountMinor,
+            taxMinor,
+            $"ui-exp-{Guid.NewGuid():N}");
+        if (!res.IsSuccess)
+        {
+            StatusMessage = res.Error?.Message ?? "Failed to record expense.";
+            return;
+        }
+        ExpenseDescription = "";
+        ExpenseAmountText = "";
+        ExpenseTaxText = "0";
+        StatusMessage = $"Posted expense {res.Data?.DocNumber}.";
+        await RefreshAllAsync();
+    }
+
+    [RelayCommand]
+    private async Task TransferFundsAsync()
+    {
+        if (TransferFromAccount is null || TransferToAccount is null)
+        {
+            StatusMessage = "Select source and destination accounts.";
+            return;
+        }
+        if (!TryParseMinor(TransferAmountText, out var amountMinor) || amountMinor <= 0)
+        {
+            StatusMessage = "Enter a valid transfer amount.";
+            return;
+        }
+        var res = await _service.TransferCashBankAsync(
+            TransferFromAccount.AccountId,
+            TransferToAccount.AccountId,
+            amountMinor,
+            string.IsNullOrWhiteSpace(TransferDescription) ? "Transfer" : TransferDescription.Trim(),
+            $"ui-trf-{Guid.NewGuid():N}");
+        if (!res.IsSuccess)
+        {
+            StatusMessage = res.Error?.Message ?? "Transfer failed.";
+            return;
+        }
+        TransferAmountText = "";
+        StatusMessage = $"Transfer posted ({res.Data?.DocNumber}).";
+        await RefreshAllAsync();
+    }
+
+    [RelayCommand]
+    private async Task LockPeriodAsync(AccountingPeriodDto? period)
+    {
+        if (period is null)
+        {
+            return;
+        }
+        var nextStatus = period.Status == "OPEN" ? "LOCKED" : "OPEN";
+        var res = await _service.SetPeriodStatusAsync(period.Id, nextStatus);
+        if (!res.IsSuccess)
+        {
+            StatusMessage = res.Error?.Message ?? "Failed to update period.";
+            return;
+        }
+        StatusMessage = $"Period '{period.Name}' set to {nextStatus}.";
+        await RefreshAllAsync();
+    }
+}

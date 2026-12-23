@@ -1,0 +1,116 @@
+<UserControl x:Class="Axion.Desktop.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Axion.Desktop.ViewModels"
+             d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="24" MaxWidth="760" HorizontalAlignment="Left">
+      <!-- Appearance Card -->
+      <Border Style="{StaticResource CardStyle}" Margin="0,0,0,16">
+        <StackPanel>
+          <TextBlock Text="Appearance"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="Theme preference is stored locally in %LOCALAPPDATA%\AXION\ui-settings.json (never in business SQLite tables)."
+                     FontSize="12"
+                     Foreground="{DynamicResource TextMutedBrush}"
+                     Margin="0,4,0,14"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal">
+            <Button Content="Light Theme"
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    Command="{Binding SetLightThemeCommand}"
+                    Margin="0,0,10,0" />
+            <Button Content="Dark Theme"
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    Command="{Binding SetDarkThemeCommand}" />
+            <TextBlock VerticalAlignment="Center"
+                       Margin="16,0,0,0"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextSecondaryBrush}">
+              <Run Text="Active: " />
+              <Run Text="{Binding SelectedTheme, Mode=OneWay}" FontWeight="SemiBold" />
+            </TextBlock>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Rust Core Runtime Diagnostics -->
+      <Border Style="{StaticResource CardStyle}">
+        <StackPanel>
+          <TextBlock Text="Rust Core Runtime Diagnostics"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="Verifies availability, architecture compatibility, and C ABI version of axion_core.dll."
+                     FontSize="12"
+                     Foreground="{DynamicResource TextMutedBrush}"
+                     Margin="0,4,0,14"
+                     TextWrapping="Wrap" />
+
+          <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="180" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="28" />
+              <RowDefinition Height="28" />
+              <RowDefinition Height="28" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Architecture:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding RuntimeStatus.ProcessArchitecture}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Native DLL Available:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding RuntimeStatus.IsAvailable}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="ABI Compatible:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding RuntimeStatus.IsCompatible}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" />
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="Diagnostic Message:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding RuntimeStatus.DiagnosticMessage}" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+          </Grid>
+
+          <Button Content="Re-check Runtime"
+                  Style="{StaticResource PrimaryButtonStyle}"
+                  Command="{Binding RefreshDiagnosticsCommand}"
+                  HorizontalAlignment="Left" />
+        </StackPanel>
+      </Border>
+
+      <!-- WAL-Aware Local Backup & Verification -->
+      <Border Style="{StaticResource CardStyle}" Margin="0,16,0,0">
+        <StackPanel>
+          <TextBlock Text="Local Database Backup &amp; Verification"
+                     FontSize="16"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="Uses SQLite Online Backup API + PRAGMA integrity_check + SHA-256 checksum (never blindly copies live WAL files)."
+                     FontSize="12"
+                     Foreground="{DynamicResource TextMutedBrush}"
+                     Margin="0,4,0,14"
+                     TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+            <Button Content="Create Verified Backup..."
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    Click="OnCreateBackupClick"
+                    Margin="0,0,10,0" />
+            <Button Content="Verify Backup File..."
+                    Style="{StaticResource SecondaryButtonStyle}"
+                    Click="OnVerifyBackupClick" />
+          </StackPanel>
+          <TextBlock Text="{Binding BackupStatus}"
+                     FontSize="12"
+                     Foreground="{DynamicResource TextSecondaryBrush}"
+                     TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

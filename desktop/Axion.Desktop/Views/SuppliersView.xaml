@@ -1,0 +1,56 @@
+<UserControl x:Class="Axion.Desktop.Views.SuppliersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Axion.Desktop.ViewModels"
+             d:DataContext="{d:DesignInstance Type=vm:SuppliersViewModel}"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+  <DockPanel Margin="24,18">
+    <StackPanel DockPanel.Dock="Top">
+      <Border Style="{StaticResource ErrorBannerStyle}"
+              Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
+        <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" />
+      </Border>
+      <Border Style="{StaticResource SuccessBannerStyle}"
+              Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
+        <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" />
+      </Border>
+      <Border Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+        <WrapPanel VerticalAlignment="Bottom">
+          <StackPanel Margin="0,0,8,4">
+            <TextBlock Text="Code" Style="{StaticResource FieldLabelStyle}" />
+            <TextBox Width="105" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Optional supplier code" />
+          </StackPanel>
+          <StackPanel Margin="0,0,8,4">
+            <TextBlock Text="Supplier Name *" Style="{StaticResource FieldLabelStyle}" />
+            <TextBox Width="210" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Supplier business name" />
+          </StackPanel>
+          <StackPanel Margin="0,0,8,4">
+            <TextBlock Text="Contact Person" Style="{StaticResource FieldLabelStyle}" />
+            <TextBox Width="155" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewContact, UpdateSourceTrigger=PropertyChanged}" ToolTip="Primary contact name" />
+          </StackPanel>
+          <StackPanel Margin="0,0,10,4">
+            <TextBlock Text="Phone" Style="{StaticResource FieldLabelStyle}" />
+            <TextBox Width="140" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewPhone, UpdateSourceTrigger=PropertyChanged}" ToolTip="Phone number" />
+          </StackPanel>
+          <Button Content="+ Add Supplier" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddSupplierCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
+          <Button Content="Archive" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ArchiveSelectedCommand}"
+                  IsEnabled="{Binding SelectedSupplier, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
+          <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
+        </WrapPanel>
+      </Border>
+    </StackPanel>
+
+    <DataGrid ItemsSource="{Binding Suppliers}" SelectedItem="{Binding SelectedSupplier}"
+              Style="{StaticResource AxionDataGridStyle}">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Code" Binding="{Binding SupplierCode}" Width="110" />
+        <DataGridTextColumn Header="Supplier Name" Binding="{Binding Name}" Width="1.6*" />
+        <DataGridTextColumn Header="Contact" Binding="{Binding ContactName}" Width="140" />
+        <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="130" />
+        <DataGridTextColumn Header="Outstanding" Binding="{Binding FormattedOutstanding}" Width="120" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</UserControl>

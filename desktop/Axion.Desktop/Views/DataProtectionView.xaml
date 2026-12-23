@@ -1,0 +1,166 @@
+<UserControl x:Class="Axion.Desktop.Views.DataProtectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+  <DockPanel Margin="24,18,24,18" LastChildFill="True">
+    <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Grid.Column="0">
+        <TextBlock Text="Encrypted backups, L1/L2 verification, scheduler, disaster recovery &amp; SQLite health"
+                   Style="{StaticResource CaptionTextStyle}" />
+        <TextBlock Text="{Binding StatusMessage}" FontSize="12" Margin="0,3,0,0"
+                   Foreground="{DynamicResource TextSecondaryBrush}" />
+      </StackPanel>
+      <Button Grid.Column="1" Content="Refresh" Style="{StaticResource SecondaryButtonStyle}"
+              Command="{Binding RefreshAllCommand}" />
+    </Grid>
+
+    <TabControl Style="{StaticResource AxionTabControlStyle}" ItemContainerStyle="{StaticResource AxionTabItemStyle}">
+      <!-- 1. Overview & Health -->
+      <TabItem Header="Overview &amp; Health">
+        <StackPanel Margin="0,12,0,0">
+          <UniformGrid Columns="4" Margin="0,0,0,12">
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+              <StackPanel>
+                <TextBlock Text="Database Health" Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="{Binding HealthStatus}" FontSize="22" FontWeight="Bold" Margin="0,6,0,0" />
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+              <StackPanel>
+                <TextBlock Text="Database Size" Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="{Binding DbSizeDisplay}" FontSize="22" FontWeight="Bold" Margin="0,6,0,0" />
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+              <StackPanel>
+                <TextBlock Text="Verified Backups" Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="{Binding BackupCountDisplay}" FontSize="22" FontWeight="Bold" Margin="0,6,0,0" />
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource CardStyle}">
+              <StackPanel>
+                <TextBlock Text="Backup Storage Used" Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="{Binding TotalBackupSizeDisplay}" FontSize="22" FontWeight="Bold" Margin="0,6,0,0" />
+              </StackPanel>
+            </Border>
+          </UniformGrid>
+          <Border Style="{StaticResource CardStyle}" Padding="16">
+            <StackPanel>
+              <TextBlock Text="Quick Actions" FontWeight="SemiBold" Margin="0,0,0,8" />
+              <StackPanel Orientation="Horizontal">
+                <Button Content="Run Diagnostics" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0" Command="{Binding RunDiagnosticsCommand}" />
+                <Button Content="WAL Checkpoint" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Command="{Binding RunWalCheckpointCommand}" />
+                <Button Content="Optimize DB" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RunOptimizeCommand}" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </TabItem>
+
+      <!-- 2. Backup Management -->
+      <TabItem Header="Backups">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+            <WrapPanel>
+              <ComboBox Width="100" Margin="0,0,8,4" ItemsSource="{Binding BackupTypes}" SelectedItem="{Binding SelectedBackupType}" />
+              <TextBox Width="260" Margin="0,0,8,4" Text="{Binding DestinationDir, UpdateSourceTrigger=PropertyChanged}" ToolTip="Backup destination folder" />
+              <PasswordBox x:Name="BackupPassphraseBox" Width="170" Margin="0,0,8,4" Padding="6,4" ToolTip="Optional AES-256-GCM passphrase (8+ chars)" />
+              <Button Content="Create Backup" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,4" Click="OnCreateBackupClick" />
+              <Button Content="Verify L1" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Click="OnVerifyL1Click" />
+              <Button Content="Verify L2" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Click="OnVerifyL2Click" />
+              <Button Content="Delete" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,0,4" Command="{Binding DeleteSelectedBackupCommand}" />
+            </WrapPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding Backups}" SelectedItem="{Binding SelectedBackup}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Created" Binding="{Binding CreatedDisplay}" Width="140" />
+              <DataGridTextColumn Header="Type" Binding="{Binding BackupType}" Width="110" />
+              <DataGridTextColumn Header="Size" Binding="{Binding SizeDisplay}" Width="90" />
+              <DataGridTextColumn Header="Encryption" Binding="{Binding EncryptionDisplay}" Width="105" />
+              <DataGridTextColumn Header="Verification" Binding="{Binding VerificationStatus}" Width="110" />
+              <DataGridTextColumn Header="Path" Binding="{Binding FilePath}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <!-- 3. Scheduler & Retention -->
+      <TabItem Header="Scheduler &amp; Retention">
+        <Border Style="{StaticResource CardStyle}" Padding="18" Margin="0,12,0,0" MaxWidth="600" HorizontalAlignment="Left" VerticalAlignment="Top">
+          <StackPanel>
+            <CheckBox Content="Enable automated backup schedule" IsChecked="{Binding ScheduleEnabled}" Margin="0,0,0,12" />
+            <TextBlock Text="Frequency" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,4" />
+            <ComboBox ItemsSource="{Binding Frequencies}" SelectedItem="{Binding ScheduleFrequency}" Margin="0,0,0,10" />
+            <TextBlock Text="Destination Directory" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,4" />
+            <TextBox Text="{Binding DestinationDir, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
+            <Grid Margin="0,0,0,10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="Run Hour (UTC 0-23)" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,4" />
+                <TextBox Text="{Binding ScheduleRunHour, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="Max Retained Backups" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,4" />
+                <TextBox Text="{Binding ScheduleMaxBackups, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+            </Grid>
+            <CheckBox Content="Encrypt scheduled backups (AES-256-GCM)" IsChecked="{Binding ScheduleEncrypt}" Margin="0,0,0,14" />
+            <Button Content="Save Schedule Policy" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveScheduleCommand}" />
+          </StackPanel>
+        </Border>
+      </TabItem>
+
+      <!-- 4. Recovery Center -->
+      <TabItem Header="Recovery Center">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+            <WrapPanel>
+              <TextBox Width="340" Margin="0,0,8,4" Text="{Binding RestoreTargetPath, UpdateSourceTrigger=PropertyChanged}" ToolTip="Restore destination path" />
+              <PasswordBox x:Name="RestorePassphraseBox" Width="180" Margin="0,0,8,4" Padding="6,4" ToolTip="Backup decryption passphrase (if encrypted)" />
+              <Button Content="Restore Selected Backup" Style="{StaticResource PrimaryButtonStyle}" Click="OnRestoreClick" />
+            </WrapPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding RecoveryHistory}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Date" Binding="{Binding CreatedDisplay}" Width="140" />
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100" />
+              <DataGridTextColumn Header="Restored To" Binding="{Binding TargetPath}" Width="*" />
+              <DataGridTextColumn Header="Safety Backup" Binding="{Binding SafetyBackupPath}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <!-- 5. Diagnostics & Maintenance -->
+      <TabItem Header="Diagnostics &amp; Maintenance">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+            <UniformGrid Columns="4">
+              <StackPanel><TextBlock Text="SQLite" Style="{StaticResource CaptionTextStyle}" /><TextBlock Text="{Binding SqliteVersionDisplay}" FontWeight="SemiBold" /></StackPanel>
+              <StackPanel><TextBlock Text="Schema" Style="{StaticResource CaptionTextStyle}" /><TextBlock Text="{Binding SchemaVersionDisplay}" FontWeight="SemiBold" /></StackPanel>
+              <StackPanel><TextBlock Text="Integrity" Style="{StaticResource CaptionTextStyle}" /><TextBlock Text="{Binding IntegrityCheckDisplay}" FontWeight="SemiBold" /></StackPanel>
+              <StackPanel><TextBlock Text="FK Violations / WAL" Style="{StaticResource CaptionTextStyle}" /><TextBlock FontWeight="SemiBold"><Run Text="{Binding FkViolationsDisplay, Mode=OneWay}" /><Run Text=" / " /><Run Text="{Binding WalSizeDisplay, Mode=OneWay}" /></TextBlock></StackPanel>
+            </UniformGrid>
+          </Border>
+          <DataGrid ItemsSource="{Binding MaintenanceHistory}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Date" Binding="{Binding CreatedDisplay}" Width="140" />
+              <DataGridTextColumn Header="Operation" Binding="{Binding Operation}" Width="150" />
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="90" />
+              <DataGridTextColumn Header="Duration (ms)" Binding="{Binding DurationMs}" Width="100" />
+              <DataGridTextColumn Header="Details" Binding="{Binding Details}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

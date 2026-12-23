@@ -1,0 +1,168 @@
+<UserControl x:Class="Axion.Desktop.Views.InventoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Axion.Desktop.ViewModels"
+             d:DataContext="{d:DesignInstance Type=vm:InventoryViewModel}"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+  <Grid Margin="24,18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- Live KPI Cards -->
+    <UniformGrid Grid.Row="0" Columns="5" Margin="0,0,0,14">
+      <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+        <StackPanel>
+          <TextBlock Text="ACTIVE PRODUCTS" Style="{StaticResource KpiLabelStyle}" />
+          <TextBlock Text="{Binding TotalActiveProducts}" Style="{StaticResource KpiValueStyle}" />
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+        <StackPanel>
+          <TextBlock Text="IN STOCK" Style="{StaticResource KpiLabelStyle}" />
+          <TextBlock Text="{Binding InStockProducts}" Style="{StaticResource KpiValueStyle}" Foreground="{DynamicResource SuccessBrush}" />
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+        <StackPanel>
+          <TextBlock Text="LOW STOCK" Style="{StaticResource KpiLabelStyle}" />
+          <TextBlock Text="{Binding LowStockProducts}" Style="{StaticResource KpiValueStyle}" Foreground="{DynamicResource WarningBrush}" />
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+        <StackPanel>
+          <TextBlock Text="OUT OF STOCK" Style="{StaticResource KpiLabelStyle}" />
+          <TextBlock Text="{Binding OutOfStockProducts}" Style="{StaticResource KpiValueStyle}" Foreground="{DynamicResource DangerBrush}" />
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource CardStyle}">
+        <StackPanel>
+          <TextBlock Text="LEDGER MOVEMENTS" Style="{StaticResource KpiLabelStyle}" />
+          <TextBlock Text="{Binding TotalMovements}" Style="{StaticResource KpiValueStyle}" Foreground="{DynamicResource AccentBrush}" />
+        </StackPanel>
+      </Border>
+    </UniformGrid>
+
+    <!-- Status Banners -->
+    <StackPanel Grid.Row="1">
+      <Border Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,10"
+              Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
+        <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" />
+      </Border>
+      <Border Background="{DynamicResource SuccessSoftBrush}" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,10"
+              Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
+        <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" />
+      </Border>
+    </StackPanel>
+
+    <TabControl Grid.Row="2" Style="{StaticResource AxionTabControlStyle}" ItemContainerStyle="{StaticResource AxionTabItemStyle}">
+      <!-- Stock Levels Tab -->
+      <TabItem Header="Stock Levels">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReloadAllCommand}" Margin="0,0,6,0" />
+                <Button Content="Reconcile Ledger" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReconcileCommand}" />
+              </StackPanel>
+              <WrapPanel VerticalAlignment="Center">
+                <TextBox Width="220" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search Name, SKU, or Barcode" />
+                <ComboBox Width="145" Margin="0,0,8,0" Style="{StaticResource AxionComboBoxStyle}"
+                          ItemsSource="{Binding CategoryFilterOptions}" SelectedValue="{Binding FilterCategoryId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+                <ComboBox Width="130" Margin="0,0,8,0" Style="{StaticResource AxionComboBoxStyle}"
+                          ItemsSource="{Binding StatusOptions}" SelectedValue="{Binding FilterStatus}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+                <ComboBox Width="130" Margin="0,0,8,0" Style="{StaticResource AxionComboBoxStyle}"
+                          ItemsSource="{Binding SortOptions}" SelectedValue="{Binding SortBy}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+                <Button Content="Search" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SearchCatalogueCommand}" />
+              </WrapPanel>
+            </DockPanel>
+          </Border>
+
+          <!-- Organized Action Bar (disabled until a product row is selected) -->
+          <Border DockPanel.Dock="Bottom" Style="{StaticResource ToolbarCardStyle}" Margin="0,12,0,0">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                <TextBlock Text="{Binding PageSummary}" Style="{StaticResource CaptionTextStyle}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <Button Content="Prev" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding PreviousPageCommand}" Margin="0,0,6,0" />
+                <Button Content="Next" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding NextPageCommand}" />
+              </StackPanel>
+              <WrapPanel VerticalAlignment="Center">
+                <Button Content="Stock In" Style="{StaticResource PrimaryButtonStyle}" Click="OnStockInClick" Margin="0,0,6,0"
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                <Button Content="Stock Out" Style="{StaticResource SecondaryButtonStyle}" Click="OnStockOutClick" Margin="0,0,6,0"
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                <Button Content="Opening Stock" Style="{StaticResource SecondaryButtonStyle}" Click="OnOpeningStockClick" Margin="0,0,6,0"
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                <Button Content="Adjust" Style="{StaticResource SecondaryButtonStyle}" Click="OnAdjustClick" Margin="0,0,6,0"
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                <Button Content="Damaged" Style="{StaticResource DangerOutlineButtonStyle}" Click="OnDamagedClick" Margin="0,0,6,0"
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                <Button Content="Expired" Style="{StaticResource DangerOutlineButtonStyle}" Click="OnExpiredClick" Margin="0,0,6,0"
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                <Button Content="Details" Style="{StaticResource SecondaryButtonStyle}" Click="OnDetailsClick"
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+              </WrapPanel>
+            </DockPanel>
+          </Border>
+
+          <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+                    Style="{StaticResource AxionDataGridStyle}"
+                    ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
+                    RowStyle="{StaticResource AxionDataGridRowStyle}"
+                    CellStyle="{StaticResource AxionDataGridCellStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Product" Binding="{Binding Name}" Width="1.8*" />
+              <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="115" />
+              <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="125" />
+              <DataGridTextColumn Header="Category" Binding="{Binding CategoryName}" Width="120" />
+              <DataGridTextColumn Header="On Hand" Binding="{Binding FormattedOnHand}" Width="115" />
+              <DataGridTextColumn Header="Reorder" Binding="{Binding FormattedReorder}" Width="105" />
+              <DataGridTextColumn Header="Status" Binding="{Binding StatusDisplay}" Width="105" />
+              <DataGridTextColumn Header="Last Movement" Binding="{Binding LastMovementDisplay}" Width="135" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <!-- Movement History Tab -->
+      <TabItem Header="Movement History">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal">
+              <TextBox Width="250" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding HistorySearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search product, SKU, or reason" />
+              <ComboBox Width="190" Margin="0,0,8,0" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding MovementTypeOptions}" SelectedValue="{Binding HistoryMovementType}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+              <Button Content="Filter" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SearchHistoryCommand}" />
+            </StackPanel>
+          </Border>
+          <Border DockPanel.Dock="Bottom" Style="{StaticResource ToolbarCardStyle}" Margin="0,12,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <TextBlock Text="{Binding HistoryPageSummary}" Style="{StaticResource CaptionTextStyle}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" />
+              <Button Content="Prev" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding PreviousHistoryPageCommand}" Margin="0,0,6,0" />
+              <Button Content="Next" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding NextHistoryPageCommand}" />
+            </StackPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding Movements}"
+                    Style="{StaticResource AxionDataGridStyle}"
+                    ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
+                    RowStyle="{StaticResource AxionDataGridRowStyle}"
+                    CellStyle="{StaticResource AxionDataGridCellStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Date / Time" Binding="{Binding TimestampDisplay}" Width="140" />
+              <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="1.5*" />
+              <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="110" />
+              <DataGridTextColumn Header="Type" Binding="{Binding MovementType}" Width="135" />
+              <DataGridTextColumn Header="Change" Binding="{Binding FormattedDelta}" Width="105" />
+              <DataGridTextColumn Header="Resulting" Binding="{Binding FormattedResulting}" Width="105" />
+              <DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="1.4*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+  </Grid>
+</UserControl>

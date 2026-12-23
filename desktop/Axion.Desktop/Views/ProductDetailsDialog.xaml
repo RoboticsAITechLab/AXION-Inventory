@@ -1,0 +1,78 @@
+<Window x:Class="Axion.Desktop.Views.ProductDetailsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Axion.Desktop.ViewModels"
+        d:DataContext="{d:DesignInstance Type=vm:ProductDetailsViewModel}"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Product Details"
+        Width="520"
+        Height="520"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackgroundBrush}">
+  <DockPanel Margin="20">
+    <Button DockPanel.Dock="Bottom" Content="Close" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" IsCancel="True" Margin="0,14,0,0" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <Border Style="{StaticResource CardStyle}">
+        <StackPanel>
+          <TextBlock Text="{Binding Product.Name}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="{Binding Product.Sku}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,14" />
+
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="150" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="28" />
+              <RowDefinition Height="28" />
+              <RowDefinition Height="28" />
+              <RowDefinition Height="28" />
+              <RowDefinition Height="28" />
+              <RowDefinition Height="28" />
+              <RowDefinition Height="28" />
+              <RowDefinition Height="28" />
+              <RowDefinition Height="28" />
+              <RowDefinition Height="28" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Barcode:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Product.Barcode, TargetNullValue='—'}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="Medium" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Category:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Product.CategoryName, TargetNullValue='—'}" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Brand:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Product.BrandName, TargetNullValue='—'}" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="Unit:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Product.UnitCode}" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Purchase Cost:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Product.FormattedCostPrice}" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <TextBlock Grid.Row="5" Grid.Column="0" Text="Selling Price:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Product.FormattedSalePrice}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" />
+
+            <TextBlock Grid.Row="6" Grid.Column="0" Text="Tax Rate:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Product.FormattedTaxRate}" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <TextBlock Grid.Row="7" Grid.Column="0" Text="Reorder Threshold:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding Product.FormattedReorder}" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <TextBlock Grid.Row="8" Grid.Column="0" Text="Status:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding Product.StatusLabel}" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <TextBlock Grid.Row="9" Grid.Column="0" Text="Last Updated:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding UpdatedAtText}" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <TextBlock Grid.Row="10" Grid.Column="0" Text="Description:" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,0" />
+            <TextBlock Grid.Row="10" Grid.Column="1" Text="{Binding Product.Description, TargetNullValue='—'}" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

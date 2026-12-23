@@ -1,0 +1,206 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+
+namespace Axion.Services;
+
+public sealed class AccountDto
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("code")] public string Code { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("description")] public string? Description { get; set; }
+    [JsonPropertyName("account_type")] public string AccountType { get; set; } = "";
+    [JsonPropertyName("normal_balance")] public string NormalBalance { get; set; } = "";
+    [JsonPropertyName("currency_code")] public string CurrencyCode { get; set; } = "INR";
+    [JsonPropertyName("opening_balance_minor")] public long OpeningBalanceMinor { get; set; }
+    [JsonPropertyName("is_system")] public bool IsSystem { get; set; }
+    [JsonPropertyName("is_active")] public bool IsActive { get; set; }
+
+    public string DisplayLabel => $"{Code} — {Name}";
+}
+
+public sealed class AccountingPeriodDto
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("start_date_ms")] public long StartDateMs { get; set; }
+    [JsonPropertyName("end_date_ms")] public long EndDateMs { get; set; }
+    [JsonPropertyName("status")] public string Status { get; set; } = "OPEN";
+
+    public string StartDisplay => DateTimeOffset.FromUnixTimeMilliseconds(StartDateMs).LocalDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public string EndDisplay => DateTimeOffset.FromUnixTimeMilliseconds(EndDateMs).LocalDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}
+
+public sealed class JournalEntryDto
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("doc_number")] public string DocNumber { get; set; } = "";
+    [JsonPropertyName("entry_date_ms")] public long EntryDateMs { get; set; }
+    [JsonPropertyName("status")] public string Status { get; set; } = "";
+    [JsonPropertyName("source_type")] public string SourceType { get; set; } = "";
+    [JsonPropertyName("description")] public string Description { get; set; } = "";
+    [JsonPropertyName("total_minor")] public long TotalMinor { get; set; }
+
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(EntryDateMs).LocalDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public string TotalDisplay => AccountingFormat.Money(TotalMinor);
+}
+
+public sealed class JournalLineDto
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("account_code")] public string AccountCode { get; set; } = "";
+    [JsonPropertyName("account_name")] public string AccountName { get; set; } = "";
+    [JsonPropertyName("debit_minor")] public long DebitMinor { get; set; }
+    [JsonPropertyName("credit_minor")] public long CreditMinor { get; set; }
+    [JsonPropertyName("memo")] public string? Memo { get; set; }
+
+    public string DebitDisplay => DebitMinor > 0 ? AccountingFormat.Money(DebitMinor) : "";
+    public string CreditDisplay => CreditMinor > 0 ? AccountingFormat.Money(CreditMinor) : "";
+}
+
+public sealed class GeneralLedgerRowDto
+{
+    [JsonPropertyName("doc_number")] public string DocNumber { get; set; } = "";
+    [JsonPropertyName("entry_date_ms")] public long EntryDateMs { get; set; }
+    [JsonPropertyName("source_type")] public string SourceType { get; set; } = "";
+    [JsonPropertyName("description")] public string Description { get; set; } = "";
+    [JsonPropertyName("debit_minor")] public long DebitMinor { get; set; }
+    [JsonPropertyName("credit_minor")] public long CreditMinor { get; set; }
+    [JsonPropertyName("running_balance_minor")] public long RunningBalanceMinor { get; set; }
+
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(EntryDateMs).LocalDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public string DebitDisplay => DebitMinor > 0 ? AccountingFormat.Money(DebitMinor) : "";
+    public string CreditDisplay => CreditMinor > 0 ? AccountingFormat.Money(CreditMinor) : "";
+    public string BalanceDisplay => AccountingFormat.Money(RunningBalanceMinor);
+}
+
+public sealed class GeneralLedgerDto
+{
+    [JsonPropertyName("account_code")] public string AccountCode { get; set; } = "";
+    [JsonPropertyName("account_name")] public string AccountName { get; set; } = "";
+    [JsonPropertyName("opening_balance_minor")] public long OpeningBalanceMinor { get; set; }
+    [JsonPropertyName("closing_balance_minor")] public long ClosingBalanceMinor { get; set; }
+    [JsonPropertyName("rows")] public List<GeneralLedgerRowDto> Rows { get; set; } = [];
+}
+
+public sealed class TrialBalanceRowDto
+{
+    [JsonPropertyName("account_code")] public string AccountCode { get; set; } = "";
+    [JsonPropertyName("account_name")] public string AccountName { get; set; } = "";
+    [JsonPropertyName("account_type")] public string AccountType { get; set; } = "";
+    [JsonPropertyName("debit_minor")] public long DebitMinor { get; set; }
+    [JsonPropertyName("credit_minor")] public long CreditMinor { get; set; }
+
+    public string DebitDisplay => DebitMinor > 0 ? AccountingFormat.Money(DebitMinor) : "";
+    public string CreditDisplay => CreditMinor > 0 ? AccountingFormat.Money(CreditMinor) : "";
+}
+
+public sealed class TrialBalanceDto
+{
+    [JsonPropertyName("rows")] public List<TrialBalanceRowDto> Rows { get; set; } = [];
+    [JsonPropertyName("total_debit_minor")] public long TotalDebitMinor { get; set; }
+    [JsonPropertyName("total_credit_minor")] public long TotalCreditMinor { get; set; }
+    [JsonPropertyName("is_balanced")] public bool IsBalanced { get; set; }
+}
+
+public sealed class StatementLineDto
+{
+    [JsonPropertyName("account_code")] public string AccountCode { get; set; } = "";
+    [JsonPropertyName("account_name")] public string AccountName { get; set; } = "";
+    [JsonPropertyName("amount_minor")] public long AmountMinor { get; set; }
+
+    public string AmountDisplay => AccountingFormat.Money(AmountMinor);
+}
+
+public sealed class ProfitAndLossDto
+{
+    [JsonPropertyName("revenue_lines")] public List<StatementLineDto> RevenueLines { get; set; } = [];
+    [JsonPropertyName("expense_lines")] public List<StatementLineDto> ExpenseLines { get; set; } = [];
+    [JsonPropertyName("total_revenue_minor")] public long TotalRevenueMinor { get; set; }
+    [JsonPropertyName("total_expense_minor")] public long TotalExpenseMinor { get; set; }
+    [JsonPropertyName("net_profit_minor")] public long NetProfitMinor { get; set; }
+}
+
+public sealed class BalanceSheetDto
+{
+    [JsonPropertyName("asset_lines")] public List<StatementLineDto> AssetLines { get; set; } = [];
+    [JsonPropertyName("liability_lines")] public List<StatementLineDto> LiabilityLines { get; set; } = [];
+    [JsonPropertyName("equity_lines")] public List<StatementLineDto> EquityLines { get; set; } = [];
+    [JsonPropertyName("total_assets_minor")] public long TotalAssetsMinor { get; set; }
+    [JsonPropertyName("total_liabilities_minor")] public long TotalLiabilitiesMinor { get; set; }
+    [JsonPropertyName("total_equity_minor")] public long TotalEquityMinor { get; set; }
+    [JsonPropertyName("is_balanced")] public bool IsBalanced { get; set; }
+}
+
+public sealed class AgingInvoiceRowDto
+{
+    [JsonPropertyName("doc_number")] public string DocNumber { get; set; } = "";
+    [JsonPropertyName("party_name")] public string PartyName { get; set; } = "";
+    [JsonPropertyName("overdue_days")] public long OverdueDays { get; set; }
+    [JsonPropertyName("bucket")] public string Bucket { get; set; } = "";
+    [JsonPropertyName("outstanding_minor")] public long OutstandingMinor { get; set; }
+
+    public string OutstandingDisplay => AccountingFormat.Money(OutstandingMinor);
+}
+
+public sealed class AgingReportDto
+{
+    [JsonPropertyName("current_minor")] public long CurrentMinor { get; set; }
+    [JsonPropertyName("days_1_30_minor")] public long Days1To30Minor { get; set; }
+    [JsonPropertyName("days_31_60_minor")] public long Days31To60Minor { get; set; }
+    [JsonPropertyName("days_61_90_minor")] public long Days61To90Minor { get; set; }
+    [JsonPropertyName("over_90_minor")] public long Over90Minor { get; set; }
+    [JsonPropertyName("total_outstanding_minor")] public long TotalOutstandingMinor { get; set; }
+    [JsonPropertyName("rows")] public List<AgingInvoiceRowDto> Rows { get; set; } = [];
+}
+
+public sealed class BankAccountDto
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("account_id")] public string AccountId { get; set; } = "";
+    [JsonPropertyName("account_code")] public string AccountCode { get; set; } = "";
+    [JsonPropertyName("account_kind")] public string AccountKind { get; set; } = "";
+    [JsonPropertyName("display_name")] public string DisplayName { get; set; } = "";
+    [JsonPropertyName("current_balance_minor")] public long CurrentBalanceMinor { get; set; }
+
+    public string BalanceDisplay => AccountingFormat.Money(CurrentBalanceMinor);
+}
+
+public sealed class ExpenseDto
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("doc_number")] public string DocNumber { get; set; } = "";
+    [JsonPropertyName("description")] public string Description { get; set; } = "";
+    [JsonPropertyName("expense_account_name")] public string ExpenseAccountName { get; set; } = "";
+    [JsonPropertyName("payment_account_name")] public string PaymentAccountName { get; set; } = "";
+    [JsonPropertyName("amount_minor")] public long AmountMinor { get; set; }
+    [JsonPropertyName("tax_minor")] public long TaxMinor { get; set; }
+    [JsonPropertyName("total_minor")] public long TotalMinor { get; set; }
+    [JsonPropertyName("expense_date_ms")] public long ExpenseDateMs { get; set; }
+    [JsonPropertyName("status")] public string Status { get; set; } = "";
+
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(ExpenseDateMs).LocalDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public string TotalDisplay => AccountingFormat.Money(TotalMinor);
+}
+
+public sealed class BiDashboardDto
+{
+    [JsonPropertyName("total_sales_invoiced_minor")] public long TotalSalesInvoicedMinor { get; set; }
+    [JsonPropertyName("total_ar_outstanding_minor")] public long TotalArOutstandingMinor { get; set; }
+    [JsonPropertyName("total_ap_outstanding_minor")] public long TotalApOutstandingMinor { get; set; }
+    [JsonPropertyName("total_expenses_minor")] public long TotalExpensesMinor { get; set; }
+    [JsonPropertyName("net_profit_minor")] public long NetProfitMinor { get; set; }
+    [JsonPropertyName("total_cash_bank_minor")] public long TotalCashBankMinor { get; set; }
+    [JsonPropertyName("posted_journal_count")] public long PostedJournalCount { get; set; }
+    [JsonPropertyName("open_period_count")] public long OpenPeriodCount { get; set; }
+    [JsonPropertyName("unmatched_bank_lines")] public long UnmatchedBankLines { get; set; }
+}
+
+public static class AccountingFormat
+{
+    public static string Money(long minor)
+    {
+        var amount = minor / 100m;
+        return amount.ToString("₹#,##0.00", CultureInfo.InvariantCulture);
+    }
+}

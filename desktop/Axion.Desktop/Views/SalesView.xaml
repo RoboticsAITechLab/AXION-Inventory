@@ -1,0 +1,119 @@
+<UserControl x:Class="Axion.Desktop.Views.SalesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Axion.Desktop.ViewModels"
+             d:DataContext="{d:DesignInstance Type=vm:SalesViewModel}"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+  <DockPanel Margin="24,18">
+    <StackPanel DockPanel.Dock="Top">
+      <Border Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,10"
+              Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
+        <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" />
+      </Border>
+      <Border Background="{DynamicResource SuccessSoftBrush}" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,10"
+              Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
+        <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" />
+      </Border>
+    </StackPanel>
+
+    <TabControl Style="{StaticResource AxionTabControlStyle}" ItemContainerStyle="{StaticResource AxionTabItemStyle}">
+      <TabItem Header="Sales Orders">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <WrapPanel VerticalAlignment="Center">
+              <ComboBox Width="165" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
+                        ItemsSource="{Binding CustomerOptions}" SelectedValue="{Binding SelectedCustomerId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+              <ComboBox Width="205" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
+                        ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+              <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding OrderQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Qty" />
+              <TextBox Width="90" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Unit Price" />
+              <TextBox Width="65" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Tax %" />
+              <Button Content="+ Create SO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,0" />
+              <Button Content="Fulfil" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding FulfilSelectedOrderCommand}"
+                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
+              <Button Content="Issue Invoice" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding IssueInvoiceForSelectedOrderCommand}"
+                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
+              <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
+            </WrapPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding Orders}" SelectedItem="{Binding SelectedOrder}"
+                    Style="{StaticResource AxionDataGridStyle}"
+                    ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
+                    RowStyle="{StaticResource AxionDataGridRowStyle}"
+                    CellStyle="{StaticResource AxionDataGridCellStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Order #" Binding="{Binding DocNumber}" Width="120" />
+              <DataGridTextColumn Header="Customer" Binding="{Binding CustomerDisplay}" Width="1.6*" />
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="150" />
+              <DataGridTextColumn Header="Total" Binding="{Binding FormattedTotal}" Width="130" />
+              <DataGridTextColumn Header="Created" Binding="{Binding DateDisplay}" Width="140" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="Sales Invoices">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <WrapPanel VerticalAlignment="Center">
+              <ComboBox Width="140" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}" />
+              <TextBox Width="120" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding PaymentAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Payment Amount" />
+              <Button Content="Record Payment" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordPaymentCommand}"
+                      IsEnabled="{Binding SelectedInvoice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
+              <Button Content="Print Invoice" Style="{StaticResource SecondaryButtonStyle}" Click="OnPrintInvoiceClick"
+                      IsEnabled="{Binding SelectedInvoice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
+              <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
+            </WrapPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding Invoices}" SelectedItem="{Binding SelectedInvoice}"
+                    Style="{StaticResource AxionDataGridStyle}"
+                    ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
+                    RowStyle="{StaticResource AxionDataGridRowStyle}"
+                    CellStyle="{StaticResource AxionDataGridCellStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Invoice #" Binding="{Binding DocNumber}" Width="120" />
+              <DataGridTextColumn Header="Customer" Binding="{Binding CustomerDisplay}" Width="1.4*" />
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="130" />
+              <DataGridTextColumn Header="Total" Binding="{Binding FormattedTotal}" Width="115" />
+              <DataGridTextColumn Header="Paid" Binding="{Binding FormattedPaid}" Width="115" />
+              <DataGridTextColumn Header="Due" Binding="{Binding FormattedDue}" Width="115" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="Sales Returns">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <WrapPanel VerticalAlignment="Center">
+              <ComboBox Width="195" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
+                        ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+              <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Qty" />
+              <TextBox Width="90" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnRefundText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Refund" />
+              <TextBox Width="165" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Reason *" />
+              <CheckBox Content="Restock" IsChecked="{Binding ReturnRestock}" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+              <Button Content="Record Return" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordSalesReturnCommand}" />
+            </WrapPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding SalesReturns}"
+                    Style="{StaticResource AxionDataGridStyle}"
+                    ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
+                    RowStyle="{StaticResource AxionDataGridRowStyle}"
+                    CellStyle="{StaticResource AxionDataGridCellStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Return #" Binding="{Binding DocNumber}" Width="120" />
+              <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="1.4*" />
+              <DataGridTextColumn Header="Qty" Binding="{Binding QtyDisplay}" Width="80" />
+              <DataGridTextColumn Header="Refund" Binding="{Binding RefundDisplay}" Width="95" />
+              <DataGridTextColumn Header="Restocked" Binding="{Binding RestockedDisplay}" Width="90" />
+              <DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="1.2*" />
+              <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="130" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>

@@ -1,10 +1,14 @@
 [package]
 name = "axion-domain"
-description = "Pure domain core and invariants for AXION Inventory (Phase 0 foundation)."
+description = "Pure domain core, financial precision, quantity, IDs, and ledger types for AXION Inventory."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[dependencies]
+thiserror = "2"
+uuid = { version = "1", features = ["v7"] }
 
 [lints]
 workspace = true
