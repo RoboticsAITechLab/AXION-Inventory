@@ -184,6 +184,18 @@
                        Visibility="{Binding IsSidebarExpanded, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
             <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
+                         Command="{Binding NavigateCommand}" CommandParameter="Warehouses"
+                         AutomationProperties.Name="Warehouses and Stock Verification">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="24" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="⌂" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="Warehouses" Margin="8,0,0,0" VerticalAlignment="Center" />
+              </Grid>
+            </RadioButton>
+            <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                          Command="{Binding NavigateCommand}" CommandParameter="Purchases"
                          ToolTip="Purchases (Ctrl+4)"
                          AutomationProperties.Name="Purchases">

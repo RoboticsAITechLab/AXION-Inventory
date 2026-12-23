@@ -9,6 +9,7 @@
 
 mod accounting;
 mod dataprotection;
+mod operations;
 mod security;
 
 use axion_domain::EntityId;
@@ -1106,6 +1107,11 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
     ) {
         return result;
     }
+    if let Some(result) =
+        operations::try_dispatch_operations(&mut state.db, state.business.id, req_json)
+    {
+        return result;
+    }
     if let Some(result) = accounting::try_dispatch_accounting(
         &mut state.db,
         state.business.id,
@@ -2180,6 +2186,7 @@ pub unsafe extern "C" fn axion_engine_open(
         };
         let _ = axion_storage::seed_default_accounts(&mut db, business.id, &business.currency_code);
         let _ = axion_storage::seed_default_security(&mut db, business.id);
+        let _ = axion_storage::ensure_default_warehouse(&mut db, business.id);
 
         let handle = Box::new(AxionEngineHandle {
             state: Mutex::new(EngineState {

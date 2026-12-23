@@ -15,6 +15,7 @@ pub mod error;
 pub mod inventory;
 pub mod ledger;
 pub mod migrations;
+pub mod operations;
 pub mod security;
 
 pub use accounting::{
@@ -75,6 +76,13 @@ pub use ledger::{StockMovementEntry, record_stock_movement, sum_ledger_balance};
 pub use migrations::{
     AppliedMigration, MIGRATIONS, Migration, apply_migrations, compute_checksum,
     current_schema_version, list_applied_migrations, run_migrations,
+};
+pub use operations::{
+    StockVerificationItemRecord, StockVerificationSummary, WarehouseRecord, WarehouseStockRow,
+    WarehouseTransferRecord, create_stock_verification, create_warehouse, ensure_default_warehouse,
+    list_stock_verifications, list_verification_items, list_warehouse_stock,
+    list_warehouse_transfers, list_warehouses, post_stock_verification, record_verification_count,
+    set_warehouse_stock_allocation, transfer_warehouse_stock,
 };
 pub use security::{
     ApprovalRequestRecord, LoginSessionResult, PermissionRecord, SecurityEventRecord,

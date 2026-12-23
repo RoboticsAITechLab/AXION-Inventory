@@ -497,6 +497,19 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         "run_database_diagnostics" => Some("database.diagnostics"),
         "run_wal_checkpoint" | "run_database_optimize" => Some("database.maintenance"),
 
+        // Warehouses & Stock Verification
+        "list_warehouses"
+        | "list_warehouse_stock"
+        | "list_warehouse_transfers"
+        | "list_stock_verifications"
+        | "list_verification_items" => Some("inventory.view"),
+        "create_warehouse"
+        | "set_warehouse_stock"
+        | "transfer_warehouse_stock"
+        | "create_stock_verification"
+        | "record_verification_count" => Some("inventory.adjust"),
+        "post_stock_verification" => Some("inventory.approve"),
+
         _ => None,
     }
 }

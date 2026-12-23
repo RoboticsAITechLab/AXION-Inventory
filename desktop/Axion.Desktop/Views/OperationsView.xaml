@@ -1,0 +1,128 @@
+<UserControl x:Class="Axion.Desktop.Views.OperationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+  <DockPanel Margin="24,18,24,18" LastChildFill="True">
+    <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel Grid.Column="0">
+        <TextBlock Text="Multi-warehouse locations, inter-warehouse transfers &amp; physical stock verification"
+                   Style="{StaticResource CaptionTextStyle}" />
+        <TextBlock Text="{Binding StatusMessage}" FontSize="12" Margin="0,3,0,0"
+                   Foreground="{DynamicResource TextSecondaryBrush}" />
+      </StackPanel>
+      <Button Grid.Column="1" Content="Refresh" Style="{StaticResource SecondaryButtonStyle}"
+              Command="{Binding RefreshAllCommand}" />
+    </Grid>
+
+    <TabControl Background="Transparent" BorderThickness="0">
+      <!-- 1. Warehouses -->
+      <TabItem Header="Warehouses &amp; Allocation">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+            <WrapPanel>
+              <TextBox Width="90" Margin="0,0,8,4" Text="{Binding NewWhCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Code (e.g. BR-1)" />
+              <TextBox Width="180" Margin="0,0,8,4" Text="{Binding NewWhName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Warehouse Name" />
+              <TextBox Width="200" Margin="0,0,8,4" Text="{Binding NewWhAddress, UpdateSourceTrigger=PropertyChanged}" ToolTip="Address (optional)" />
+              <Button Content="Add Warehouse" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateWarehouseCommand}" />
+            </WrapPanel>
+          </Border>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="12" />
+              <ColumnDefinition Width="1.4*" />
+            </Grid.ColumnDefinitions>
+            <DataGrid Grid.Column="0" ItemsSource="{Binding Warehouses}" Style="{StaticResource AxionDataGridStyle}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="90" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
+                <DataGridTextColumn Header="Default" Binding="{Binding IsDefault}" Width="75" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <DataGrid Grid.Column="2" ItemsSource="{Binding WarehouseStock}" Style="{StaticResource AxionDataGridStyle}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Warehouse" Binding="{Binding WarehouseCode}" Width="95" />
+                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="100" />
+                <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" />
+                <DataGridTextColumn Header="Qty" Binding="{Binding QuantityDisplay}" Width="85" />
+                <DataGridTextColumn Header="Bin" Binding="{Binding LocationBin}" Width="80" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Grid>
+        </DockPanel>
+      </TabItem>
+
+      <!-- 2. Transfers -->
+      <TabItem Header="Transfers">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+            <WrapPanel>
+              <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding Warehouses}" SelectedItem="{Binding FromWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="From Warehouse" />
+              <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding Warehouses}" SelectedItem="{Binding ToWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="To Warehouse" />
+              <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" DisplayMemberPath="Name" ToolTip="Product" />
+              <TextBox Width="85" Margin="0,0,8,4" Text="{Binding TransferQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity" />
+              <TextBox Width="85" Margin="0,0,8,4" Text="{Binding TransferBin, UpdateSourceTrigger=PropertyChanged}" ToolTip="Bin (optional)" />
+              <Button Content="Allocate" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Command="{Binding AllocateStockCommand}" />
+              <Button Content="Transfer Stock" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding TransferStockCommand}" />
+            </WrapPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding Transfers}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Doc #" Binding="{Binding DocNumber}" Width="110" />
+              <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="140" />
+              <DataGridTextColumn Header="From" Binding="{Binding FromWarehouseCode}" Width="90" />
+              <DataGridTextColumn Header="To" Binding="{Binding ToWarehouseCode}" Width="90" />
+              <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" />
+              <DataGridTextColumn Header="Qty" Binding="{Binding QuantityDisplay}" Width="90" />
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <!-- 3. Stock Verification -->
+      <TabItem Header="Stock Verification">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+            <WrapPanel>
+              <TextBox Width="180" Margin="0,0,8,4" Text="{Binding NewVerificationNotes, UpdateSourceTrigger=PropertyChanged}" ToolTip="Count session notes" />
+              <Button Content="New Count Session" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,14,4" Command="{Binding CreateVerificationCommand}" />
+              <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" DisplayMemberPath="Name" />
+              <TextBox Width="85" Margin="0,0,8,4" Text="{Binding CountedQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Counted Qty" />
+              <Button Content="Record Count" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Command="{Binding RecordCountCommand}" />
+              <Button Content="Post Adjustments" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding PostVerificationCommand}" />
+            </WrapPanel>
+          </Border>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="12" />
+              <ColumnDefinition Width="1.3*" />
+            </Grid.ColumnDefinitions>
+            <DataGrid Grid.Column="0" ItemsSource="{Binding Verifications}" SelectedItem="{Binding SelectedVerification}" Style="{StaticResource AxionDataGridStyle}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Doc #" Binding="{Binding DocNumber}" Width="105" />
+                <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="135" />
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80" />
+                <DataGridTextColumn Header="Items" Binding="{Binding ItemCount}" Width="60" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <DataGrid Grid.Column="2" ItemsSource="{Binding VerificationItems}" Style="{StaticResource AxionDataGridStyle}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="100" />
+                <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" />
+                <DataGridTextColumn Header="Expected" Binding="{Binding ExpectedDisplay}" Width="85" />
+                <DataGridTextColumn Header="Counted" Binding="{Binding CountedDisplay}" Width="85" />
+                <DataGridTextColumn Header="Variance" Binding="{Binding VarianceDisplay}" Width="85" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Grid>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>
