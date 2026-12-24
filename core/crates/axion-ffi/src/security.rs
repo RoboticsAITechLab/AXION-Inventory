@@ -504,6 +504,7 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "list_stock_verifications"
         | "list_verification_items" => Some("inventory.view"),
         "create_warehouse"
+        | "set_warehouse_active"
         | "set_warehouse_stock"
         | "transfer_warehouse_stock"
         | "create_stock_verification"

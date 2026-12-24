@@ -255,6 +255,41 @@ pub fn set_warehouse_stock_allocation(
     })
 }
 
+/// Activates or deactivates a non-default warehouse.
+pub fn set_warehouse_active(
+    db: &mut Database,
+    business_id: EntityId,
+    warehouse_id: EntityId,
+    is_active: bool,
+) -> Result<(), StorageError> {
+    let now = UtcTimestamp::now().epoch_millis();
+    db.with_write_tx(|tx| {
+        let is_default: bool = tx.query_row(
+            "SELECT is_default FROM warehouses WHERE id = ?1 AND business_id = ?2",
+            params![
+                warehouse_id.as_bytes().as_slice(),
+                business_id.as_bytes().as_slice()
+            ],
+            |r| Ok(r.get::<_, i64>(0)? != 0),
+        )?;
+        if is_default && !is_active {
+            return Err(StorageError::Conflict(
+                "the default warehouse cannot be deactivated".to_string(),
+            ));
+        }
+        tx.execute(
+            "UPDATE warehouses SET is_active = ?3, updated_at = ?4 WHERE id = ?1 AND business_id = ?2",
+            params![
+                warehouse_id.as_bytes().as_slice(),
+                business_id.as_bytes().as_slice(),
+                i64::from(is_active),
+                now
+            ],
+        )?;
+        Ok(())
+    })
+}
+
 /// Lists per-warehouse stock allocations.
 pub fn list_warehouse_stock(
     db: &Database,

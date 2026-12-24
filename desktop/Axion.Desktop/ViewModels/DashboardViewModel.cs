@@ -19,6 +19,10 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private long _lowStockProducts;
     [ObservableProperty] private long _outOfStockProducts;
     [ObservableProperty] private long _totalMovements;
+    [ObservableProperty] private string _totalStockQuantityDisplay = "0";
+    [ObservableProperty] private string _estimatedValuationDisplay = ActiveCurrencyContext.FormatMinor(0);
+    [ObservableProperty] private long _warehouseCount;
+    [ObservableProperty] private long _pendingVerifications;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private bool _isLoaded;
 
@@ -59,6 +63,10 @@ public sealed partial class DashboardViewModel : ObservableObject
         LowStockProducts = ov.Data.LowStockProducts;
         OutOfStockProducts = ov.Data.OutOfStockProducts;
         TotalMovements = ov.Data.TotalMovements;
+        TotalStockQuantityDisplay = $"{ov.Data.TotalStockQuantityScaled / 10_000.0m:0.####}";
+        EstimatedValuationDisplay = ActiveCurrencyContext.FormatMinor(ov.Data.EstimatedCostValueMinor);
+        WarehouseCount = ov.Data.WarehouseCount;
+        PendingVerifications = ov.Data.PendingVerifications;
 
         var low = await _inventory.ListInventoryAsync(null, null, "low_stock", "on_hand", "asc", 1, 5);
         LowStockItems.Clear();

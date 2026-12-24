@@ -89,7 +89,7 @@ pub use operations::{
     WarehouseTransferRecord, create_stock_verification, create_warehouse, ensure_default_warehouse,
     list_stock_verifications, list_verification_items, list_warehouse_stock,
     list_warehouse_transfers, list_warehouses, post_stock_verification, record_verification_count,
-    set_warehouse_stock_allocation, transfer_warehouse_stock,
+    set_warehouse_active, set_warehouse_stock_allocation, transfer_warehouse_stock,
 };
 pub use security::{
     ApprovalRequestRecord, LoginSessionResult, PermissionRecord, SecurityEventRecord,

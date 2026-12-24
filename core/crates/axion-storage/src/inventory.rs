@@ -52,6 +52,14 @@ pub struct InventoryOverview {
     pub out_of_stock_products: i64,
     /// Total committed rows in `stock_movements`.
     pub total_movements: i64,
+    /// Total positive on-hand quantity across active products (scaled by 10,000).
+    pub total_stock_quantity_scaled: i64,
+    /// Total cost-basis inventory value in minor units (`on_hand * cost_price`).
+    pub estimated_cost_value_minor: i64,
+    /// Active warehouse count.
+    pub warehouse_count: i64,
+    /// Open (pending) stock verification session count.
+    pub pending_verifications: i64,
 }
 
 /// Inventory catalogue row combining product metadata and materialized balance.
@@ -570,12 +578,45 @@ pub fn get_inventory_overview(
         |r| r.get(0),
     )?;
 
+    let (total_qty_scaled, total_value_minor): (i64, i64) = db.connection().query_row(
+        "SELECT
+            COALESCE(SUM(CASE WHEN COALESCE(sb.on_hand_scaled, 0) > 0 THEN sb.on_hand_scaled ELSE 0 END), 0),
+            COALESCE(SUM(CASE WHEN COALESCE(sb.on_hand_scaled, 0) > 0 THEN (sb.on_hand_scaled * p.cost_price_minor + 5000) / 10000 ELSE 0 END), 0)
+         FROM products p
+         LEFT JOIN stock_balances sb ON sb.business_id = p.business_id AND sb.product_id = p.id
+         WHERE p.business_id = ?1 AND p.deleted_at IS NULL AND p.is_active = 1",
+        [business_id.as_bytes().as_slice()],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+
+    let warehouse_count: i64 = db
+        .connection()
+        .query_row(
+            "SELECT COUNT(*) FROM warehouses WHERE business_id = ?1 AND is_active = 1",
+            [business_id.as_bytes().as_slice()],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+
+    let pending_verifications: i64 = db
+        .connection()
+        .query_row(
+            "SELECT COUNT(*) FROM stock_verifications WHERE business_id = ?1 AND status = 'OPEN'",
+            [business_id.as_bytes().as_slice()],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
+
     Ok(InventoryOverview {
         total_active_products: total,
         in_stock_products: in_stock,
         low_stock_products: low_stock,
         out_of_stock_products: out_of_stock,
         total_movements,
+        total_stock_quantity_scaled: total_qty_scaled,
+        estimated_cost_value_minor: total_value_minor,
+        warehouse_count,
+        pending_verifications,
     })
 }
 

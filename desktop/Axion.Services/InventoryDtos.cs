@@ -3,14 +3,18 @@ using System.Text.Json.Serialization;
 namespace Axion.Services;
 
 /// <summary>
-/// Real database-backed inventory overview metrics (no fabricated valuation).
+/// Real database-backed inventory overview metrics including cost-basis valuation.
 /// </summary>
 public sealed record InventoryOverviewDto(
     [property: JsonPropertyName("total_active_products")] long TotalActiveProducts,
     [property: JsonPropertyName("in_stock_products")] long InStockProducts,
     [property: JsonPropertyName("low_stock_products")] long LowStockProducts,
     [property: JsonPropertyName("out_of_stock_products")] long OutOfStockProducts,
-    [property: JsonPropertyName("total_movements")] long TotalMovements);
+    [property: JsonPropertyName("total_movements")] long TotalMovements,
+    [property: JsonPropertyName("total_stock_quantity_scaled")] long TotalStockQuantityScaled = 0,
+    [property: JsonPropertyName("estimated_cost_value_minor")] long EstimatedCostValueMinor = 0,
+    [property: JsonPropertyName("warehouse_count")] long WarehouseCount = 0,
+    [property: JsonPropertyName("pending_verifications")] long PendingVerifications = 0);
 
 /// <summary>
 /// Inventory catalogue row DTO.

@@ -561,6 +561,10 @@ struct InventoryOverviewDto {
     low_stock_products: i64,
     out_of_stock_products: i64,
     total_movements: i64,
+    total_stock_quantity_scaled: i64,
+    estimated_cost_value_minor: i64,
+    warehouse_count: i64,
+    pending_verifications: i64,
 }
 
 impl From<InventoryOverview> for InventoryOverviewDto {
@@ -571,6 +575,10 @@ impl From<InventoryOverview> for InventoryOverviewDto {
             low_stock_products: o.low_stock_products,
             out_of_stock_products: o.out_of_stock_products,
             total_movements: o.total_movements,
+            total_stock_quantity_scaled: o.total_stock_quantity_scaled,
+            estimated_cost_value_minor: o.estimated_cost_value_minor,
+            warehouse_count: o.warehouse_count,
+            pending_verifications: o.pending_verifications,
         }
     }
 }

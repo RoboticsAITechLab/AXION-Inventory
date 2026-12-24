@@ -230,15 +230,17 @@
         <Border Grid.Column="2" Style="{StaticResource CardStyle}">
           <StackPanel>
             <DockPanel Margin="0,0,0,6">
-              <TextBlock Text="Inventory Valuation" Style="{StaticResource SectionTitleStyle}" />
-              <Border DockPanel.Dock="Right" Style="{StaticResource WarningBadgeStyle}" HorizontalAlignment="Right">
-                <TextBlock Text="Policy Pending" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}" />
+              <TextBlock Text="Inventory Valuation (Cost Basis)" Style="{StaticResource SectionTitleStyle}" />
+              <Border DockPanel.Dock="Right" Style="{StaticResource SuccessBadgeStyle}" HorizontalAlignment="Right">
+                <TextBlock Text="Live SQLite" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
               </Border>
             </DockPanel>
-            <TextBlock Text="Costing method (FIFO vs Weighted Average) is intentionally pending approval. No estimated inventory valuation is displayed on the dashboard."
-                       Style="{StaticResource CaptionTextStyle}"
-                       FontSize="12"
-                       TextWrapping="Wrap" />
+            <TextBlock Text="{Binding EstimatedValuationDisplay}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,4" />
+            <TextBlock FontSize="12" Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap">
+              <Run Text="Total Units: " /><Run Text="{Binding TotalStockQuantityDisplay, Mode=OneWay}" FontWeight="SemiBold" />
+              <Run Text="  •  Warehouses: " /><Run Text="{Binding WarehouseCount, Mode=OneWay}" FontWeight="SemiBold" />
+              <Run Text="  •  Pending Counts: " /><Run Text="{Binding PendingVerifications, Mode=OneWay}" FontWeight="SemiBold" />
+            </TextBlock>
           </StackPanel>
         </Border>
       </Grid>

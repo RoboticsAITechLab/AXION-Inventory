@@ -19,6 +19,9 @@ public sealed class OperationsService
     public Task<CoreResult<WarehouseDto>> CreateWarehouseAsync(string code, string name, string? address, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<WarehouseDto>(new { op = "create_warehouse", code, name, address }, ct);
 
+    public Task<CoreResult<bool>> SetWarehouseActiveAsync(string warehouseId, bool isActive, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "set_warehouse_active", warehouse_id = warehouseId, is_active = isActive }, ct);
+
     public Task<CoreResult<List<WarehouseStockDto>>> ListWarehouseStockAsync(string? warehouseId = null, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<WarehouseStockDto>>(new { op = "list_warehouse_stock", warehouse_id = warehouseId }, ct);
 

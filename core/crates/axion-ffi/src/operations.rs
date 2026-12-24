@@ -7,7 +7,7 @@ use axion_storage::{
     WarehouseStockRow, WarehouseTransferRecord, create_stock_verification, create_warehouse,
     list_stock_verifications, list_verification_items, list_warehouse_stock,
     list_warehouse_transfers, list_warehouses, post_stock_verification, record_verification_count,
-    set_warehouse_stock_allocation, transfer_warehouse_stock,
+    set_warehouse_active, set_warehouse_stock_allocation, transfer_warehouse_stock,
 };
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +19,10 @@ enum OperationsCommand {
         code: String,
         name: String,
         address: Option<String>,
+    },
+    SetWarehouseActive {
+        warehouse_id: String,
+        is_active: bool,
     },
     SetWarehouseStock {
         warehouse_id: String,
@@ -195,6 +199,7 @@ fn parse_uuid(s: &str, field: &str) -> Result<EntityId, (i32, String)> {
 const OPS_NAMES: &[&str] = &[
     "list_warehouses",
     "create_warehouse",
+    "set_warehouse_active",
     "set_warehouse_stock",
     "list_warehouse_stock",
     "transfer_warehouse_stock",
@@ -242,6 +247,19 @@ pub(crate) fn try_dispatch_operations(
             Ok(v) => ok_json(WarehouseDto::from(v)),
             Err(e) => map_storage_err(e),
         },
+        OperationsCommand::SetWarehouseActive {
+            warehouse_id,
+            is_active,
+        } => {
+            let wid = match parse_uuid(&warehouse_id, "warehouse_id") {
+                Ok(x) => x,
+                Err(e) => return Some(e),
+            };
+            match set_warehouse_active(db, bid, wid, is_active) {
+                Ok(()) => ok_json(true),
+                Err(e) => map_storage_err(e),
+            }
+        }
         OperationsCommand::SetWarehouseStock {
             warehouse_id,
             product_id,

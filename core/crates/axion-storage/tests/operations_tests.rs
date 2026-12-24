@@ -7,9 +7,9 @@ use axion_domain::EntityId;
 use axion_storage::{
     CreateProductInput, Database, InventoryMovementInput, create_product,
     create_stock_verification, create_warehouse, ensure_default_business, ensure_default_warehouse,
-    list_units, list_warehouse_stock, list_warehouses, post_stock_verification,
-    record_opening_stock, record_verification_count, run_migrations,
-    set_warehouse_stock_allocation, transfer_warehouse_stock,
+    get_inventory_overview, list_units, list_warehouse_stock, list_warehouses,
+    post_stock_verification, record_opening_stock, record_verification_count, run_migrations,
+    set_warehouse_active, set_warehouse_stock_allocation, transfer_warehouse_stock,
 };
 
 #[test]
@@ -98,6 +98,20 @@ fn warehouse_transfer_and_stock_verification_end_to_end() {
 
     let adjusted_count = post_stock_verification(&mut db, biz.id, sv_id).unwrap();
     assert_eq!(adjusted_count, 1);
+
+    // Duplicate finalization MUST be rejected
+    assert!(post_stock_verification(&mut db, biz.id, sv_id).is_err());
+
+    // Default warehouse cannot be deactivated; branch warehouse can
+    assert!(set_warehouse_active(&mut db, biz.id, main_wh, false).is_err());
+    set_warehouse_active(&mut db, biz.id, branch_wh, false).unwrap();
+
+    // Overview reflects real valuation, total stock quantity, warehouse count & pending counts
+    let ov = get_inventory_overview(&db, biz.id).unwrap();
+    assert_eq!(ov.total_stock_quantity_scaled, 90_000);
+    assert_eq!(ov.estimated_cost_value_minor, 9_000); // 9 * 1000 minor units
+    assert_eq!(ov.warehouse_count, 1); // only MAIN active now
+    assert_eq!(ov.pending_verifications, 0);
 
     // Global balance in stock_balances must now be 90_000 (9.0000)
     let on_hand: i64 = db
