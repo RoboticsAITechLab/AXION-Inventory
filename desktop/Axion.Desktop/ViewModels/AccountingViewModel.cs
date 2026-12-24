@@ -29,6 +29,7 @@ public sealed partial class AccountingViewModel : ObservableObject
     public ObservableCollection<AgingInvoiceRowDto> ApAgingRows { get; } = [];
     public ObservableCollection<BankAccountDto> BankAccounts { get; } = [];
     public ObservableCollection<ExpenseDto> Expenses { get; } = [];
+    public ObservableCollection<ProductValuationDto> Valuations { get; } = [];
 
     [ObservableProperty] private string _statusMessage = "Ready";
     [ObservableProperty] private bool _isBusy;
@@ -237,6 +238,13 @@ public sealed partial class AccountingViewModel : ObservableObject
             {
                 Periods.Clear();
                 foreach (var p in ps) { Periods.Add(p); }
+            }
+
+            var valRes = await _service.GetInventoryValuationAsync();
+            if (valRes.IsSuccess && valRes.Data is { } vals)
+            {
+                Valuations.Clear();
+                foreach (var v in vals) { Valuations.Add(v); }
             }
 
             await LoadLedgerAsync();

@@ -6,6 +6,7 @@
 //! `stock_balances` ledger inside the caller's `BEGIN IMMEDIATE` transaction.
 
 use crate::{Database, StorageError};
+use axion_domain::accounting::{ValuationLayer, calculate_fifo_cogs};
 use axion_domain::commerce::{
     calculate_document_totals, calculate_line_totals, format_document_number,
 };
@@ -940,6 +941,43 @@ pub fn fulfil_sales_order_line(
             &doc_no,
             now,
         )?;
+
+        // Consume FIFO valuation cost layers atomically with the stock ledger deduction.
+        // If layers exist for this product, they MUST cover `quantity_scaled`; otherwise
+        // we fail the transaction explicitly rather than fabricating FIFO COGS.
+        let mut layer_stmt = tx.prepare(
+            "SELECT id, qty_remaining_scaled, unit_cost_minor
+             FROM inventory_valuation_layers
+             WHERE business_id = ?1 AND product_id = ?2 AND qty_remaining_scaled > 0
+             ORDER BY received_at ASC, id ASC",
+        )?;
+        let rows: Vec<(Vec<u8>, i64, i64)> = layer_stmt
+            .query_map(
+                params![business_id.as_bytes().as_slice(), product_id.as_bytes().as_slice()],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?
+            .collect::<Result<Vec<_>, _>>()?;
+        drop(layer_stmt);
+
+        if !rows.is_empty() {
+            let layers: Vec<ValuationLayer> = rows
+                .iter()
+                .map(|(_, qty, cost)| ValuationLayer {
+                    qty_remaining_scaled: *qty,
+                    unit_cost_minor: *cost,
+                })
+                .collect();
+            let (_cogs_minor, consumptions) = calculate_fifo_cogs(&layers, quantity_scaled)?;
+            for (idx, consumed_scaled) in consumptions {
+                let (layer_id_bytes, _, _) = &rows[idx];
+                tx.execute(
+                    "UPDATE inventory_valuation_layers
+                     SET qty_remaining_scaled = qty_remaining_scaled - ?2
+                     WHERE id = ?1",
+                    params![layer_id_bytes.as_slice(), consumed_scaled],
+                )?;
+            }
+        }
         Ok(doc_no)
     })
 }

@@ -11,17 +11,19 @@ public sealed partial class ReportsViewModel : ObservableObject
     private readonly CommerceService _commerce;
     private readonly InventoryService _inventory;
     private readonly OperationsService _operations;
+    private readonly AccountingService _accounting;
     private bool _initialized;
 
     [ObservableProperty] private ReportsSummaryDto? _summary;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string? _statusMessage;
 
-    public ReportsViewModel(CommerceService commerce, InventoryService inventory, OperationsService operations)
+    public ReportsViewModel(CommerceService commerce, InventoryService inventory, OperationsService operations, AccountingService accounting)
     {
         _commerce = commerce;
         _inventory = inventory;
         _operations = operations;
+        _accounting = accounting;
     }
 
     public async Task EnsureLoadedAsync()
@@ -103,6 +105,52 @@ public sealed partial class ReportsViewModel : ObservableObject
         }
         await File.WriteAllLinesAsync(path, lines);
         StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} warehouse stock row(s) to CSV.";
+    }
+
+    public async Task ExportDiscrepancyCsvAsync(string path)
+    {
+        ErrorMessage = null;
+        var sessionsRes = await _operations.ListVerificationsAsync();
+        if (!sessionsRes.IsSuccess || sessionsRes.Data is null)
+        {
+            ErrorMessage = sessionsRes.Error?.Message ?? "Failed to load verification sessions.";
+            return;
+        }
+        var lines = new List<string> { "SessionDoc,Status,SKU,Product,Expected,Counted,Variance" };
+        var rowCount = 0;
+        foreach (var s in sessionsRes.Data)
+        {
+            var itemsRes = await _operations.ListVerificationItemsAsync(s.Id);
+            if (!itemsRes.IsSuccess || itemsRes.Data is null)
+            {
+                continue;
+            }
+            foreach (var i in itemsRes.Data)
+            {
+                lines.Add($"\"{Escape(s.DocNumber)}\",\"{Escape(s.Status)}\",\"{Escape(i.Sku)}\",\"{Escape(i.ProductName)}\",\"{Escape(i.ExpectedDisplay)}\",\"{Escape(i.CountedDisplay)}\",\"{Escape(i.VarianceDisplay)}\"");
+                rowCount++;
+            }
+        }
+        await File.WriteAllLinesAsync(path, lines);
+        StatusMessage = $"Exported {rowCount.ToString(CultureInfo.InvariantCulture)} physical stock discrepancy row(s) to CSV.";
+    }
+
+    public async Task ExportValuationCsvAsync(string path)
+    {
+        ErrorMessage = null;
+        var res = await _accounting.GetInventoryValuationAsync();
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to load inventory valuation.";
+            return;
+        }
+        var lines = new List<string> { "SKU,Product,RemainingLayerQty,FifoRemainingValue,WacUnitCost,Currency" };
+        foreach (var v in res.Data)
+        {
+            lines.Add($"\"{Escape(v.Sku)}\",\"{Escape(v.Name)}\",\"{Escape(v.QtyDisplay)}\",\"{Escape(v.FifoValueDisplay)}\",\"{Escape(v.WacUnitCostDisplay)}\",\"{Escape(ActiveCurrencyContext.CurrencyCode)}\"");
+        }
+        await File.WriteAllLinesAsync(path, lines);
+        StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} FIFO/WAC valuation row(s) to CSV.";
     }
 
     private static string Escape(string s) => s.Replace("\"", "\"\"");

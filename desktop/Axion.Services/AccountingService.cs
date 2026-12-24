@@ -133,6 +133,9 @@ public sealed class AccountingService
     public Task<CoreResult<List<ExpenseDto>>> ListExpensesAsync(CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<ExpenseDto>>(new { op = "list_expenses" }, ct);
 
+    public Task<CoreResult<List<ProductValuationDto>>> GetInventoryValuationAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<ProductValuationDto>>(new { op = "get_inventory_valuation" }, ct);
+
     public Task<CoreResult<ExpenseDto>> CreateAndPostExpenseAsync(
         string expenseAccountId,
         string paymentAccountId,

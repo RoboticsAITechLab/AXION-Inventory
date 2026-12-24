@@ -305,6 +305,25 @@
           </DataGrid.Columns>
         </DataGrid>
       </TabItem>
+
+      <!-- 10. FIFO / WAC Valuation -->
+      <TabItem Header="Valuation (FIFO / WAC)">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="12">
+            <TextBlock Text="Live cost layers from GRN receipts consumed atomically in FIFO order on sales fulfilment. Clearly shows FIFO Remaining Value and Weighted Average Unit Cost (WAC)."
+                       Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
+          </Border>
+          <DataGrid ItemsSource="{Binding Valuations}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="120" />
+              <DataGridTextColumn Header="Product" Binding="{Binding Name}" Width="*" />
+              <DataGridTextColumn Header="Remaining Layer Qty" Binding="{Binding QtyDisplay}" Width="150" />
+              <DataGridTextColumn Header="FIFO Remaining Value" Binding="{Binding FifoValueDisplay}" Width="160" />
+              <DataGridTextColumn Header="WAC Unit Cost" Binding="{Binding WacUnitCostDisplay}" Width="140" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
     </TabControl>
   </DockPanel>
 </UserControl>

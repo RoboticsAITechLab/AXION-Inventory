@@ -76,4 +76,20 @@ public partial class ReportsView : UserControl
             await vm.ExportWarehouseStockCsvAsync(path);
         }
     }
+
+    private async void OnExportDiscrepancyClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-stock-discrepancies.csv") is { } path)
+        {
+            await vm.ExportDiscrepancyCsvAsync(path);
+        }
+    }
+
+    private async void OnExportValuationClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-inventory-valuation.csv") is { } path)
+        {
+            await vm.ExportValuationCsvAsync(path);
+        }
+    }
 }

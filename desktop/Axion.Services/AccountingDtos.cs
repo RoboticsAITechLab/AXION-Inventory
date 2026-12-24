@@ -196,6 +196,20 @@ public sealed class BiDashboardDto
     [JsonPropertyName("unmatched_bank_lines")] public long UnmatchedBankLines { get; set; }
 }
 
+public sealed class ProductValuationDto
+{
+    [JsonPropertyName("product_id")] public string ProductId { get; set; } = "";
+    [JsonPropertyName("sku")] public string Sku { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("qty_remaining_scaled")] public long QtyRemainingScaled { get; set; }
+    [JsonPropertyName("fifo_value_minor")] public long FifoValueMinor { get; set; }
+    [JsonPropertyName("wac_unit_cost_minor")] public long WacUnitCostMinor { get; set; }
+
+    public string QtyDisplay => (QtyRemainingScaled / 10_000m).ToString("0.####", CultureInfo.InvariantCulture);
+    public string FifoValueDisplay => AccountingFormat.Money(FifoValueMinor);
+    public string WacUnitCostDisplay => AccountingFormat.Money(WacUnitCostMinor);
+}
+
 public static class AccountingFormat
 {
     public static string Money(long minor) => ActiveCurrencyContext.FormatMinor(minor);
