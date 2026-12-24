@@ -87,15 +87,37 @@
       <TabItem Header="Sales Returns">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-            <WrapPanel VerticalAlignment="Center">
-              <ComboBox Width="195" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
-                        ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-              <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Qty" />
-              <TextBox Width="90" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnRefundText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Refund" />
-              <TextBox Width="165" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Reason *" />
-              <CheckBox Content="Restock" IsChecked="{Binding ReturnRestock}" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextPrimaryBrush}" />
-              <Button Content="Record Return" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordSalesReturnCommand}" />
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Center" Margin="0,0,0,8">
+                <ComboBox Width="410" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
+                          ItemsSource="{Binding ReturnableFulfilments}"
+                          SelectedItem="{Binding SelectedReturnableFulfilment}"
+                          DisplayMemberPath="Label"
+                          ToolTip="Select an eligible fulfilled shipment line with returnable quantity" />
+                <TextBox Width="75" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Return Qty (max = remaining returnable)" />
+                <TextBox Width="90" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnRefundText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Refund amount" />
+                <ComboBox Width="120" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}" ToolTip="Refund method" />
+                <TextBox Width="165" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Return reason (required)" />
+                <CheckBox Content="Restock" IsChecked="{Binding ReturnRestock}" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <Button Content="Record FIFO Return" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordSalesReturnCommand}" />
+              </WrapPanel>
+              <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="Fulfilment: " Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="{Binding SelectedReturnableFulfilment.FulfilmentDocNo, TargetNullValue=—}" FontWeight="SemiBold" Margin="0,0,12,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="SO: " Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="{Binding SelectedReturnableFulfilment.SoDocNo, TargetNullValue=—}" Margin="0,0,12,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="Customer: " Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="{Binding SelectedReturnableFulfilment.CustomerName, TargetNullValue=—}" Margin="0,0,12,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="Fulfilled: " Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="{Binding SelectedReturnableFulfilment.FulfilledQtyDisplay, TargetNullValue=0}" Margin="0,0,12,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="Returned: " Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="{Binding SelectedReturnableFulfilment.ReturnedQtyDisplay, TargetNullValue=0}" Margin="0,0,12,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <TextBlock Text="Returnable: " Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="{Binding SelectedReturnableFulfilment.RemainingQtyDisplay, TargetNullValue=0}" FontWeight="SemiBold" Margin="0,0,12,0" Foreground="{DynamicResource AccentBrush}" />
+                <TextBlock Text="Trace: " Style="{StaticResource CaptionTextStyle}" />
+                <TextBlock Text="{Binding SelectedReturnableFulfilment.TraceDisplay, TargetNullValue=—}" Foreground="{DynamicResource TextPrimaryBrush}" />
+              </WrapPanel>
+            </StackPanel>
           </Border>
           <DataGrid ItemsSource="{Binding SalesReturns}"
                     Style="{StaticResource AxionDataGridStyle}"
@@ -103,12 +125,14 @@
                     RowStyle="{StaticResource AxionDataGridRowStyle}"
                     CellStyle="{StaticResource AxionDataGridCellStyle}">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Return #" Binding="{Binding DocNumber}" Width="120" />
-              <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="1.4*" />
-              <DataGridTextColumn Header="Qty" Binding="{Binding QtyDisplay}" Width="80" />
-              <DataGridTextColumn Header="Refund" Binding="{Binding RefundDisplay}" Width="95" />
-              <DataGridTextColumn Header="Restocked" Binding="{Binding RestockedDisplay}" Width="90" />
-              <DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="1.2*" />
+              <DataGridTextColumn Header="Return #" Binding="{Binding DocNumber}" Width="110" />
+              <DataGridTextColumn Header="Fulfilment #" Binding="{Binding FulfilmentDisplay}" Width="120" />
+              <DataGridTextColumn Header="Customer" Binding="{Binding CustomerDisplay}" Width="140" />
+              <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="1.2*" />
+              <DataGridTextColumn Header="Qty" Binding="{Binding QtyDisplay}" Width="75" />
+              <DataGridTextColumn Header="Refund" Binding="{Binding RefundDisplay}" Width="100" />
+              <DataGridTextColumn Header="Restocked" Binding="{Binding RestockedDisplay}" Width="80" />
+              <DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="1.1*" />
               <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="130" />
             </DataGrid.Columns>
           </DataGrid>

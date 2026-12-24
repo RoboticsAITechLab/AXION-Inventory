@@ -10,8 +10,9 @@ use axion_storage::{
     create_purchase_order, create_sales_order, create_sales_return,
     create_sales_return_for_fulfilment, create_supplier, create_warehouse, ensure_default_business,
     fulfil_sales_order_line, get_inventory_valuation_layers, get_inventory_valuation_summary,
-    get_warehouse_valuation_summary, list_po_items, list_so_items, list_units, receive_po_goods,
-    run_migrations, set_warehouse_stock_allocation,
+    get_warehouse_valuation_summary, list_po_items, list_returnable_fulfilments,
+    list_sales_returns, list_so_items, list_units, receive_po_goods, run_migrations,
+    set_warehouse_stock_allocation,
 };
 
 fn setup_product(db: &mut Database, biz_id: EntityId, sku: &str) -> EntityId {
@@ -426,6 +427,15 @@ fn traced_fifo_sales_returns_support_partial_full_idempotency_and_rollback() {
         .unwrap();
     let ful_id = EntityId::from_slice(&ful_id_bytes).unwrap();
 
+    // Fulfilment must appear in list_returnable_fulfilments before any return.
+    let elig0 = list_returnable_fulfilments(&db, biz.id).unwrap();
+    assert_eq!(elig0.len(), 1);
+    assert_eq!(elig0[0].customer_name, "Return Buyer");
+    assert_eq!(elig0[0].fulfilled_scaled, 120_000);
+    assert_eq!(elig0[0].returned_scaled, 0);
+    assert_eq!(elig0[0].remaining_returnable_scaled, 120_000);
+    assert!(elig0[0].has_fifo_trace);
+
     // Partial return 1: 5 units (LIFO within fulfilment -> restores 2 @ $20 + 3 @ $10 = $70; total value $230)
     let ret1_doc = create_sales_return_for_fulfilment(
         &mut db,
@@ -456,6 +466,12 @@ fn traced_fifo_sales_returns_support_partial_full_idempotency_and_rollback() {
     .unwrap();
     assert_eq!(ret1_doc, ret1_retry);
 
+    // Remaining returnable quantity must update accurately after partial return.
+    let elig1 = list_returnable_fulfilments(&db, biz.id).unwrap();
+    assert_eq!(elig1.len(), 1);
+    assert_eq!(elig1[0].returned_scaled, 50_000);
+    assert_eq!(elig1[0].remaining_returnable_scaled, 70_000);
+
     let val1 = get_inventory_valuation_summary(&db, biz.id).unwrap();
     assert_eq!(val1[0].qty_remaining_scaled, 130_000);
     assert_eq!(val1[0].fifo_value_minor, 23_000);
@@ -478,6 +494,20 @@ fn traced_fifo_sales_returns_support_partial_full_idempotency_and_rollback() {
     let val2 = get_inventory_valuation_summary(&db, biz.id).unwrap();
     assert_eq!(val2[0].qty_remaining_scaled, 200_000);
     assert_eq!(val2[0].fifo_value_minor, 30_000);
+
+    // Fully returned fulfilment must no longer appear as eligible.
+    let elig2 = list_returnable_fulfilments(&db, biz.id).unwrap();
+    assert!(elig2.is_empty());
+
+    // Return history must include fulfilment doc number and customer for traced returns.
+    let history = list_sales_returns(&db, biz.id).unwrap();
+    assert_eq!(history.len(), 2);
+    assert!(history.iter().all(|r| r.fulfilment_doc_no.is_some()));
+    assert!(
+        history
+            .iter()
+            .all(|r| r.customer_name.as_deref() == Some("Return Buyer"))
+    );
 
     // Over-return must fail and roll back cleanly.
     let over = create_sales_return_for_fulfilment(

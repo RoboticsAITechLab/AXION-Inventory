@@ -142,6 +142,28 @@ public sealed record PurchaseInvoiceDto(
     public string FormattedTotal => $"{CurrencyCode} {TotalMinor / 100.0m:F2}";
 }
 
+public sealed record ReturnableFulfilmentLineDto(
+    [property: JsonPropertyName("fulfilment_id")] string FulfilmentId,
+    [property: JsonPropertyName("fulfilment_doc_no")] string FulfilmentDocNo,
+    [property: JsonPropertyName("so_doc_no")] string SoDocNo,
+    [property: JsonPropertyName("customer_name")] string CustomerName,
+    [property: JsonPropertyName("product_id")] string ProductId,
+    [property: JsonPropertyName("sku")] string Sku,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("fulfilled_at_ms")] long FulfilledAtMs,
+    [property: JsonPropertyName("fulfilled_scaled")] long FulfilledScaled,
+    [property: JsonPropertyName("returned_scaled")] long ReturnedScaled,
+    [property: JsonPropertyName("remaining_returnable_scaled")] long RemainingReturnableScaled,
+    [property: JsonPropertyName("has_fifo_trace")] bool HasFifoTrace)
+{
+    public string FulfilledQtyDisplay => $"{FulfilledScaled / 10_000.0m:0.####}";
+    public string ReturnedQtyDisplay => $"{ReturnedScaled / 10_000.0m:0.####}";
+    public string RemainingQtyDisplay => $"{RemainingReturnableScaled / 10_000.0m:0.####}";
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(FulfilledAtMs).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.CurrentCulture);
+    public string TraceDisplay => HasFifoTrace ? "FIFO Traced" : "No FIFO Layer";
+    public string Label => $"{FulfilmentDocNo} | {SoDocNo} | {CustomerName} | {Sku} — {ProductName} (Rem: {RemainingQtyDisplay})";
+}
+
 public sealed record SalesReturnDto(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("doc_number")] string DocNumber,
@@ -150,11 +172,15 @@ public sealed record SalesReturnDto(
     [property: JsonPropertyName("refund_minor")] long RefundMinor,
     [property: JsonPropertyName("restocked")] bool Restocked,
     [property: JsonPropertyName("reason")] string? Reason,
-    [property: JsonPropertyName("created_at")] long CreatedAt)
+    [property: JsonPropertyName("created_at")] long CreatedAt,
+    [property: JsonPropertyName("fulfilment_doc_no")] string? FulfilmentDocNo = null,
+    [property: JsonPropertyName("customer_name")] string? CustomerName = null)
 {
     public string QtyDisplay => $"{QuantityScaled / 10_000.0m:0.####}";
-    public string RefundDisplay => $"{RefundMinor / 100.0m:F2}";
+    public string RefundDisplay => ActiveCurrencyContext.FormatMinor(RefundMinor);
     public string RestockedDisplay => Restocked ? "Yes" : "No";
+    public string FulfilmentDisplay => string.IsNullOrWhiteSpace(FulfilmentDocNo) ? "Unlinked (Legacy)" : FulfilmentDocNo;
+    public string CustomerDisplay => string.IsNullOrWhiteSpace(CustomerName) ? "—" : CustomerName;
     public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAt).ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
 }
 

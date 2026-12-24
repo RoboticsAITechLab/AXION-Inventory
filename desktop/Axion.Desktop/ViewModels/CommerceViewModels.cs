@@ -479,9 +479,20 @@ public sealed partial class SalesViewModel : ObservableObject
     [ObservableProperty] private string _returnRefundText = "0.00";
     [ObservableProperty] private bool _returnRestock = true;
     [ObservableProperty] private string _returnReason = string.Empty;
+    [ObservableProperty] private ReturnableFulfilmentLineDto? _selectedReturnableFulfilment;
+    [ObservableProperty] private bool _isSubmittingReturn;
+
+    partial void OnSelectedReturnableFulfilmentChanged(ReturnableFulfilmentLineDto? value)
+    {
+        if (value is not null)
+        {
+            ReturnQtyText = value.RemainingQtyDisplay;
+        }
+    }
 
     public ObservableCollection<SalesOrderDto> Orders { get; } = [];
     public ObservableCollection<SalesInvoiceDto> Invoices { get; } = [];
+    public ObservableCollection<ReturnableFulfilmentLineDto> ReturnableFulfilments { get; } = [];
     public ObservableCollection<SalesReturnDto> SalesReturns { get; } = [];
     public ObservableCollection<LookupOption> CustomerOptions { get; } = [];
     public ObservableCollection<LookupOption> ProductOptions { get; } = [];
@@ -553,6 +564,22 @@ public sealed partial class SalesViewModel : ObservableObject
             }
         }
 
+        var fulRes = await _commerce.ListReturnableFulfilmentsAsync();
+        ReturnableFulfilments.Clear();
+        if (fulRes.IsSuccess && fulRes.Data is not null)
+        {
+            foreach (var f in fulRes.Data)
+            {
+                ReturnableFulfilments.Add(f);
+            }
+            if (SelectedReturnableFulfilment is null ||
+                !ReturnableFulfilments.Any(f => f.FulfilmentId == SelectedReturnableFulfilment.FulfilmentId &&
+                                                f.ProductId == SelectedReturnableFulfilment.ProductId))
+            {
+                SelectedReturnableFulfilment = ReturnableFulfilments.FirstOrDefault();
+            }
+        }
+
         var retRes = await _commerce.ListSalesReturnsAsync();
         SalesReturns.Clear();
         if (retRes.IsSuccess && retRes.Data is not null)
@@ -567,28 +594,65 @@ public sealed partial class SalesViewModel : ObservableObject
     [RelayCommand]
     private async Task RecordSalesReturnAsync()
     {
+        if (IsSubmittingReturn)
+        {
+            return;
+        }
         ErrorMessage = null;
-        if (string.IsNullOrWhiteSpace(SelectedProductId) || !decimal.TryParse(ReturnQtyText, out var q) || q <= 0 ||
-            !decimal.TryParse(ReturnRefundText, out var refund) || refund < 0 || string.IsNullOrWhiteSpace(ReturnReason))
+        StatusMessage = null;
+        if (SelectedReturnableFulfilment is not { } line)
         {
-            ErrorMessage = "Select product and enter valid qty, refund amount, and reason.";
+            ErrorMessage = "Select an eligible fulfilled shipment line to return against (no silent unlinked fallback).";
             return;
         }
-        var res = await _commerce.CreateSalesReturnAsync(
-            SelectedProductId,
-            (long)Math.Round(q * 10_000m),
-            (long)Math.Round(refund * 100m),
-            PaymentMethod,
-            ReturnRestock,
-            ReturnReason);
-        if (!res.IsSuccess)
+        if (!decimal.TryParse(ReturnQtyText, out var q) || q <= 0)
         {
-            ErrorMessage = res.Error?.Message;
+            ErrorMessage = "Enter a valid positive return quantity.";
             return;
         }
-        ReturnReason = string.Empty;
-        StatusMessage = $"Sales return {res.Data} recorded (Restocked: {(ReturnRestock ? "Yes" : "No")}).";
-        await RefreshAsync();
+        var qtyScaled = (long)Math.Round(q * 10_000m);
+        if (qtyScaled > line.RemainingReturnableScaled)
+        {
+            ErrorMessage = $"Return quantity ({q:0.####}) exceeds remaining returnable quantity ({line.RemainingQtyDisplay}) for {line.FulfilmentDocNo}.";
+            return;
+        }
+        if (!decimal.TryParse(ReturnRefundText, out var refund) || refund < 0)
+        {
+            ErrorMessage = "Enter a valid non-negative refund amount.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(ReturnReason))
+        {
+            ErrorMessage = "Return reason is required.";
+            return;
+        }
+
+        IsSubmittingReturn = true;
+        try
+        {
+            var idemKey = $"ui-ret-{Guid.NewGuid():N}";
+            var res = await _commerce.CreateSalesReturnForFulfilmentAsync(
+                line.FulfilmentId,
+                line.ProductId,
+                qtyScaled,
+                (long)Math.Round(refund * 100m),
+                PaymentMethod,
+                ReturnRestock,
+                ReturnReason.Trim(),
+                idemKey);
+            if (!res.IsSuccess)
+            {
+                ErrorMessage = res.Error?.Message ?? "Failed to record FIFO-traceable sales return.";
+                return;
+            }
+            ReturnReason = string.Empty;
+            StatusMessage = $"Sales return {res.Data} recorded against {line.FulfilmentDocNo} ({line.TraceDisplay}, Restocked: {(ReturnRestock ? "Yes" : "No")}).";
+            await RefreshAsync();
+        }
+        finally
+        {
+            IsSubmittingReturn = false;
+        }
     }
 
     [RelayCommand]

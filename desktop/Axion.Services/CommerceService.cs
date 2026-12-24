@@ -209,8 +209,34 @@ public sealed class CommerceService
             tax_minor = taxMinor
         }, ct);
 
+    public Task<CoreResult<List<ReturnableFulfilmentLineDto>>> ListReturnableFulfilmentsAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<ReturnableFulfilmentLineDto>>(new { op = "list_returnable_fulfilments" }, ct);
+
     public Task<CoreResult<List<SalesReturnDto>>> ListSalesReturnsAsync(CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<SalesReturnDto>>(new { op = "list_sales_returns" }, ct);
+
+    public Task<CoreResult<string>> CreateSalesReturnForFulfilmentAsync(
+        string fulfilmentId,
+        string productId,
+        long quantityScaled,
+        long refundMinor,
+        string refundMethod,
+        bool restock,
+        string reason,
+        string idempotencyKey,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<string>(new
+        {
+            op = "create_sales_return",
+            fulfilment_id = fulfilmentId,
+            product_id = productId,
+            quantity_scaled = quantityScaled,
+            refund_minor = refundMinor,
+            refund_method = refundMethod,
+            restock,
+            reason,
+            idempotency_key = idempotencyKey
+        }, ct);
 
     public Task<CoreResult<string>> CreateSalesReturnAsync(
         string productId, long quantityScaled, long refundMinor, string refundMethod, bool restock, string reason, CancellationToken ct = default) =>

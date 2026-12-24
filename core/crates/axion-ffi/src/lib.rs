@@ -25,16 +25,17 @@ use axion_storage::{
     StockStatusFilter, StorageError, SupplierRecord, UnitRecord, UpdateProductInput, archive_brand,
     archive_category, archive_product, archive_supplier, create_brand, create_category,
     create_customer, create_product, create_purchase_invoice, create_purchase_order,
-    create_purchase_return, create_requisition, create_sales_order, create_sales_return,
-    create_supplier, create_unit, create_verified_backup, ensure_default_business,
-    fulfil_sales_order_line, get_inventory_overview, get_product, get_product_stock_detail,
-    issue_sales_invoice, list_brands, list_categories, list_customers, list_grn_items,
-    list_inventory, list_po_items, list_products, list_purchase_invoices, list_purchase_orders,
-    list_requisitions, list_sales_invoices, list_sales_orders, list_sales_returns, list_so_items,
-    list_stock_movements, list_suppliers, list_units, receive_po_goods, reconcile_inventory,
-    record_damaged_goods, record_expired_goods, record_opening_stock, record_sales_invoice_payment,
-    record_stock_adjustment, record_stock_in, record_stock_out, run_migrations, update_brand,
-    update_category, update_product, update_requisition_status, verify_backup_file,
+    create_purchase_return, create_requisition, create_sales_order,
+    create_sales_return_for_fulfilment, create_supplier, create_unit, create_verified_backup,
+    ensure_default_business, fulfil_sales_order_line, get_inventory_overview, get_product,
+    get_product_stock_detail, issue_sales_invoice, list_brands, list_categories, list_customers,
+    list_grn_items, list_inventory, list_po_items, list_products, list_purchase_invoices,
+    list_purchase_orders, list_requisitions, list_returnable_fulfilments, list_sales_invoices,
+    list_sales_orders, list_sales_returns, list_so_items, list_stock_movements, list_suppliers,
+    list_units, receive_po_goods, reconcile_inventory, record_damaged_goods, record_expired_goods,
+    record_opening_stock, record_sales_invoice_payment, record_stock_adjustment, record_stock_in,
+    record_stock_out, run_migrations, update_brand, update_category, update_product,
+    update_requisition_status, verify_backup_file,
 };
 use serde::{Deserialize, Serialize};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -359,6 +360,7 @@ enum Command {
         tax_minor: i64,
     },
     ListSalesReturns,
+    ListReturnableFulfilments,
     CreateSalesReturn {
         product_id: String,
         quantity_scaled: i64,
@@ -366,6 +368,10 @@ enum Command {
         refund_method: String,
         restock: bool,
         reason: String,
+        #[serde(default)]
+        fulfilment_id: Option<String>,
+        #[serde(default)]
+        idempotency_key: Option<String>,
     },
     CreateBackup {
         dest_path: String,
@@ -1016,6 +1022,41 @@ impl From<PurchaseInvoiceSummary> for PurchaseInvoiceDto {
 }
 
 #[derive(Serialize)]
+struct ReturnableFulfilmentLineDto {
+    fulfilment_id: String,
+    fulfilment_doc_no: String,
+    so_doc_no: String,
+    customer_name: String,
+    product_id: String,
+    sku: String,
+    product_name: String,
+    fulfilled_at_ms: i64,
+    fulfilled_scaled: i64,
+    returned_scaled: i64,
+    remaining_returnable_scaled: i64,
+    has_fifo_trace: bool,
+}
+
+impl From<axion_storage::ReturnableFulfilmentLine> for ReturnableFulfilmentLineDto {
+    fn from(r: axion_storage::ReturnableFulfilmentLine) -> Self {
+        Self {
+            fulfilment_id: r.fulfilment_id.to_string(),
+            fulfilment_doc_no: r.fulfilment_doc_no,
+            so_doc_no: r.so_doc_no,
+            customer_name: r.customer_name,
+            product_id: r.product_id.to_string(),
+            sku: r.sku,
+            product_name: r.product_name,
+            fulfilled_at_ms: r.fulfilled_at_ms,
+            fulfilled_scaled: r.fulfilled_scaled,
+            returned_scaled: r.returned_scaled,
+            remaining_returnable_scaled: r.remaining_returnable_scaled,
+            has_fifo_trace: r.has_fifo_trace,
+        }
+    }
+}
+
+#[derive(Serialize)]
 struct SalesReturnDto {
     id: String,
     doc_number: String,
@@ -1025,6 +1066,8 @@ struct SalesReturnDto {
     restocked: bool,
     reason: Option<String>,
     created_at: i64,
+    fulfilment_doc_no: Option<String>,
+    customer_name: Option<String>,
 }
 
 impl From<SalesReturnSummary> for SalesReturnDto {
@@ -1038,6 +1081,8 @@ impl From<SalesReturnSummary> for SalesReturnDto {
             restocked: r.restocked,
             reason: r.reason,
             created_at: r.created_at,
+            fulfilment_doc_no: r.fulfilment_doc_no,
+            customer_name: r.customer_name,
         }
     }
 }
@@ -2024,6 +2069,14 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 Err(e) => map_storage_err(e),
             }
         }
+        Command::ListReturnableFulfilments => match list_returnable_fulfilments(&state.db, bid) {
+            Ok(v) => ok_json(
+                v.into_iter()
+                    .map(ReturnableFulfilmentLineDto::from)
+                    .collect::<Vec<_>>(),
+            ),
+            Err(e) => map_storage_err(e),
+        },
         Command::ListSalesReturns => match list_sales_returns(&state.db, bid) {
             Ok(v) => ok_json(v.into_iter().map(SalesReturnDto::from).collect::<Vec<_>>()),
             Err(e) => map_storage_err(e),
@@ -2035,12 +2088,21 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
             refund_method,
             restock,
             reason,
+            fulfilment_id,
+            idempotency_key,
         } => {
             let pid = match parse_id(&product_id, "product_id") {
                 Ok(v) => v,
                 Err(e) => return e,
             };
-            match create_sales_return(
+            let fid = match fulfilment_id {
+                Some(ref s) if !s.trim().is_empty() => match parse_id(s.trim(), "fulfilment_id") {
+                    Ok(v) => Some(v),
+                    Err(e) => return e,
+                },
+                _ => None,
+            };
+            match create_sales_return_for_fulfilment(
                 &mut state.db,
                 bid,
                 pid,
@@ -2049,6 +2111,8 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 &refund_method,
                 restock,
                 &reason,
+                fid,
+                idempotency_key.as_deref(),
             ) {
                 Ok(doc_no) => ok_json(doc_no),
                 Err(e) => map_storage_err(e),

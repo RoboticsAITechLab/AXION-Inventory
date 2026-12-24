@@ -1674,6 +1674,39 @@ pub struct SalesReturnSummary {
     pub reason: Option<String>,
     /// Created timestamp (UTC ms).
     pub created_at: i64,
+    /// Original fulfilment document number when FIFO-traced.
+    pub fulfilment_doc_no: Option<String>,
+    /// Original customer name when linked to a sales order.
+    pub customer_name: Option<String>,
+}
+
+/// Eligible sales fulfilment line with remaining returnable quantity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReturnableFulfilmentLine {
+    /// Fulfilment UUIDv7.
+    pub fulfilment_id: EntityId,
+    /// Fulfilment document number (e.g. `SHP-00001`).
+    pub fulfilment_doc_no: String,
+    /// Original sales order document number (e.g. `SO-00001`).
+    pub so_doc_no: String,
+    /// Customer display name (or `Walk-in Customer`).
+    pub customer_name: String,
+    /// Product UUIDv7.
+    pub product_id: EntityId,
+    /// Product SKU.
+    pub sku: String,
+    /// Product name.
+    pub product_name: String,
+    /// Fulfilment dispatch timestamp (UTC ms).
+    pub fulfilled_at_ms: i64,
+    /// Originally fulfilled quantity scaled by 10,000.
+    pub fulfilled_scaled: i64,
+    /// Previously returned quantity scaled by 10,000.
+    pub returned_scaled: i64,
+    /// Remaining returnable quantity scaled by 10,000.
+    pub remaining_returnable_scaled: i64,
+    /// Whether this fulfilment line has traced FIFO cost-layer consumptions.
+    pub has_fifo_trace: bool,
 }
 
 /// Records a sales return with optional restocking (`CUSTOMER_RETURN` only if `restock == true`)
@@ -1953,13 +1986,105 @@ pub fn create_sales_return_for_fulfilment(
     })
 }
 
-/// Lists sales returns for the business.
+/// Lists sales fulfilment lines that still have returnable quantities available.
+pub fn list_returnable_fulfilments(
+    db: &Database,
+    business_id: EntityId,
+) -> Result<Vec<ReturnableFulfilmentLine>, StorageError> {
+    let mut stmt = db.connection().prepare(
+        "SELECT
+            f.id,
+            f.doc_number,
+            so.doc_number,
+            COALESCE(c.name, 'Walk-in Customer'),
+            fi.product_id,
+            p.sku,
+            p.name,
+            f.dispatch_date_ms,
+            fi.quantity_scaled,
+            COALESCE((
+                SELECT SUM(lr.qty_restored_scaled)
+                FROM inventory_valuation_layer_returns lr
+                WHERE lr.business_id = f.business_id
+                  AND lr.fulfilment_id = f.id
+                  AND lr.product_id = fi.product_id
+            ), 0) AS returned_scaled,
+            COALESCE((
+                SELECT COUNT(*)
+                FROM inventory_valuation_layer_consumptions lc
+                WHERE lc.business_id = f.business_id
+                  AND lc.fulfilment_id = f.id
+                  AND lc.product_id = fi.product_id
+            ), 0) AS trace_count
+         FROM sales_fulfilments f
+         INNER JOIN sales_fulfilment_items fi ON fi.fulfilment_id = f.id
+         INNER JOIN sales_orders so ON so.id = f.so_id
+         LEFT JOIN customers c ON c.id = so.customer_id
+         INNER JOIN products p ON p.id = fi.product_id
+         WHERE f.business_id = ?1
+         ORDER BY f.dispatch_date_ms DESC, f.doc_number DESC",
+    )?;
+    let rows = stmt.query_map([business_id.as_bytes().as_slice()], |r| {
+        let fulfilled_scaled: i64 = r.get(8)?;
+        let returned_scaled: i64 = r.get(9)?;
+        let trace_count: i64 = r.get(10)?;
+        let remaining = fulfilled_scaled.saturating_sub(returned_scaled).max(0);
+        Ok(ReturnableFulfilmentLine {
+            fulfilment_id: read_id(r.get(0)?)?,
+            fulfilment_doc_no: r.get(1)?,
+            so_doc_no: r.get(2)?,
+            customer_name: r.get(3)?,
+            product_id: read_id(r.get(4)?)?,
+            sku: r.get(5)?,
+            product_name: r.get(6)?,
+            fulfilled_at_ms: r.get(7)?,
+            fulfilled_scaled,
+            returned_scaled,
+            remaining_returnable_scaled: remaining,
+            has_fifo_trace: trace_count > 0,
+        })
+    })?;
+    let mut out = Vec::new();
+    for r in rows {
+        let line = r?;
+        if line.remaining_returnable_scaled > 0 {
+            out.push(line);
+        }
+    }
+    Ok(out)
+}
+
+/// Lists sales returns for the business, including original fulfilment and customer when traced.
 pub fn list_sales_returns(
     db: &Database,
     business_id: EntityId,
 ) -> Result<Vec<SalesReturnSummary>, StorageError> {
     let mut stmt = db.connection().prepare(
-        "SELECT r.id, r.document_number, p.name, ri.quantity_scaled, ri.refund_minor, ri.restock_flag, r.reason, r.created_at
+        "SELECT
+            r.id,
+            r.document_number,
+            p.name,
+            ri.quantity_scaled,
+            ri.refund_minor,
+            ri.restock_flag,
+            r.reason,
+            r.created_at,
+            (
+                SELECT f.doc_number
+                FROM inventory_valuation_layer_returns lr
+                INNER JOIN sales_fulfilments f ON f.id = lr.fulfilment_id
+                WHERE lr.business_id = r.business_id AND lr.return_id = r.id
+                LIMIT 1
+            ) AS fulfilment_doc_no,
+            (
+                SELECT COALESCE(c.name, 'Walk-in Customer')
+                FROM inventory_valuation_layer_returns lr
+                INNER JOIN sales_fulfilments f ON f.id = lr.fulfilment_id
+                INNER JOIN sales_orders so ON so.id = f.so_id
+                LEFT JOIN customers c ON c.id = so.customer_id
+                WHERE lr.business_id = r.business_id AND lr.return_id = r.id
+                LIMIT 1
+            ) AS customer_name
          FROM returns r
          INNER JOIN return_items ri ON ri.return_id = r.id
          INNER JOIN products p ON p.id = ri.product_id
@@ -1976,6 +2101,8 @@ pub fn list_sales_returns(
             restocked: r.get::<_, i64>(5)? == 1,
             reason: r.get(6)?,
             created_at: r.get(7)?,
+            fulfilment_doc_no: r.get(8)?,
+            customer_name: r.get(9)?,
         })
     })?;
     let mut out = Vec::new();
