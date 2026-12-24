@@ -8,13 +8,15 @@ use axion_storage::{
     BankAccountView, BankStatementLineInput, BankStatementLineView, BiDashboardSummary,
     CashFlowReport, Database, ExpenseRecord, GeneralLedgerReport, GeneralLedgerRow,
     JournalEntrySummary, JournalLineDetail, JournalLineInput, ProductValuationRow,
-    ProfitAndLossReport, StatementLine, TrialBalanceReport, TrialBalanceRow, archive_account,
-    create_account, create_accounting_period, create_and_post_expense, create_and_post_journal,
-    get_ap_aging, get_ar_aging, get_balance_sheet, get_bi_dashboard_summary,
-    get_cash_flow_statement, get_general_ledger, get_inventory_valuation_summary,
-    get_journal_entry_lines, get_profit_and_loss, get_trial_balance, import_bank_statement_lines,
-    list_accounting_periods, list_accounts, list_bank_accounts, list_bank_statement_lines,
-    list_expenses, list_journal_entries, match_bank_statement_line, record_cash_bank_transfer,
+    ProfitAndLossReport, StatementLine, TrialBalanceReport, TrialBalanceRow,
+    ValuationLayerDetailRow, WarehouseValuationRow, archive_account, create_account,
+    create_accounting_period, create_and_post_expense, create_and_post_journal, get_ap_aging,
+    get_ar_aging, get_balance_sheet, get_bi_dashboard_summary, get_cash_flow_statement,
+    get_general_ledger, get_inventory_valuation_layers, get_inventory_valuation_summary,
+    get_journal_entry_lines, get_profit_and_loss, get_trial_balance,
+    get_warehouse_valuation_summary, import_bank_statement_lines, list_accounting_periods,
+    list_accounts, list_bank_accounts, list_bank_statement_lines, list_expenses,
+    list_journal_entries, match_bank_statement_line, record_cash_bank_transfer,
     reverse_journal_entry, set_accounting_period_status,
 };
 use serde::{Deserialize, Serialize};
@@ -121,6 +123,10 @@ enum AccountingCommand {
         notes: Option<String>,
     },
     GetInventoryValuation,
+    GetInventoryValuationLayers {
+        product_id: Option<String>,
+    },
+    GetWarehouseValuation,
     GetBiDashboardSummary {
         from_ms: Option<i64>,
         to_ms: Option<i64>,
@@ -608,6 +614,70 @@ impl From<ProductValuationRow> for ProductValuationDto {
 }
 
 #[derive(Serialize)]
+struct ValuationLayerDetailDto {
+    layer_id: String,
+    product_id: String,
+    sku: String,
+    name: String,
+    source_ref: String,
+    source_type: String,
+    received_at_ms: i64,
+    qty_received_scaled: i64,
+    qty_remaining_scaled: i64,
+    unit_cost_minor: i64,
+    remaining_value_minor: i64,
+    currency_code: String,
+    warehouse_scope: String,
+}
+
+impl From<ValuationLayerDetailRow> for ValuationLayerDetailDto {
+    fn from(r: ValuationLayerDetailRow) -> Self {
+        Self {
+            layer_id: r.layer_id,
+            product_id: r.product_id,
+            sku: r.sku,
+            name: r.name,
+            source_ref: r.source_ref,
+            source_type: r.source_type,
+            received_at_ms: r.received_at_ms,
+            qty_received_scaled: r.qty_received_scaled,
+            qty_remaining_scaled: r.qty_remaining_scaled,
+            unit_cost_minor: r.unit_cost_minor,
+            remaining_value_minor: r.remaining_value_minor,
+            currency_code: r.currency_code,
+            warehouse_scope: r.warehouse_scope,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct WarehouseValuationDto {
+    warehouse_id: String,
+    warehouse_code: String,
+    warehouse_name: String,
+    total_qty_scaled: i64,
+    wac_value_minor: i64,
+    product_count: i64,
+    unvalued_product_count: i64,
+    valuation_basis: String,
+}
+
+impl From<WarehouseValuationRow> for WarehouseValuationDto {
+    fn from(r: WarehouseValuationRow) -> Self {
+        Self {
+            warehouse_id: r.warehouse_id,
+            warehouse_code: r.warehouse_code,
+            warehouse_name: r.warehouse_name,
+            total_qty_scaled: r.total_qty_scaled,
+            wac_value_minor: r.wac_value_minor,
+            product_count: r.product_count,
+            unvalued_product_count: r.unvalued_product_count,
+            valuation_basis: r.valuation_basis,
+        }
+    }
+}
+
+#[derive(Serialize)]
 struct BiDashboardDto {
     total_sales_invoiced_minor: i64,
     total_ar_outstanding_minor: i64,
@@ -672,6 +742,8 @@ const ACCOUNTING_OPS: &[&str] = &[
     "list_expenses",
     "create_and_post_expense",
     "get_inventory_valuation",
+    "get_inventory_valuation_layers",
+    "get_warehouse_valuation",
     "get_bi_dashboard_summary",
 ];
 
@@ -996,6 +1068,39 @@ pub(crate) fn try_dispatch_accounting(
                 Ok(v) => ok_json(
                     v.into_iter()
                         .map(ProductValuationDto::from)
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        AccountingCommand::GetInventoryValuationLayers { product_id } => {
+            let pid = match product_id {
+                Some(ref s) if !s.trim().is_empty() => match EntityId::parse_str(s.trim()) {
+                    Ok(id) => Some(id),
+                    Err(e) => {
+                        return Some(err_json(
+                            STATUS_BAD_REQUEST,
+                            "INVALID_ID",
+                            format!("Invalid product_id: {e}"),
+                        ));
+                    }
+                },
+                _ => None,
+            };
+            match get_inventory_valuation_layers(db, bid, pid) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(ValuationLayerDetailDto::from)
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        AccountingCommand::GetWarehouseValuation => {
+            match get_warehouse_valuation_summary(db, bid) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(WarehouseValuationDto::from)
                         .collect::<Vec<_>>(),
                 ),
                 Err(e) => map_storage_err(e),

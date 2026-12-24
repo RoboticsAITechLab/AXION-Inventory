@@ -138,19 +138,33 @@ public sealed partial class ReportsViewModel : ObservableObject
     public async Task ExportValuationCsvAsync(string path)
     {
         ErrorMessage = null;
-        var res = await _accounting.GetInventoryValuationAsync();
+        var res = await _accounting.GetInventoryValuationLayersAsync();
         if (!res.IsSuccess || res.Data is null)
         {
-            ErrorMessage = res.Error?.Message ?? "Failed to load inventory valuation.";
+            ErrorMessage = res.Error?.Message ?? "Failed to load inventory valuation layers.";
             return;
         }
-        var lines = new List<string> { "SKU,Product,RemainingLayerQty,FifoRemainingValue,WacUnitCost,Currency" };
-        foreach (var v in res.Data)
+        var lines = new List<string>
         {
-            lines.Add($"\"{Escape(v.Sku)}\",\"{Escape(v.Name)}\",\"{Escape(v.QtyDisplay)}\",\"{Escape(v.FifoValueDisplay)}\",\"{Escape(v.WacUnitCostDisplay)}\",\"{Escape(ActiveCurrencyContext.CurrencyCode)}\"");
+            "SKU,Product,WarehouseScope,ValuationMethod,LayerReference,ReceivedDate,ReceivedQty,RemainingQty,UnitCost,RemainingLayerValue,Currency"
+        };
+        foreach (var l in res.Data)
+        {
+            lines.Add(string.Join(",",
+                $"\"{Escape(l.Sku)}\"",
+                $"\"{Escape(l.Name)}\"",
+                $"\"{Escape(l.WarehouseScope)}\"",
+                "\"FIFO\"",
+                $"\"{Escape(l.SourceRef)}\"",
+                $"\"{Escape(l.ReceivedDateDisplay)}\"",
+                $"\"{Escape(l.QtyReceivedDisplay)}\"",
+                $"\"{Escape(l.QtyRemainingDisplay)}\"",
+                $"\"{Escape(l.UnitCostDisplay)}\"",
+                $"\"{Escape(l.RemainingValueDisplay)}\"",
+                $"\"{Escape(l.CurrencyCode)}\""));
         }
-        await File.WriteAllLinesAsync(path, lines);
-        StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} FIFO/WAC valuation row(s) to CSV.";
+        await File.WriteAllLinesAsync(path, lines, System.Text.Encoding.UTF8);
+        StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} FIFO cost layer(s) to CSV.";
     }
 
     private static string Escape(string s) => s.Replace("\"", "\"\"");

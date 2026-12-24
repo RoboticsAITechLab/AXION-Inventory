@@ -210,6 +210,44 @@ public sealed class ProductValuationDto
     public string WacUnitCostDisplay => AccountingFormat.Money(WacUnitCostMinor);
 }
 
+public sealed class ValuationLayerDetailDto
+{
+    [JsonPropertyName("layer_id")] public string LayerId { get; set; } = "";
+    [JsonPropertyName("product_id")] public string ProductId { get; set; } = "";
+    [JsonPropertyName("sku")] public string Sku { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("source_ref")] public string SourceRef { get; set; } = "";
+    [JsonPropertyName("source_type")] public string SourceType { get; set; } = "";
+    [JsonPropertyName("received_at_ms")] public long ReceivedAtMs { get; set; }
+    [JsonPropertyName("qty_received_scaled")] public long QtyReceivedScaled { get; set; }
+    [JsonPropertyName("qty_remaining_scaled")] public long QtyRemainingScaled { get; set; }
+    [JsonPropertyName("unit_cost_minor")] public long UnitCostMinor { get; set; }
+    [JsonPropertyName("remaining_value_minor")] public long RemainingValueMinor { get; set; }
+    [JsonPropertyName("currency_code")] public string CurrencyCode { get; set; } = "";
+    [JsonPropertyName("warehouse_scope")] public string WarehouseScope { get; set; } = "";
+
+    public string ReceivedDateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(ReceivedAtMs).LocalDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+    public string QtyReceivedDisplay => (QtyReceivedScaled / 10_000m).ToString("0.####", CultureInfo.InvariantCulture);
+    public string QtyRemainingDisplay => (QtyRemainingScaled / 10_000m).ToString("0.####", CultureInfo.InvariantCulture);
+    public string UnitCostDisplay => AccountingFormat.Money(UnitCostMinor);
+    public string RemainingValueDisplay => AccountingFormat.Money(RemainingValueMinor);
+}
+
+public sealed class WarehouseValuationDto
+{
+    [JsonPropertyName("warehouse_id")] public string WarehouseId { get; set; } = "";
+    [JsonPropertyName("warehouse_code")] public string WarehouseCode { get; set; } = "";
+    [JsonPropertyName("warehouse_name")] public string WarehouseName { get; set; } = "";
+    [JsonPropertyName("total_qty_scaled")] public long TotalQtyScaled { get; set; }
+    [JsonPropertyName("wac_value_minor")] public long WacValueMinor { get; set; }
+    [JsonPropertyName("product_count")] public long ProductCount { get; set; }
+    [JsonPropertyName("unvalued_product_count")] public long UnvaluedProductCount { get; set; }
+    [JsonPropertyName("valuation_basis")] public string ValuationBasis { get; set; } = "";
+
+    public string TotalQtyDisplay => (TotalQtyScaled / 10_000m).ToString("0.####", CultureInfo.InvariantCulture);
+    public string WacValueDisplay => AccountingFormat.Money(WacValueMinor);
+}
+
 public static class AccountingFormat
 {
     public static string Money(long minor) => ActiveCurrencyContext.FormatMinor(minor);

@@ -437,6 +437,59 @@ pub struct ProductValuationRow {
     pub wac_unit_cost_minor: i64,
 }
 
+/// Individual FIFO valuation cost layer detail for drill-down inspection.
+#[derive(Debug, Clone)]
+pub struct ValuationLayerDetailRow {
+    /// Valuation layer UUID.
+    pub layer_id: String,
+    /// Product UUID.
+    pub product_id: String,
+    /// Product SKU.
+    pub sku: String,
+    /// Product name.
+    pub name: String,
+    /// Source receipt / GRN reference from linked stock movement (or `Unlinked`).
+    pub source_ref: String,
+    /// Source document type (e.g. `GRN` or `UNLINKED`).
+    pub source_type: String,
+    /// Receipt timestamp (UTC epoch milliseconds).
+    pub received_at_ms: i64,
+    /// Original received quantity scaled by 10,000.
+    pub qty_received_scaled: i64,
+    /// Remaining unconsumed quantity scaled by 10,000.
+    pub qty_remaining_scaled: i64,
+    /// Original unit cost in minor currency units.
+    pub unit_cost_minor: i64,
+    /// Exact remaining layer value in minor currency units (half-up rounded).
+    pub remaining_value_minor: i64,
+    /// ISO 4217 currency code stored on the layer.
+    pub currency_code: String,
+    /// Warehouse attribution (explicitly `Business-level (shared pool)` when layers lack `warehouse_id`).
+    pub warehouse_scope: String,
+}
+
+/// Warehouse-level valuation breakdown based on real `warehouse_stock` quantities
+/// and business-level WAC from `inventory_valuation_layers`.
+#[derive(Debug, Clone)]
+pub struct WarehouseValuationRow {
+    /// Warehouse UUID.
+    pub warehouse_id: String,
+    /// Warehouse code.
+    pub warehouse_code: String,
+    /// Warehouse name.
+    pub warehouse_name: String,
+    /// Total on-hand quantity across products in this warehouse (scaled by 10,000).
+    pub total_qty_scaled: i64,
+    /// Estimated total value using business-level WAC in minor units.
+    pub wac_value_minor: i64,
+    /// Count of distinct products with positive stock in this warehouse.
+    pub product_count: i64,
+    /// Count of products lacking FIFO valuation layers (excluded from WAC total).
+    pub unvalued_product_count: i64,
+    /// Explicit basis note distinguishing WAC estimate from fabricated warehouse FIFO.
+    pub valuation_basis: String,
+}
+
 /// Real SQLite-backed Executive BI Dashboard metrics.
 #[derive(Debug, Clone)]
 pub struct BiDashboardSummary {
@@ -2007,6 +2060,177 @@ pub fn get_inventory_valuation_summary(
             qty_remaining_scaled: qty_remaining,
             fifo_value_minor,
             wac_unit_cost_minor: wac,
+        });
+    }
+    Ok(out)
+}
+
+/// Returns individual FIFO cost layers for drill-down inspection and CSV export.
+/// Optionally filters by `product_id`. Preserves exact source GRN references via
+/// `inventory_valuation_layers.movement_id -> stock_movements.reason`.
+pub fn get_inventory_valuation_layers(
+    db: &Database,
+    business_id: EntityId,
+    product_id: Option<EntityId>,
+) -> Result<Vec<ValuationLayerDetailRow>, StorageError> {
+    let scale = i128::from(axion_domain::QUANTITY_SCALE);
+    let sql = if product_id.is_some() {
+        "SELECT l.id, l.product_id, p.sku, p.name,
+                COALESCE(m.reason, 'Unlinked'),
+                COALESCE(m.source_document_type, 'UNLINKED'),
+                l.received_at, l.qty_received_scaled, l.qty_remaining_scaled,
+                l.unit_cost_minor, l.currency_code
+         FROM inventory_valuation_layers l
+         INNER JOIN products p ON p.id = l.product_id
+         LEFT JOIN stock_movements m ON m.id = l.movement_id
+         WHERE l.business_id = ?1 AND l.product_id = ?2
+         ORDER BY p.name ASC, l.received_at ASC, l.id ASC"
+    } else {
+        "SELECT l.id, l.product_id, p.sku, p.name,
+                COALESCE(m.reason, 'Unlinked'),
+                COALESCE(m.source_document_type, 'UNLINKED'),
+                l.received_at, l.qty_received_scaled, l.qty_remaining_scaled,
+                l.unit_cost_minor, l.currency_code
+         FROM inventory_valuation_layers l
+         INNER JOIN products p ON p.id = l.product_id
+         LEFT JOIN stock_movements m ON m.id = l.movement_id
+         WHERE l.business_id = ?1
+         ORDER BY p.name ASC, l.received_at ASC, l.id ASC"
+    };
+
+    let mut stmt = db.connection().prepare(sql)?;
+    let map_row = |r: &rusqlite::Row<'_>| {
+        let layer_id_b: Vec<u8> = r.get(0)?;
+        let prod_id_b: Vec<u8> = r.get(1)?;
+        let qty_received_scaled: i64 = r.get(7)?;
+        let qty_remaining_scaled: i64 = r.get(8)?;
+        let unit_cost_minor: i64 = r.get(9)?;
+        let rem_val_i128 =
+            (i128::from(qty_remaining_scaled) * i128::from(unit_cost_minor) + (scale / 2)) / scale;
+        Ok(ValuationLayerDetailRow {
+            layer_id: EntityId::from_slice(&layer_id_b)
+                .map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        0,
+                        rusqlite::types::Type::Blob,
+                        Box::new(e),
+                    )
+                })?
+                .to_string(),
+            product_id: EntityId::from_slice(&prod_id_b)
+                .map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        1,
+                        rusqlite::types::Type::Blob,
+                        Box::new(e),
+                    )
+                })?
+                .to_string(),
+            sku: r.get(2)?,
+            name: r.get(3)?,
+            source_ref: r.get(4)?,
+            source_type: r.get(5)?,
+            received_at_ms: r.get(6)?,
+            qty_received_scaled,
+            qty_remaining_scaled,
+            unit_cost_minor,
+            remaining_value_minor: i64::try_from(rem_val_i128).unwrap_or(0),
+            currency_code: r.get(10)?,
+            warehouse_scope: "Business-level (shared pool)".to_owned(),
+        })
+    };
+
+    let mut out = Vec::new();
+    if let Some(pid) = product_id {
+        let rows = stmt.query_map(
+            params![business_id.as_bytes().as_slice(), pid.as_bytes().as_slice()],
+            map_row,
+        )?;
+        for r in rows {
+            out.push(r?);
+        }
+    } else {
+        let rows = stmt.query_map([business_id.as_bytes().as_slice()], map_row)?;
+        for r in rows {
+            out.push(r?);
+        }
+    }
+    Ok(out)
+}
+
+/// Computes warehouse-wise stock valuation using real `warehouse_stock` quantities
+/// valued at each product's business-level WAC from `inventory_valuation_layers`.
+/// Explicitly never fabricates per-warehouse FIFO cost layer ownership.
+pub fn get_warehouse_valuation_summary(
+    db: &Database,
+    business_id: EntityId,
+) -> Result<Vec<WarehouseValuationRow>, StorageError> {
+    let summaries = get_inventory_valuation_summary(db, business_id)?;
+    let wac_by_product: std::collections::HashMap<String, i64> = summaries
+        .into_iter()
+        .map(|s| (s.product_id, s.wac_unit_cost_minor))
+        .collect();
+
+    let mut wh_stmt = db.connection().prepare(
+        "SELECT id, code, name FROM warehouses WHERE business_id = ?1 ORDER BY code ASC",
+    )?;
+    let warehouses: Vec<(Vec<u8>, String, String)> = wh_stmt
+        .query_map([business_id.as_bytes().as_slice()], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let mut stock_stmt = db.connection().prepare(
+        "SELECT product_id, quantity_scaled FROM warehouse_stock
+         WHERE business_id = ?1 AND warehouse_id = ?2 AND quantity_scaled > 0",
+    )?;
+    let scale = i128::from(axion_domain::QUANTITY_SCALE);
+
+    let mut out = Vec::with_capacity(warehouses.len());
+    for (wh_id_b, code, name) in warehouses {
+        let items: Vec<(Vec<u8>, i64)> = stock_stmt
+            .query_map(
+                params![business_id.as_bytes().as_slice(), wh_id_b.as_slice()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let mut total_qty_scaled: i64 = 0;
+        let mut wac_value_i128: i128 = 0;
+        let mut product_count: i64 = 0;
+        let mut unvalued_product_count: i64 = 0;
+
+        for (pid_b, qty_scaled) in items {
+            let pid = EntityId::from_slice(&pid_b)?.to_string();
+            total_qty_scaled = total_qty_scaled.saturating_add(qty_scaled);
+            product_count += 1;
+            if let Some(wac_unit) = wac_by_product.get(&pid) {
+                wac_value_i128 +=
+                    (i128::from(qty_scaled) * i128::from(*wac_unit) + (scale / 2)) / scale;
+            } else {
+                unvalued_product_count += 1;
+            }
+        }
+
+        let valuation_basis = if product_count == 0 {
+            "No stock allocated".to_owned()
+        } else if unvalued_product_count == product_count {
+            "Unavailable (no FIFO/WAC layers)".to_owned()
+        } else if unvalued_product_count > 0 {
+            "Partial WAC Estimate (some items lack layers)".to_owned()
+        } else {
+            "WAC Estimate (business-level layers)".to_owned()
+        };
+
+        out.push(WarehouseValuationRow {
+            warehouse_id: EntityId::from_slice(&wh_id_b)?.to_string(),
+            warehouse_code: code,
+            warehouse_name: name,
+            total_qty_scaled,
+            wac_value_minor: i64::try_from(wac_value_i128).unwrap_or(0),
+            product_count,
+            unvalued_product_count,
+            valuation_basis,
         });
     }
     Ok(out)

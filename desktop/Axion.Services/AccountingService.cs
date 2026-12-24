@@ -136,6 +136,15 @@ public sealed class AccountingService
     public Task<CoreResult<List<ProductValuationDto>>> GetInventoryValuationAsync(CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<ProductValuationDto>>(new { op = "get_inventory_valuation" }, ct);
 
+    public Task<CoreResult<List<ValuationLayerDetailDto>>> GetInventoryValuationLayersAsync(
+        string? productId = null,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<ValuationLayerDetailDto>>(
+            new { op = "get_inventory_valuation_layers", product_id = productId }, ct);
+
+    public Task<CoreResult<List<WarehouseValuationDto>>> GetWarehouseValuationAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<WarehouseValuationDto>>(new { op = "get_warehouse_valuation" }, ct);
+
     public Task<CoreResult<ExpenseDto>> CreateAndPostExpenseAsync(
         string expenseAccountId,
         string paymentAccountId,

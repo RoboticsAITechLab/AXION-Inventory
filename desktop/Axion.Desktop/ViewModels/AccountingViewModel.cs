@@ -30,6 +30,48 @@ public sealed partial class AccountingViewModel : ObservableObject
     public ObservableCollection<BankAccountDto> BankAccounts { get; } = [];
     public ObservableCollection<ExpenseDto> Expenses { get; } = [];
     public ObservableCollection<ProductValuationDto> Valuations { get; } = [];
+    public ObservableCollection<ProductValuationDto> FilteredValuations { get; } = [];
+    public ObservableCollection<ValuationLayerDetailDto> ValuationLayers { get; } = [];
+    public ObservableCollection<ValuationLayerDetailDto> FilteredValuationLayers { get; } = [];
+    public ObservableCollection<WarehouseValuationDto> WarehouseValuations { get; } = [];
+
+    [ObservableProperty] private string _valuationSearchText = "";
+    [ObservableProperty] private ProductValuationDto? _selectedValuationProduct;
+
+    partial void OnValuationSearchTextChanged(string value) => ApplyValuationFilter();
+    partial void OnSelectedValuationProductChanged(ProductValuationDto? value) => ApplyValuationFilter();
+
+    private void ApplyValuationFilter()
+    {
+        var query = ValuationSearchText.Trim();
+        FilteredValuations.Clear();
+        foreach (var v in Valuations)
+        {
+            if (string.IsNullOrEmpty(query) ||
+                v.Sku.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                v.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                FilteredValuations.Add(v);
+            }
+        }
+
+        FilteredValuationLayers.Clear();
+        foreach (var l in ValuationLayers)
+        {
+            if (SelectedValuationProduct is not null &&
+                !string.Equals(l.ProductId, SelectedValuationProduct.ProductId, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            if (string.IsNullOrEmpty(query) ||
+                l.Sku.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                l.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                l.SourceRef.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                FilteredValuationLayers.Add(l);
+            }
+        }
+    }
 
     [ObservableProperty] private string _statusMessage = "Ready";
     [ObservableProperty] private bool _isBusy;
@@ -246,6 +288,22 @@ public sealed partial class AccountingViewModel : ObservableObject
                 Valuations.Clear();
                 foreach (var v in vals) { Valuations.Add(v); }
             }
+
+            var layersRes = await _service.GetInventoryValuationLayersAsync();
+            if (layersRes.IsSuccess && layersRes.Data is { } layers)
+            {
+                ValuationLayers.Clear();
+                foreach (var l in layers) { ValuationLayers.Add(l); }
+            }
+
+            var whValRes = await _service.GetWarehouseValuationAsync();
+            if (whValRes.IsSuccess && whValRes.Data is { } whVals)
+            {
+                WarehouseValuations.Clear();
+                foreach (var w in whVals) { WarehouseValuations.Add(w); }
+            }
+
+            ApplyValuationFilter();
 
             await LoadLedgerAsync();
             StatusMessage = $"Accounting refreshed at {DateTime.Now:HH:mm:ss}.";

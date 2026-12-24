@@ -466,6 +466,8 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "list_bank_statement_lines"
         | "list_expenses"
         | "get_inventory_valuation"
+        | "get_inventory_valuation_layers"
+        | "get_warehouse_valuation"
         | "get_bi_dashboard_summary" => Some("accounting.view"),
         "create_account"
         | "archive_account"

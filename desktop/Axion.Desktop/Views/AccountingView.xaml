@@ -308,21 +308,65 @@
 
       <!-- 10. FIFO / WAC Valuation -->
       <TabItem Header="Valuation (FIFO / WAC)">
-        <DockPanel Margin="0,12,0,0">
-          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="12">
-            <TextBlock Text="Live cost layers from GRN receipts consumed atomically in FIFO order on sales fulfilment. Clearly shows FIFO Remaining Value and Weighted Average Unit Cost (WAC)."
-                       Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" />
-          </Border>
-          <DataGrid ItemsSource="{Binding Valuations}" Style="{StaticResource AxionDataGridStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="120" />
-              <DataGridTextColumn Header="Product" Binding="{Binding Name}" Width="*" />
-              <DataGridTextColumn Header="Remaining Layer Qty" Binding="{Binding QtyDisplay}" Width="150" />
-              <DataGridTextColumn Header="FIFO Remaining Value" Binding="{Binding FifoValueDisplay}" Width="160" />
-              <DataGridTextColumn Header="WAC Unit Cost" Binding="{Binding WacUnitCostDisplay}" Width="140" />
-            </DataGrid.Columns>
-          </DataGrid>
-        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+          <StackPanel>
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="12">
+              <DockPanel LastChildFill="True">
+                <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshAllCommand}" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" />
+                <TextBox DockPanel.Dock="Right" Width="220" Text="{Binding ValuationSearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filter by SKU, Product, or GRN reference" VerticalContentAlignment="Center" Margin="8,0,0,0" />
+                <TextBlock Text="Live cost layers from GRN receipts consumed atomically in FIFO order on sales fulfilment and restored to their original layers on traced returns. Select a product row to filter FIFO layers below."
+                           Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </DockPanel>
+            </Border>
+
+            <TextBlock Text="Product Valuation Summary (FIFO &amp; WAC)" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,6" />
+            <DataGrid ItemsSource="{Binding FilteredValuations}"
+                      SelectedItem="{Binding SelectedValuationProduct}"
+                      Style="{StaticResource AxionDataGridStyle}"
+                      MaxHeight="220"
+                      Margin="0,0,0,14">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="120" />
+                <DataGridTextColumn Header="Product" Binding="{Binding Name}" Width="*" />
+                <DataGridTextColumn Header="Remaining Layer Qty" Binding="{Binding QtyDisplay}" Width="150" />
+                <DataGridTextColumn Header="FIFO Remaining Value" Binding="{Binding FifoValueDisplay}" Width="160" />
+                <DataGridTextColumn Header="WAC Unit Cost" Binding="{Binding WacUnitCostDisplay}" Width="140" />
+              </DataGrid.Columns>
+            </DataGrid>
+
+            <TextBlock Text="FIFO Cost-Layer Drill-Down" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,6" />
+            <DataGrid ItemsSource="{Binding FilteredValuationLayers}"
+                      Style="{StaticResource AxionDataGridStyle}"
+                      MaxHeight="240"
+                      Margin="0,0,0,14">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="110" />
+                <DataGridTextColumn Header="Product" Binding="{Binding Name}" Width="*" />
+                <DataGridTextColumn Header="GRN / Source Ref" Binding="{Binding SourceRef}" Width="130" />
+                <DataGridTextColumn Header="Received Date" Binding="{Binding ReceivedDateDisplay}" Width="130" />
+                <DataGridTextColumn Header="Received Qty" Binding="{Binding QtyReceivedDisplay}" Width="105" />
+                <DataGridTextColumn Header="Remaining Qty" Binding="{Binding QtyRemainingDisplay}" Width="105" />
+                <DataGridTextColumn Header="Unit Cost" Binding="{Binding UnitCostDisplay}" Width="110" />
+                <DataGridTextColumn Header="Remaining Value" Binding="{Binding RemainingValueDisplay}" Width="125" />
+                <DataGridTextColumn Header="Warehouse Scope" Binding="{Binding WarehouseScope}" Width="170" />
+              </DataGrid.Columns>
+            </DataGrid>
+
+            <TextBlock Text="Warehouse Valuation Breakdown (WAC Estimate — layers are business-level)" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,6" />
+            <DataGrid ItemsSource="{Binding WarehouseValuations}"
+                      Style="{StaticResource AxionDataGridStyle}"
+                      MaxHeight="200">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Code" Binding="{Binding WarehouseCode}" Width="90" />
+                <DataGridTextColumn Header="Warehouse" Binding="{Binding WarehouseName}" Width="*" />
+                <DataGridTextColumn Header="Products" Binding="{Binding ProductCount}" Width="85" />
+                <DataGridTextColumn Header="Total Qty" Binding="{Binding TotalQtyDisplay}" Width="110" />
+                <DataGridTextColumn Header="WAC Estimated Value" Binding="{Binding WacValueDisplay}" Width="150" />
+                <DataGridTextColumn Header="Valuation Basis" Binding="{Binding ValuationBasis}" Width="260" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </ScrollViewer>
       </TabItem>
     </TabControl>
   </DockPanel>
