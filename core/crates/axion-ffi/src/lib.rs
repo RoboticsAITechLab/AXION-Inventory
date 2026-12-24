@@ -8,6 +8,7 @@
 //! - Every `unsafe` block/attribute is minimal and carries a `# Safety` justification.
 
 mod accounting;
+mod config;
 mod dataprotection;
 mod operations;
 mod security;
@@ -1099,6 +1100,9 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
     {
         return denied;
     }
+    if let Some(result) = config::try_dispatch_config(&mut state.db, state.business.id, req_json) {
+        return result;
+    }
     if let Some(result) = dataprotection::try_dispatch_dataprotection(
         &mut state.db,
         state.business.id,
@@ -2179,11 +2183,11 @@ pub unsafe extern "C" fn axion_engine_open(
         if run_migrations(&mut db).is_err() {
             return STATUS_ERROR;
         }
-        let business = match ensure_default_business(&mut db, "AXION Store", "INR", "Asia/Kolkata")
-        {
+        let business = match ensure_default_business(&mut db, "AXION Store", "USD", "UTC") {
             Ok(b) => b,
             Err(_) => return STATUS_ERROR,
         };
+        let _ = axion_storage::ensure_default_international_config(&mut db, business.id);
         let _ = axion_storage::seed_default_accounts(&mut db, business.id, &business.currency_code);
         let _ = axion_storage::seed_default_security(&mut db, business.id);
         let _ = axion_storage::ensure_default_warehouse(&mut db, business.id);
@@ -2339,7 +2343,7 @@ mod tests {
         let unit_id = units_val["data"][0]["id"].as_str().unwrap().to_owned();
 
         let create_req = format!(
-            r#"{{"op":"create_product","unit_id":"{unit_id}","sku":"ffi-001","barcode":"00123456","name":"FFI Rice","currency_code":"INR","cost_price_minor":5000,"sale_price_minor":6500,"tax_rate_bps":500,"reorder_level_scaled":20000}}"#
+            r#"{{"op":"create_product","unit_id":"{unit_id}","sku":"ffi-001","barcode":"00123456","name":"FFI Rice","currency_code":"USD","cost_price_minor":5000,"sale_price_minor":6500,"tax_rate_bps":500,"reorder_level_scaled":20000}}"#
         );
         let (code, created_json) = exec(&create_req);
         assert_eq!(code, STATUS_OK, "create failed: {created_json}");

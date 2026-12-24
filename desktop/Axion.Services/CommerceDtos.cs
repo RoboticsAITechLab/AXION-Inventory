@@ -176,9 +176,9 @@ public sealed record ReportsSummaryDto(
     [property: JsonPropertyName("low_stock_products")] long LowStockProducts,
     [property: JsonPropertyName("out_of_stock_products")] long OutOfStockProducts)
 {
-    public string InvoicedDisplay => $"INR {TotalInvoicedMinor / 100.0m:F2}";
-    public string CollectedDisplay => $"INR {TotalCollectedMinor / 100.0m:F2}";
-    public string DueDisplay => $"INR {TotalDueMinor / 100.0m:F2}";
-    public string SpendDisplay => $"INR {TotalPurchaseSpendMinor / 100.0m:F2}";
-    public string RefundedDisplay => $"INR {TotalRefundedMinor / 100.0m:F2}";
+    public string InvoicedDisplay => ActiveCurrencyContext.FormatMinor(TotalInvoicedMinor);
+    public string CollectedDisplay => ActiveCurrencyContext.FormatMinor(TotalCollectedMinor);
+    public string DueDisplay => ActiveCurrencyContext.FormatMinor(TotalDueMinor);
+    public string SpendDisplay => ActiveCurrencyContext.FormatMinor(TotalPurchaseSpendMinor);
+    public string RefundedDisplay => ActiveCurrencyContext.FormatMinor(TotalRefundedMinor);
 }

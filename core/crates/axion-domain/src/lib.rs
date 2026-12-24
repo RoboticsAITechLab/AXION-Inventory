@@ -5,6 +5,7 @@
 
 pub mod accounting;
 pub mod catalog;
+pub mod cloud;
 pub mod commerce;
 pub mod error;
 pub mod ids;

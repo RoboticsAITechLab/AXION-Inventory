@@ -368,7 +368,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
             SelectedSupplierId,
             SelectedOrder?.Id,
             SupInvNo,
-            "INR",
+            ActiveCurrencyContext.CurrencyCode,
             (long)Math.Round(total * 100m),
             0);
         if (!res.IsSuccess || res.Data is null)
@@ -401,7 +401,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
 
         var res = await _commerce.CreatePurchaseOrderAsync(
             SelectedSupplierId,
-            "INR",
+            ActiveCurrencyContext.CurrencyCode,
             0,
             null,
             SelectedProductId,
@@ -414,7 +414,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
             ErrorMessage = res.Error?.Message ?? "Failed to create purchase order.";
             return;
         }
-        StatusMessage = $"Created {res.Data.DocNumber} (Total: INR {res.Data.TotalMinor / 100.0m:F2}).";
+        StatusMessage = $"Created {res.Data.DocNumber} (Total: {ActiveCurrencyContext.FormatMinor(res.Data.TotalMinor)}).";
         await RefreshAsync();
     }
 
@@ -611,7 +611,7 @@ public sealed partial class SalesViewModel : ObservableObject
 
         var res = await _commerce.CreateSalesOrderAsync(
             SelectedCustomerId,
-            "INR",
+            ActiveCurrencyContext.CurrencyCode,
             0,
             SelectedProductId,
             (long)Math.Round(qty * 10_000m),
@@ -623,7 +623,7 @@ public sealed partial class SalesViewModel : ObservableObject
             ErrorMessage = res.Error?.Message ?? "Failed to create sales order.";
             return;
         }
-        StatusMessage = $"Created {res.Data.DocNumber} (Total: INR {res.Data.TotalMinor / 100.0m:F2}). Stock reserved (no movement yet).";
+        StatusMessage = $"Created {res.Data.DocNumber} (Total: {ActiveCurrencyContext.FormatMinor(res.Data.TotalMinor)}). Stock reserved (no movement yet).";
         await RefreshAsync();
     }
 

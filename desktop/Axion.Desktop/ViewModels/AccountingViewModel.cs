@@ -34,24 +34,24 @@ public sealed partial class AccountingViewModel : ObservableObject
     [ObservableProperty] private bool _isBusy;
 
     // BI KPIs
-    [ObservableProperty] private string _salesInvoicedDisplay = "₹0.00";
-    [ObservableProperty] private string _arOutstandingDisplay = "₹0.00";
-    [ObservableProperty] private string _apOutstandingDisplay = "₹0.00";
-    [ObservableProperty] private string _expensesTotalDisplay = "₹0.00";
-    [ObservableProperty] private string _netProfitDisplay = "₹0.00";
-    [ObservableProperty] private string _cashBankTotalDisplay = "₹0.00";
+    [ObservableProperty] private string _salesInvoicedDisplay = AccountingFormat.Money(0);
+    [ObservableProperty] private string _arOutstandingDisplay = AccountingFormat.Money(0);
+    [ObservableProperty] private string _apOutstandingDisplay = AccountingFormat.Money(0);
+    [ObservableProperty] private string _expensesTotalDisplay = AccountingFormat.Money(0);
+    [ObservableProperty] private string _netProfitDisplay = AccountingFormat.Money(0);
+    [ObservableProperty] private string _cashBankTotalDisplay = AccountingFormat.Money(0);
     [ObservableProperty] private string _postedJournalCount = "0";
     [ObservableProperty] private string _openPeriodCount = "0";
 
     // Statements KPIs
     [ObservableProperty] private string _trialBalanceStatus = "—";
-    [ObservableProperty] private string _trialBalanceTotals = "₹0.00 / ₹0.00";
+    [ObservableProperty] private string _trialBalanceTotals = $"{AccountingFormat.Money(0)} / {AccountingFormat.Money(0)}";
     [ObservableProperty] private string _balanceSheetStatus = "—";
-    [ObservableProperty] private string _pnlRevenueDisplay = "₹0.00";
-    [ObservableProperty] private string _pnlExpenseDisplay = "₹0.00";
-    [ObservableProperty] private string _pnlNetDisplay = "₹0.00";
-    [ObservableProperty] private string _bsAssetsDisplay = "₹0.00";
-    [ObservableProperty] private string _bsLiabilitiesEquityDisplay = "₹0.00";
+    [ObservableProperty] private string _pnlRevenueDisplay = AccountingFormat.Money(0);
+    [ObservableProperty] private string _pnlExpenseDisplay = AccountingFormat.Money(0);
+    [ObservableProperty] private string _pnlNetDisplay = AccountingFormat.Money(0);
+    [ObservableProperty] private string _bsAssetsDisplay = AccountingFormat.Money(0);
+    [ObservableProperty] private string _bsLiabilitiesEquityDisplay = AccountingFormat.Money(0);
 
     // New account form
     [ObservableProperty] private string _newAccountCode = "";
@@ -68,7 +68,7 @@ public sealed partial class AccountingViewModel : ObservableObject
 
     // General ledger selector
     [ObservableProperty] private AccountDto? _selectedLedgerAccount;
-    [ObservableProperty] private string _ledgerClosingDisplay = "₹0.00";
+    [ObservableProperty] private string _ledgerClosingDisplay = AccountingFormat.Money(0);
 
     // Quick expense form
     [ObservableProperty] private AccountDto? _selectedExpenseAccount;

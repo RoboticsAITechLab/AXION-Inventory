@@ -9,6 +9,7 @@ pub mod accounting;
 pub mod backup;
 pub mod catalog;
 pub mod commerce;
+pub mod config;
 pub mod connection;
 pub mod dataprotection;
 pub mod error;
@@ -53,6 +54,12 @@ pub use commerce::{
     list_purchase_orders, list_requisitions, list_sales_invoices, list_sales_orders,
     list_sales_returns, list_so_items, list_suppliers, receive_po_goods,
     record_sales_invoice_payment, update_requisition_status,
+};
+pub use config::{
+    BusinessProfileRecord, CloudConfigRecord, RegionalSettingsRecord, TaxComponentInput,
+    TaxComponentRecord, TaxProfileRecord, create_tax_profile, ensure_default_international_config,
+    get_business_profile, get_cloud_configuration, get_regional_settings, list_tax_profiles,
+    save_business_profile, save_cloud_configuration, save_regional_settings,
 };
 pub use connection::{Database, DatabaseConfig, SynchronousMode};
 pub use dataprotection::{

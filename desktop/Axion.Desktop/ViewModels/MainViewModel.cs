@@ -18,6 +18,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly SecurityService _securityService;
     private readonly DataProtectionService _dataProtectionService;
     private readonly OperationsService _operationsService;
+    private readonly BusinessConfigService _businessConfigService;
     private readonly ProductImageService _imageService = new();
     private readonly ProductsViewModel _products;
     private readonly InventoryViewModel _inventory;
@@ -62,6 +63,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _securityService = new SecurityService(_catalogService);
         _dataProtectionService = new DataProtectionService(_catalogService);
         _operationsService = new OperationsService(_catalogService);
+        _businessConfigService = new BusinessConfigService(_catalogService);
         _dashboard = new DashboardViewModel(_inventoryService);
         _products = new ProductsViewModel(_catalogService, _imageService);
         _inventory = new InventoryViewModel(_inventoryService, _catalogService);
@@ -74,7 +76,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _security = new SecurityViewModel(_securityService);
         _dataProtection = new DataProtectionViewModel(_dataProtectionService);
         _operations = new OperationsViewModel(_operationsService, _catalogService);
-        _settings = new SettingsViewModel(theme => CurrentTheme = theme, _commerceService);
+        _settings = new SettingsViewModel(theme => CurrentTheme = theme, _commerceService, _businessConfigService);
         _runtimeStatus = CoreRuntimeInfo.CheckRuntime();
         _currentPage = _dashboard;
     }

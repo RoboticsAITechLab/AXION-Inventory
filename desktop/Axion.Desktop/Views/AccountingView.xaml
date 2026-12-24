@@ -117,7 +117,7 @@
             <WrapPanel>
               <ComboBox Width="210" Margin="0,0,8,4" ItemsSource="{Binding Accounts}" SelectedItem="{Binding JournalDebitAccount}" DisplayMemberPath="DisplayLabel" ToolTip="Debit Account" />
               <ComboBox Width="210" Margin="0,0,8,4" ItemsSource="{Binding Accounts}" SelectedItem="{Binding JournalCreditAccount}" DisplayMemberPath="DisplayLabel" ToolTip="Credit Account" />
-              <TextBox Width="110" Margin="0,0,8,4" Text="{Binding JournalAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Amount (INR)" />
+              <TextBox Width="110" Margin="0,0,8,4" Text="{Binding JournalAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Amount" />
               <TextBox Width="200" Margin="0,0,8,4" Text="{Binding JournalDescription, UpdateSourceTrigger=PropertyChanged}" ToolTip="Description" />
               <Button Content="Post Balanced Entry" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,4" Command="{Binding PostJournalCommand}" />
               <Button Content="Reverse Selected" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,0,4" Command="{Binding ReverseSelectedJournalCommand}" />
@@ -243,7 +243,7 @@
             <WrapPanel>
               <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding BankAccounts}" SelectedItem="{Binding TransferFromAccount}" DisplayMemberPath="DisplayName" ToolTip="From Account" />
               <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding BankAccounts}" SelectedItem="{Binding TransferToAccount}" DisplayMemberPath="DisplayName" ToolTip="To Account" />
-              <TextBox Width="110" Margin="0,0,8,4" Text="{Binding TransferAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Amount (INR)" />
+              <TextBox Width="110" Margin="0,0,8,4" Text="{Binding TransferAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Amount" />
               <TextBox Width="180" Margin="0,0,8,4" Text="{Binding TransferDescription, UpdateSourceTrigger=PropertyChanged}" ToolTip="Note" />
               <Button Content="Record Transfer" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding TransferFundsCommand}" />
             </WrapPanel>

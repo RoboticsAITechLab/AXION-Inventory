@@ -510,6 +510,12 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "record_verification_count" => Some("inventory.adjust"),
         "post_stock_verification" => Some("inventory.approve"),
 
+        // Part 1 International Business Config
+        "save_business_profile"
+        | "save_regional_settings"
+        | "create_tax_profile"
+        | "save_cloud_configuration" => Some("settings.manage"),
+
         _ => None,
     }
 }

@@ -58,6 +58,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "warehouses_and_verification",
         sql: include_str!("../migrations/0008_warehouses_and_verification.sql"),
     },
+    Migration {
+        version: 9,
+        name: "international_config",
+        sql: include_str!("../migrations/0009_international_config.sql"),
+    },
 ];
 
 /// Metadata describing an applied migration row.

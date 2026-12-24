@@ -37,6 +37,12 @@ impl Currency {
         minor_unit_exponent: 2,
     };
 
+    /// Canadian Dollar (CAD, 2 decimal places — cents).
+    pub const CAD: Self = Self {
+        code: *b"CAD",
+        minor_unit_exponent: 2,
+    };
+
     /// Euro (EUR, 2 decimal places — cents).
     pub const EUR: Self = Self {
         code: *b"EUR",
@@ -88,6 +94,19 @@ impl Currency {
     /// Returns the number of decimal digits in the minor unit (e.g., 0, 2, or 3).
     pub const fn minor_unit_exponent(&self) -> u8 {
         self.minor_unit_exponent
+    }
+
+    /// Returns the standard display symbol for supported primary currencies.
+    pub fn symbol(&self) -> &'static str {
+        match self.code() {
+            "USD" => "$",
+            "CAD" => "CA$",
+            "EUR" => "€",
+            "GBP" => "£",
+            "INR" => "₹",
+            "JPY" => "¥",
+            _ => "",
+        }
     }
 }
 

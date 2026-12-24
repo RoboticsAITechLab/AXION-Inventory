@@ -11,7 +11,7 @@ public sealed class AccountDto
     [JsonPropertyName("description")] public string? Description { get; set; }
     [JsonPropertyName("account_type")] public string AccountType { get; set; } = "";
     [JsonPropertyName("normal_balance")] public string NormalBalance { get; set; } = "";
-    [JsonPropertyName("currency_code")] public string CurrencyCode { get; set; } = "INR";
+    [JsonPropertyName("currency_code")] public string CurrencyCode { get; set; } = "USD";
     [JsonPropertyName("opening_balance_minor")] public long OpeningBalanceMinor { get; set; }
     [JsonPropertyName("is_system")] public bool IsSystem { get; set; }
     [JsonPropertyName("is_active")] public bool IsActive { get; set; }
@@ -198,9 +198,5 @@ public sealed class BiDashboardDto
 
 public static class AccountingFormat
 {
-    public static string Money(long minor)
-    {
-        var amount = minor / 100m;
-        return amount.ToString("₹#,##0.00", CultureInfo.InvariantCulture);
-    }
+    public static string Money(long minor) => ActiveCurrencyContext.FormatMinor(minor);
 }

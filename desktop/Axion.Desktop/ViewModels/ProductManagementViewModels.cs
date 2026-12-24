@@ -259,7 +259,7 @@ public sealed partial class ProductsViewModel : ObservableObject
 {
     private readonly CatalogService _catalog;
     private readonly ProductImageService _images;
-    private string _currencyCode = "INR";
+    private string _currencyCode = ActiveCurrencyContext.CurrencyCode;
     private bool _initialized;
 
     [ObservableProperty] private bool _isBusy;
