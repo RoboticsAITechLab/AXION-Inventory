@@ -15,6 +15,7 @@ public sealed partial class OperationsViewModel : ObservableObject
     private readonly CatalogService _catalog;
 
     public ObservableCollection<WarehouseDto> Warehouses { get; } = [];
+    public ObservableCollection<WarehouseDto> ActiveWarehouses { get; } = [];
     public ObservableCollection<WarehouseStockDto> WarehouseStock { get; } = [];
     public ObservableCollection<WarehouseTransferDto> Transfers { get; } = [];
     public ObservableCollection<StockVerificationDto> Verifications { get; } = [];
@@ -65,9 +66,17 @@ public sealed partial class OperationsViewModel : ObservableObject
         if (whRes.IsSuccess && whRes.Data is { } whs)
         {
             Warehouses.Clear();
-            foreach (var w in whs) { Warehouses.Add(w); }
-            FromWarehouse ??= Warehouses.FirstOrDefault();
-            ToWarehouse ??= Warehouses.Skip(1).FirstOrDefault();
+            ActiveWarehouses.Clear();
+            foreach (var w in whs)
+            {
+                Warehouses.Add(w);
+                if (w.IsActive)
+                {
+                    ActiveWarehouses.Add(w);
+                }
+            }
+            FromWarehouse = ActiveWarehouses.FirstOrDefault(w => w.Id == FromWarehouse?.Id) ?? ActiveWarehouses.FirstOrDefault();
+            ToWarehouse = ActiveWarehouses.FirstOrDefault(w => w.Id == ToWarehouse?.Id) ?? ActiveWarehouses.Skip(1).FirstOrDefault();
         }
 
         var prodRes = await _catalog.ListProductsAsync(null, null, null, "active", "name", "asc", 1, 200);
@@ -207,6 +216,20 @@ public sealed partial class OperationsViewModel : ObservableObject
         }
         var res = await _ops.PostVerificationAsync(SelectedVerification.Id);
         StatusMessage = res.IsSuccess ? $"Posted verification ({res.Data} product(s) adjusted in ledger)." : (res.Error?.Message ?? "Posting failed.");
+        await RefreshAllAsync();
+    }
+
+    public async Task ToggleWarehouseActiveAsync(WarehouseDto? warehouse)
+    {
+        if (warehouse is null)
+        {
+            return;
+        }
+        var nextActive = !warehouse.IsActive;
+        var res = await _ops.SetWarehouseActiveAsync(warehouse.Id, nextActive);
+        StatusMessage = res.IsSuccess
+            ? $"Warehouse '{warehouse.Code}' is now {(nextActive ? "Active" : "Inactive")}."
+            : (res.Error?.Message ?? "Failed to update warehouse status.");
         await RefreshAllAsync();
     }
 }

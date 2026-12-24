@@ -42,9 +42,17 @@
             </Grid.ColumnDefinitions>
             <DataGrid Grid.Column="0" ItemsSource="{Binding Warehouses}" Style="{StaticResource AxionDataGridStyle}">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="90" />
+                <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="80" />
                 <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
-                <DataGridTextColumn Header="Default" Binding="{Binding IsDefault}" Width="75" />
+                <DataGridTextColumn Header="Active" Binding="{Binding IsActive}" Width="60" />
+                <DataGridTemplateColumn Header="Action" Width="95">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <Button Content="Toggle" Style="{StaticResource SecondaryButtonStyle}" Padding="8,2"
+                              Click="OnToggleWarehouseActiveClick" CommandParameter="{Binding}" />
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
               </DataGrid.Columns>
             </DataGrid>
             <DataGrid Grid.Column="2" ItemsSource="{Binding WarehouseStock}" Style="{StaticResource AxionDataGridStyle}">
@@ -66,8 +74,8 @@
           <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
             <StackPanel>
               <WrapPanel>
-                <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding Warehouses}" SelectedItem="{Binding FromWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="From Warehouse (source) — Ex: MAIN" />
-                <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding Warehouses}" SelectedItem="{Binding ToWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="To Warehouse (destination) — Ex: BR-1" />
+                <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding ActiveWarehouses}" SelectedItem="{Binding FromWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="From Warehouse (source) — Ex: MAIN" />
+                <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding ActiveWarehouses}" SelectedItem="{Binding ToWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="To Warehouse (destination) — Ex: BR-1" />
                 <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" DisplayMemberPath="Name" ToolTip="Select product to allocate or transfer" />
                 <TextBox Width="85" Margin="0,0,8,4" Text="{Binding TransferQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity — Ex: 10 or 2.5000" />
                 <TextBox Width="85" Margin="0,0,8,4" Text="{Binding TransferBin, UpdateSourceTrigger=PropertyChanged}" ToolTip="Bin / Shelf (optional) — Ex: A-01" />

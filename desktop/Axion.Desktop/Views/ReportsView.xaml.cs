@@ -19,21 +19,61 @@ public partial class ReportsView : UserControl
         };
     }
 
-    private async void OnExportLowStockClick(object sender, RoutedEventArgs e)
+    private static string? PromptCsvPath(string defaultFileName)
     {
-        if (DataContext is not ReportsViewModel vm)
-        {
-            return;
-        }
         var dlg = new SaveFileDialog
         {
-            Title = "Export Low-Stock Report",
-            Filter = "CSV Files (*.csv)|*.csv",
-            FileName = $"axion-low-stock-{DateTime.Now:yyyyMMdd}.csv"
+            Filter = "CSV files (*.csv)|*.csv",
+            FileName = defaultFileName
         };
-        if (dlg.ShowDialog() == true)
+        return dlg.ShowDialog() == true ? dlg.FileName : null;
+    }
+
+    private async void OnExportLowStockClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-low-stock.csv") is { } path)
         {
-            await vm.ExportLowStockCsvAsync(dlg.FileName);
+            await vm.ExportLowStockCsvAsync(path);
+        }
+    }
+
+    private async void OnExportOutOfStockClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-out-of-stock.csv") is { } path)
+        {
+            await vm.ExportOutOfStockCsvAsync(path);
+        }
+    }
+
+    private async void OnExportStockSummaryClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-stock-summary.csv") is { } path)
+        {
+            await vm.ExportStockSummaryCsvAsync(path);
+        }
+    }
+
+    private async void OnExportMovementsClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-stock-movements.csv") is { } path)
+        {
+            await vm.ExportMovementsCsvAsync(path, null, "Stock Movements");
+        }
+    }
+
+    private async void OnExportAdjustmentsClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-stock-adjustments.csv") is { } path)
+        {
+            await vm.ExportMovementsCsvAsync(path, "STOCK_ADJUSTMENT", "Stock Adjustments");
+        }
+    }
+
+    private async void OnExportWarehouseStockClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-warehouse-stock.csv") is { } path)
+        {
+            await vm.ExportWarehouseStockCsvAsync(path);
         }
     }
 }

@@ -742,6 +742,29 @@ pub fn receive_po_goods(
             &doc_no,
             now,
         )?;
+
+        // Record a real FIFO valuation cost layer atomically with the GRN receipt.
+        let po_currency: String = tx.query_row(
+            "SELECT currency_code FROM purchase_orders WHERE id = ?1",
+            [po_id.as_bytes().as_slice()],
+            |r| r.get(0),
+        )?;
+        let layer_id = EntityId::new_v7();
+        tx.execute(
+            "INSERT INTO inventory_valuation_layers (
+                id, business_id, product_id, qty_received_scaled, qty_remaining_scaled,
+                unit_cost_minor, currency_code, received_at
+            ) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)",
+            params![
+                layer_id.as_bytes().as_slice(),
+                business_id.as_bytes().as_slice(),
+                product_id.as_bytes().as_slice(),
+                accepted_scaled,
+                unit_cost_minor,
+                po_currency,
+                now
+            ],
+        )?;
         Ok(doc_no)
     })
 }

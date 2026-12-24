@@ -105,6 +105,17 @@
           </StackPanel>
         </Border>
       </UniformGrid>
+      <TextBlock Text="INVENTORY REPORTS &amp; CSV EXPORTS" Style="{StaticResource KpiLabelStyle}" Margin="0,18,0,8" />
+      <Border Style="{StaticResource CardStyle}" Padding="14">
+        <WrapPanel>
+          <Button Content="Stock Summary CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportStockSummaryClick" Margin="0,0,8,6" />
+          <Button Content="Low Stock CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportLowStockClick" Margin="0,0,8,6" />
+          <Button Content="Out of Stock CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportOutOfStockClick" Margin="0,0,8,6" />
+          <Button Content="Stock Movements CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportMovementsClick" Margin="0,0,8,6" />
+          <Button Content="Adjustments CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportAdjustmentsClick" Margin="0,0,8,6" />
+          <Button Content="Warehouse Stock CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportWarehouseStockClick" Margin="0,0,0,6" />
+        </WrapPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

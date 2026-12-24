@@ -71,7 +71,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _customers = new CustomersViewModel(_commerceService);
         _purchases = new PurchasesViewModel(_commerceService, _catalogService);
         _sales = new SalesViewModel(_commerceService, _catalogService);
-        _reports = new ReportsViewModel(_commerceService, _inventoryService);
+        _reports = new ReportsViewModel(_commerceService, _inventoryService, _operationsService);
         _accounting = new AccountingViewModel(_accountingService);
         _security = new SecurityViewModel(_securityService);
         _dataProtection = new DataProtectionViewModel(_dataProtectionService);
