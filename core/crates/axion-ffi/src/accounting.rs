@@ -127,6 +127,9 @@ enum AccountingCommand {
         product_id: Option<String>,
     },
     GetWarehouseValuation,
+    GetFifoLayerTransfers,
+    GetFifoLayerConsumptions,
+    GetFifoLayerReturns,
     GetBiDashboardSummary {
         from_ms: Option<i64>,
         to_ms: Option<i64>,
@@ -744,6 +747,9 @@ const ACCOUNTING_OPS: &[&str] = &[
     "get_inventory_valuation",
     "get_inventory_valuation_layers",
     "get_warehouse_valuation",
+    "get_fifo_layer_transfers",
+    "get_fifo_layer_consumptions",
+    "get_fifo_layer_returns",
     "get_bi_dashboard_summary",
 ];
 
@@ -1101,6 +1107,122 @@ pub(crate) fn try_dispatch_accounting(
                 Ok(v) => ok_json(
                     v.into_iter()
                         .map(WarehouseValuationDto::from)
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        AccountingCommand::GetFifoLayerTransfers => {
+            #[derive(Serialize)]
+            struct Dto {
+                transfer_doc_no: String,
+                from_warehouse_code: String,
+                to_warehouse_code: String,
+                sku: String,
+                product_name: String,
+                source_layer_id: String,
+                dest_layer_id: String,
+                qty_transferred_scaled: i64,
+                unit_cost_minor: i64,
+                currency_code: String,
+                transferred_at_ms: i64,
+                source_movement_ref: String,
+            }
+            match axion_storage::get_fifo_layer_transfers(db, bid) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|r| Dto {
+                            transfer_doc_no: r.transfer_doc_no,
+                            from_warehouse_code: r.from_warehouse_code,
+                            to_warehouse_code: r.to_warehouse_code,
+                            sku: r.sku,
+                            product_name: r.product_name,
+                            source_layer_id: r.source_layer_id,
+                            dest_layer_id: r.dest_layer_id,
+                            qty_transferred_scaled: r.qty_transferred_scaled,
+                            unit_cost_minor: r.unit_cost_minor,
+                            currency_code: r.currency_code,
+                            transferred_at_ms: r.transferred_at_ms,
+                            source_movement_ref: r.source_movement_ref,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        AccountingCommand::GetFifoLayerConsumptions => {
+            #[derive(Serialize)]
+            struct Dto {
+                consumption_id: String,
+                fulfilment_doc_no: String,
+                so_doc_no: String,
+                sku: String,
+                product_name: String,
+                warehouse_code: String,
+                layer_id: String,
+                qty_consumed_scaled: i64,
+                unit_cost_minor: i64,
+                cogs_minor: i64,
+                currency_code: String,
+                consumed_at_ms: i64,
+            }
+            match axion_storage::get_fifo_layer_consumptions(db, bid) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|r| Dto {
+                            consumption_id: r.consumption_id,
+                            fulfilment_doc_no: r.fulfilment_doc_no,
+                            so_doc_no: r.so_doc_no,
+                            sku: r.sku,
+                            product_name: r.product_name,
+                            warehouse_code: r.warehouse_code,
+                            layer_id: r.layer_id,
+                            qty_consumed_scaled: r.qty_consumed_scaled,
+                            unit_cost_minor: r.unit_cost_minor,
+                            cogs_minor: r.cogs_minor,
+                            currency_code: r.currency_code,
+                            consumed_at_ms: r.consumed_at_ms,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        AccountingCommand::GetFifoLayerReturns => {
+            #[derive(Serialize)]
+            struct Dto {
+                return_doc_no: String,
+                fulfilment_doc_no: String,
+                customer_name: String,
+                sku: String,
+                product_name: String,
+                layer_id: String,
+                warehouse_code: String,
+                returned_qty_scaled: i64,
+                restocked: bool,
+                restored_qty_scaled: i64,
+                restored_cost_minor: i64,
+                currency_code: String,
+                returned_at_ms: i64,
+            }
+            match axion_storage::get_fifo_layer_returns(db, bid) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|r| Dto {
+                            return_doc_no: r.return_doc_no,
+                            fulfilment_doc_no: r.fulfilment_doc_no,
+                            customer_name: r.customer_name,
+                            sku: r.sku,
+                            product_name: r.product_name,
+                            layer_id: r.layer_id,
+                            warehouse_code: r.warehouse_code,
+                            returned_qty_scaled: r.returned_qty_scaled,
+                            restocked: r.restocked,
+                            restored_qty_scaled: r.restored_qty_scaled,
+                            restored_cost_minor: r.restored_cost_minor,
+                            currency_code: r.currency_code,
+                            returned_at_ms: r.returned_at_ms,
+                        })
                         .collect::<Vec<_>>(),
                 ),
                 Err(e) => map_storage_err(e),

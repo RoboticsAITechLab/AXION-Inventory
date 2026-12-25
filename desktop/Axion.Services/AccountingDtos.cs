@@ -248,6 +248,70 @@ public sealed class WarehouseValuationDto
     public string WacValueDisplay => AccountingFormat.Money(WacValueMinor);
 }
 
+public sealed class FifoLayerTransferReportDto
+{
+    [JsonPropertyName("transfer_doc_no")] public string TransferDocNo { get; set; } = "";
+    [JsonPropertyName("from_warehouse_code")] public string FromWarehouseCode { get; set; } = "";
+    [JsonPropertyName("to_warehouse_code")] public string ToWarehouseCode { get; set; } = "";
+    [JsonPropertyName("sku")] public string Sku { get; set; } = "";
+    [JsonPropertyName("product_name")] public string ProductName { get; set; } = "";
+    [JsonPropertyName("source_layer_id")] public string SourceLayerId { get; set; } = "";
+    [JsonPropertyName("dest_layer_id")] public string DestLayerId { get; set; } = "";
+    [JsonPropertyName("qty_transferred_scaled")] public long QtyTransferredScaled { get; set; }
+    [JsonPropertyName("unit_cost_minor")] public long UnitCostMinor { get; set; }
+    [JsonPropertyName("currency_code")] public string CurrencyCode { get; set; } = "";
+    [JsonPropertyName("transferred_at_ms")] public long TransferredAtMs { get; set; }
+    [JsonPropertyName("source_movement_ref")] public string SourceMovementRef { get; set; } = "";
+
+    public string QtyDisplay => (QtyTransferredScaled / 10_000m).ToString("0.####", CultureInfo.InvariantCulture);
+    public string UnitCostDisplay => AccountingFormat.Money(UnitCostMinor);
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(TransferredAtMs).LocalDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+}
+
+public sealed class FifoLayerConsumptionReportDto
+{
+    [JsonPropertyName("consumption_id")] public string ConsumptionId { get; set; } = "";
+    [JsonPropertyName("fulfilment_doc_no")] public string FulfilmentDocNo { get; set; } = "";
+    [JsonPropertyName("so_doc_no")] public string SoDocNo { get; set; } = "";
+    [JsonPropertyName("sku")] public string Sku { get; set; } = "";
+    [JsonPropertyName("product_name")] public string ProductName { get; set; } = "";
+    [JsonPropertyName("warehouse_code")] public string WarehouseCode { get; set; } = "";
+    [JsonPropertyName("layer_id")] public string LayerId { get; set; } = "";
+    [JsonPropertyName("qty_consumed_scaled")] public long QtyConsumedScaled { get; set; }
+    [JsonPropertyName("unit_cost_minor")] public long UnitCostMinor { get; set; }
+    [JsonPropertyName("cogs_minor")] public long CogsMinor { get; set; }
+    [JsonPropertyName("currency_code")] public string CurrencyCode { get; set; } = "";
+    [JsonPropertyName("consumed_at_ms")] public long ConsumedAtMs { get; set; }
+
+    public string QtyDisplay => (QtyConsumedScaled / 10_000m).ToString("0.####", CultureInfo.InvariantCulture);
+    public string UnitCostDisplay => AccountingFormat.Money(UnitCostMinor);
+    public string CogsDisplay => AccountingFormat.Money(CogsMinor);
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(ConsumedAtMs).LocalDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+}
+
+public sealed class FifoLayerReturnReportDto
+{
+    [JsonPropertyName("return_doc_no")] public string ReturnDocNo { get; set; } = "";
+    [JsonPropertyName("fulfilment_doc_no")] public string FulfilmentDocNo { get; set; } = "";
+    [JsonPropertyName("customer_name")] public string CustomerName { get; set; } = "";
+    [JsonPropertyName("sku")] public string Sku { get; set; } = "";
+    [JsonPropertyName("product_name")] public string ProductName { get; set; } = "";
+    [JsonPropertyName("layer_id")] public string LayerId { get; set; } = "";
+    [JsonPropertyName("warehouse_code")] public string WarehouseCode { get; set; } = "";
+    [JsonPropertyName("returned_qty_scaled")] public long ReturnedQtyScaled { get; set; }
+    [JsonPropertyName("restocked")] public bool Restocked { get; set; }
+    [JsonPropertyName("restored_qty_scaled")] public long RestoredQtyScaled { get; set; }
+    [JsonPropertyName("restored_cost_minor")] public long RestoredCostMinor { get; set; }
+    [JsonPropertyName("currency_code")] public string CurrencyCode { get; set; } = "";
+    [JsonPropertyName("returned_at_ms")] public long ReturnedAtMs { get; set; }
+
+    public string ReturnedQtyDisplay => (ReturnedQtyScaled / 10_000m).ToString("0.####", CultureInfo.InvariantCulture);
+    public string RestockedDisplay => Restocked ? "Restocked" : "Non-Restocked";
+    public string RestoredQtyDisplay => (RestoredQtyScaled / 10_000m).ToString("0.####", CultureInfo.InvariantCulture);
+    public string RestoredCostDisplay => AccountingFormat.Money(RestoredCostMinor);
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(ReturnedAtMs).LocalDateTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+}
+
 public static class AccountingFormat
 {
     public static string Money(long minor) => ActiveCurrencyContext.FormatMinor(minor);

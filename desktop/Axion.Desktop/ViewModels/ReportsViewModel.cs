@@ -167,5 +167,106 @@ public sealed partial class ReportsViewModel : ObservableObject
         StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} FIFO cost layer(s) to CSV.";
     }
 
+    public async Task ExportFifoTransfersCsvAsync(string path)
+    {
+        ErrorMessage = null;
+        var res = await _accounting.GetFifoLayerTransfersAsync();
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to load FIFO layer transfers.";
+            return;
+        }
+        var lines = new List<string>
+        {
+            "TransferRef,FromWarehouse,ToWarehouse,SKU,Product,SourceLayerId,DestLayerId,TransferredQty,UnitCost,Currency,TransferDate,SourceMovementRef"
+        };
+        foreach (var r in res.Data)
+        {
+            lines.Add(string.Join(",",
+                CsvCell(r.TransferDocNo),
+                CsvCell(r.FromWarehouseCode),
+                CsvCell(r.ToWarehouseCode),
+                CsvCell(r.Sku),
+                CsvCell(r.ProductName),
+                CsvCell(r.SourceLayerId),
+                CsvCell(r.DestLayerId),
+                CsvCell(r.QtyDisplay),
+                CsvCell(r.UnitCostDisplay),
+                CsvCell(r.CurrencyCode),
+                CsvCell(r.DateDisplay),
+                CsvCell(r.SourceMovementRef)));
+        }
+        await File.WriteAllLinesAsync(path, lines, System.Text.Encoding.UTF8);
+        StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} FIFO layer transfer(s) to CSV.";
+    }
+
+    public async Task ExportFifoConsumptionsCsvAsync(string path)
+    {
+        ErrorMessage = null;
+        var res = await _accounting.GetFifoLayerConsumptionsAsync();
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to load FIFO layer consumptions.";
+            return;
+        }
+        var lines = new List<string>
+        {
+            "ConsumptionId,FulfilmentDoc,SalesOrder,SKU,Product,Warehouse,LayerId,ConsumedQty,UnitCost,COGS,Currency,ConsumptionDate"
+        };
+        foreach (var r in res.Data)
+        {
+            lines.Add(string.Join(",",
+                CsvCell(r.ConsumptionId),
+                CsvCell(r.FulfilmentDocNo),
+                CsvCell(r.SoDocNo),
+                CsvCell(r.Sku),
+                CsvCell(r.ProductName),
+                CsvCell(r.WarehouseCode),
+                CsvCell(r.LayerId),
+                CsvCell(r.QtyDisplay),
+                CsvCell(r.UnitCostDisplay),
+                CsvCell(r.CogsDisplay),
+                CsvCell(r.CurrencyCode),
+                CsvCell(r.DateDisplay)));
+        }
+        await File.WriteAllLinesAsync(path, lines, System.Text.Encoding.UTF8);
+        StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} FIFO layer consumption(s) to CSV.";
+    }
+
+    public async Task ExportFifoReturnsCsvAsync(string path)
+    {
+        ErrorMessage = null;
+        var res = await _accounting.GetFifoLayerReturnsAsync();
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to load FIFO layer returns.";
+            return;
+        }
+        var lines = new List<string>
+        {
+            "ReturnDoc,FulfilmentDoc,Customer,SKU,Product,LayerId,Warehouse,ReturnedQty,RestockStatus,RestoredQty,RestoredCost,Currency,ReturnDate"
+        };
+        foreach (var r in res.Data)
+        {
+            lines.Add(string.Join(",",
+                CsvCell(r.ReturnDocNo),
+                CsvCell(r.FulfilmentDocNo),
+                CsvCell(r.CustomerName),
+                CsvCell(r.Sku),
+                CsvCell(r.ProductName),
+                CsvCell(r.LayerId),
+                CsvCell(r.WarehouseCode),
+                CsvCell(r.ReturnedQtyDisplay),
+                CsvCell(r.RestockedDisplay),
+                CsvCell(r.RestoredQtyDisplay),
+                CsvCell(r.RestoredCostDisplay),
+                CsvCell(r.CurrencyCode),
+                CsvCell(r.DateDisplay)));
+        }
+        await File.WriteAllLinesAsync(path, lines, System.Text.Encoding.UTF8);
+        StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} FIFO layer return(s) to CSV.";
+    }
+
+    private static string CsvCell(string s) => $"\"{Escape(s)}\"";
     private static string Escape(string s) => s.Replace("\"", "\"\"");
 }

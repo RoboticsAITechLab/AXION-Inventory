@@ -13,10 +13,11 @@ use axion_storage::{
     CreateProductInput, Database, PoLineInput, ReturnLineInput, create_customer,
     create_multiline_sales_return, create_product, create_purchase_order, create_sales_order,
     create_supplier, create_warehouse, ensure_default_business, ensure_default_warehouse,
-    fulfil_sales_order_line_from_warehouse, get_inventory_valuation_layers,
-    get_sales_return_detail, get_warehouse_valuation_summary, list_po_items,
-    list_returnable_fulfilments, list_sales_returns, list_so_items, list_units, list_warehouses,
-    receive_po_goods_to_warehouse, run_migrations, set_warehouse_active, transfer_warehouse_stock,
+    fulfil_sales_order_line_from_warehouse, get_fifo_layer_consumptions, get_fifo_layer_returns,
+    get_fifo_layer_transfers, get_inventory_valuation_layers, get_sales_return_detail,
+    get_warehouse_valuation_summary, list_po_items, list_returnable_fulfilments,
+    list_sales_returns, list_so_items, list_units, list_warehouses, receive_po_goods_to_warehouse,
+    run_migrations, set_warehouse_active, transfer_warehouse_stock,
 };
 
 fn setup_product(db: &mut Database, biz_id: EntityId, sku: &str) -> EntityId {
@@ -318,6 +319,20 @@ fn multiline_mixed_restock_and_non_restock_return_tracks_both_and_rolls_back_ato
     assert_eq!(line_a.fifo_restored_scaled, 20_000);
     assert!(!line_b.restocked);
     assert_eq!(line_b.fifo_restored_scaled, 0);
+
+    // FIFO returns audit report must include BOTH restocked and non-restocked lines without duplicates.
+    let ret_audit = get_fifo_layer_returns(&db, biz.id).unwrap();
+    assert_eq!(ret_audit.len(), 2);
+    let ra = ret_audit.iter().find(|r| r.sku == "ML-A").unwrap();
+    let rb = ret_audit.iter().find(|r| r.sku == "ML-B").unwrap();
+    assert!(ra.restocked);
+    assert_eq!(ra.restored_qty_scaled, 20_000);
+    assert_eq!(ra.restored_cost_minor, 2_000);
+    assert_ne!(ra.layer_id, "None");
+    assert!(!rb.restocked);
+    assert_eq!(rb.restored_qty_scaled, 0);
+    assert_eq!(rb.restored_cost_minor, 0);
+    assert_eq!(rb.layer_id, "None");
 }
 
 #[test]
@@ -485,6 +500,35 @@ fn warehouse_fifo_transfers_preserve_cost_and_inactive_warehouse_is_blocked() {
         .unwrap();
     assert_eq!(vb_after.total_qty_scaled, 70_000);
     assert_eq!(vb_after.wac_value_minor, 9_000);
+
+    // FIFO transfers audit report must show both moved layers with preserved costs & GRN lineage.
+    let trf_audit = get_fifo_layer_transfers(&db, biz.id).unwrap();
+    assert_eq!(trf_audit.len(), 2);
+    assert!(
+        trf_audit
+            .iter()
+            .all(|t| t.from_warehouse_code == "WH-A" && t.to_warehouse_code == "WH-B")
+    );
+    assert_eq!(
+        trf_audit
+            .iter()
+            .map(|t| t.qty_transferred_scaled)
+            .sum::<i64>(),
+        120_000
+    );
+    assert!(
+        trf_audit
+            .iter()
+            .all(|t| t.source_movement_ref.starts_with("GRN-"))
+    );
+
+    // FIFO consumptions audit report must show exact WH-B consumption & COGS = 5 * $10.00 = $50.00.
+    let cons_audit = get_fifo_layer_consumptions(&db, biz.id).unwrap();
+    assert_eq!(cons_audit.len(), 1);
+    assert_eq!(cons_audit[0].warehouse_code, "WH-B");
+    assert_eq!(cons_audit[0].qty_consumed_scaled, 50_000);
+    assert_eq!(cons_audit[0].unit_cost_minor, 1_000);
+    assert_eq!(cons_audit[0].cogs_minor, 5_000);
 
     // Deactivating WH-B must block new transfers into WH-B.
     set_warehouse_active(&mut db, biz.id, wh_b_id, false).unwrap();

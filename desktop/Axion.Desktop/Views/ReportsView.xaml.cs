@@ -92,4 +92,28 @@ public partial class ReportsView : UserControl
             await vm.ExportValuationCsvAsync(path);
         }
     }
+
+    private async void OnExportFifoTransfersClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-fifo-transfers.csv") is { } path)
+        {
+            await vm.ExportFifoTransfersCsvAsync(path);
+        }
+    }
+
+    private async void OnExportFifoConsumptionsClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-fifo-consumptions.csv") is { } path)
+        {
+            await vm.ExportFifoConsumptionsCsvAsync(path);
+        }
+    }
+
+    private async void OnExportFifoReturnsClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-fifo-returns.csv") is { } path)
+        {
+            await vm.ExportFifoReturnsCsvAsync(path);
+        }
+    }
 }

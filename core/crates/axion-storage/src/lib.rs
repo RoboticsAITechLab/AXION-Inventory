@@ -14,6 +14,7 @@ pub mod config;
 pub mod connection;
 pub mod dataprotection;
 pub mod error;
+pub mod fifo_reports;
 pub mod inventory;
 pub mod ledger;
 pub mod migrations;
@@ -80,6 +81,10 @@ pub use dataprotection::{
     run_database_optimize, run_wal_checkpoint, save_backup_schedule, verify_managed_backup,
 };
 pub use error::StorageError;
+pub use fifo_reports::{
+    FifoLayerConsumptionReportRow, FifoLayerReturnReportRow, FifoLayerTransferReportRow,
+    get_fifo_layer_consumptions, get_fifo_layer_returns, get_fifo_layer_transfers,
+};
 pub use inventory::{
     InventoryItemRecord, InventoryMovementInput, InventoryOverview, InventoryPage, InventoryQuery,
     InventorySortField, MovementHistoryQuery, MovementPage, ProductStockDetail,

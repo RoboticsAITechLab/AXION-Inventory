@@ -145,6 +145,15 @@ public sealed class AccountingService
     public Task<CoreResult<List<WarehouseValuationDto>>> GetWarehouseValuationAsync(CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<WarehouseValuationDto>>(new { op = "get_warehouse_valuation" }, ct);
 
+    public Task<CoreResult<List<FifoLayerTransferReportDto>>> GetFifoLayerTransfersAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<FifoLayerTransferReportDto>>(new { op = "get_fifo_layer_transfers" }, ct);
+
+    public Task<CoreResult<List<FifoLayerConsumptionReportDto>>> GetFifoLayerConsumptionsAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<FifoLayerConsumptionReportDto>>(new { op = "get_fifo_layer_consumptions" }, ct);
+
+    public Task<CoreResult<List<FifoLayerReturnReportDto>>> GetFifoLayerReturnsAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<FifoLayerReturnReportDto>>(new { op = "get_fifo_layer_returns" }, ct);
+
     public Task<CoreResult<ExpenseDto>> CreateAndPostExpenseAsync(
         string expenseAccountId,
         string paymentAccountId,

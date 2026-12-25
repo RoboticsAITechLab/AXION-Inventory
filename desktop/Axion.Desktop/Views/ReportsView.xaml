@@ -115,7 +115,10 @@
           <Button Content="Adjustments CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportAdjustmentsClick" Margin="0,0,8,6" />
           <Button Content="Warehouse Stock CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportWarehouseStockClick" Margin="0,0,8,6" />
           <Button Content="Discrepancy CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportDiscrepancyClick" Margin="0,0,8,6" />
-          <Button Content="Valuation (FIFO/WAC) CSV" Style="{StaticResource PrimaryButtonStyle}" Click="OnExportValuationClick" Margin="0,0,0,6" />
+          <Button Content="Valuation (FIFO/WAC) CSV" Style="{StaticResource PrimaryButtonStyle}" Click="OnExportValuationClick" Margin="0,0,8,6" />
+          <Button Content="FIFO Transfers CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportFifoTransfersClick" Margin="0,0,8,6" />
+          <Button Content="FIFO Consumptions CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportFifoConsumptionsClick" Margin="0,0,8,6" />
+          <Button Content="FIFO Returns CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportFifoReturnsClick" Margin="0,0,0,6" />
         </WrapPanel>
       </Border>
     </StackPanel>

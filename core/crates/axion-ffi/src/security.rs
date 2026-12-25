@@ -471,6 +471,9 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "get_inventory_valuation"
         | "get_inventory_valuation_layers"
         | "get_warehouse_valuation"
+        | "get_fifo_layer_transfers"
+        | "get_fifo_layer_consumptions"
+        | "get_fifo_layer_returns"
         | "get_bi_dashboard_summary" => Some("accounting.view"),
         "create_account"
         | "archive_account"
