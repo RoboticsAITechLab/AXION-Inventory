@@ -6,12 +6,12 @@ using CommunityToolkit.Mvvm.Input;
 namespace Axion.Desktop.ViewModels;
 
 /// <summary>
-/// Dashboard ViewModel powered by real SQLite Inventory counts via Rust,
-/// with honest empty states for unimplemented Sales &amp; Reports modules.
+/// Dashboard ViewModel powered by real SQLite Inventory and Sales metrics via Rust.
 /// </summary>
 public sealed partial class DashboardViewModel : ObservableObject
 {
     private readonly InventoryService _inventory;
+    private readonly CommerceService _commerce;
     private bool _initialized;
 
     [ObservableProperty] private long _totalActiveProducts;
@@ -23,6 +23,11 @@ public sealed partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private string _estimatedValuationDisplay = ActiveCurrencyContext.FormatMinor(0);
     [ObservableProperty] private long _warehouseCount;
     [ObservableProperty] private long _pendingVerifications;
+    [ObservableProperty] private string _todaySalesDisplay = ActiveCurrencyContext.FormatMinor(0);
+    [ObservableProperty] private string _totalInvoicedDisplay = ActiveCurrencyContext.FormatMinor(0);
+    [ObservableProperty] private string _totalCollectedDisplay = ActiveCurrencyContext.FormatMinor(0);
+    [ObservableProperty] private string _totalOutstandingDisplay = ActiveCurrencyContext.FormatMinor(0);
+    [ObservableProperty] private long _unpaidInvoicesCount;
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private bool _isLoaded;
 
@@ -32,9 +37,10 @@ public sealed partial class DashboardViewModel : ObservableObject
     public bool HasLowStock => LowStockItems.Count > 0;
     public bool HasRecentMovements => RecentMovements.Count > 0;
 
-    public DashboardViewModel(InventoryService inventory)
+    public DashboardViewModel(InventoryService inventory, CommerceService commerce)
     {
         _inventory = inventory;
+        _commerce = commerce;
     }
 
     public async Task EnsureLoadedAsync()
@@ -86,6 +92,18 @@ public sealed partial class DashboardViewModel : ObservableObject
             {
                 RecentMovements.Add(m);
             }
+        }
+
+        var todayStart = new DateTimeOffset(DateTime.Today).ToUnixTimeMilliseconds();
+        var todayEnd = todayStart + 86_400_000L;
+        var salesRes = await _commerce.GetSalesAnalyticsSummaryAsync(todayStart, todayEnd);
+        if (salesRes.IsSuccess && salesRes.Data is { } s)
+        {
+            TodaySalesDisplay = s.TodaySalesDisplay;
+            TotalInvoicedDisplay = s.TotalInvoicedDisplay;
+            TotalCollectedDisplay = s.TotalCollectedDisplay;
+            TotalOutstandingDisplay = s.TotalOutstandingDisplay;
+            UnpaidInvoicesCount = s.UnpaidInvoiceCount;
         }
 
         IsLoaded = true;

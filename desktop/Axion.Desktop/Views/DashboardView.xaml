@@ -45,6 +45,40 @@
         </StackPanel>
       </Border>
 
+      <!-- Live Sales & Billing KPI Strip -->
+      <UniformGrid Columns="5" Margin="0,0,0,18">
+        <Border Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,12,0">
+          <StackPanel>
+            <TextBlock Text="TODAY'S SALES" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding TodaySalesDisplay}" Style="{StaticResource KpiValueStyle}" FontSize="19" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,12,0">
+          <StackPanel>
+            <TextBlock Text="TOTAL INVOICED" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding TotalInvoicedDisplay}" Style="{StaticResource KpiValueStyle}" FontSize="19" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,12,0">
+          <StackPanel>
+            <TextBlock Text="COLLECTED" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding TotalCollectedDisplay}" Style="{StaticResource KpiValueStyle}" FontSize="19" Foreground="{DynamicResource SuccessBrush}" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,12,0">
+          <StackPanel>
+            <TextBlock Text="OUTSTANDING DUE" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding TotalOutstandingDisplay}" Style="{StaticResource KpiValueStyle}" FontSize="19" Foreground="{DynamicResource WarningBrush}" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Padding="14,10">
+          <StackPanel>
+            <TextBlock Text="UNPAID INVOICES" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding UnpaidInvoicesCount}" Style="{StaticResource KpiValueStyle}" FontSize="19" Foreground="{DynamicResource DangerBrush}" />
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+
       <!-- Live KPI Cards with Semantic Accent Strip -->
       <UniformGrid Columns="5" Margin="0,0,0,18">
         <Border Style="{StaticResource CardStyle}" Padding="0" Margin="0,0,12,0">
