@@ -35,6 +35,10 @@
             <TextBox Width="140" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewPhone, UpdateSourceTrigger=PropertyChanged}" ToolTip="Phone number" />
           </StackPanel>
           <Button Content="+ Add Supplier" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddSupplierCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
+          <Button Content="Activate" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ActivateSelectedCommand}"
+                  IsEnabled="{Binding SelectedSupplier, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom" />
+          <Button Content="Deactivate" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding DeactivateSelectedCommand}"
+                  IsEnabled="{Binding SelectedSupplier, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom" />
           <Button Content="Archive" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ArchiveSelectedCommand}"
                   IsEnabled="{Binding SelectedSupplier, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
           <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
@@ -49,6 +53,7 @@
         <DataGridTextColumn Header="Supplier Name" Binding="{Binding Name}" Width="1.6*" />
         <DataGridTextColumn Header="Contact" Binding="{Binding ContactName}" Width="140" />
         <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="130" />
+        <DataGridTextColumn Header="Active" Binding="{Binding IsActive}" Width="75" />
         <DataGridTextColumn Header="Outstanding" Binding="{Binding FormattedOutstanding}" Width="120" />
       </DataGrid.Columns>
     </DataGrid>

@@ -87,6 +87,42 @@ public sealed partial class SuppliersViewModel : ObservableObject
         StatusMessage = "Supplier archived.";
         await RefreshAsync();
     }
+
+    [RelayCommand]
+    private async Task ActivateSelectedAsync()
+    {
+        if (SelectedSupplier is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.SetSupplierActiveAsync(SelectedSupplier.Id, true);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Activated supplier '{SelectedSupplier.Name}'.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task DeactivateSelectedAsync()
+    {
+        if (SelectedSupplier is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.SetSupplierActiveAsync(SelectedSupplier.Id, false);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Deactivated supplier '{SelectedSupplier.Name}'. Historical records preserved.";
+        await RefreshAsync();
+    }
 }
 
 public sealed partial class CustomersViewModel : ObservableObject
@@ -415,6 +451,33 @@ public sealed partial class PurchasesViewModel : ObservableObject
             return;
         }
         StatusMessage = $"Created {res.Data.DocNumber} (Total: {ActiveCurrencyContext.FormatMinor(res.Data.TotalMinor)}).";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private Task MarkPoSentAsync() => TransitionSelectedPoAsync("SENT");
+
+    [RelayCommand]
+    private Task CompletePoAsync() => TransitionSelectedPoAsync("COMPLETED");
+
+    [RelayCommand]
+    private Task CancelPoAsync() => TransitionSelectedPoAsync("CANCELLED");
+
+    private async Task TransitionSelectedPoAsync(string targetStatus)
+    {
+        if (SelectedOrder is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        StatusMessage = null;
+        var res = await _commerce.TransitionPoStatusAsync(SelectedOrder.Id, targetStatus);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message ?? $"Cannot transition {SelectedOrder.DocNumber} to {targetStatus}.";
+            return;
+        }
+        StatusMessage = $"PO {SelectedOrder.DocNumber} transitioned to {res.Data}.";
         await RefreshAsync();
     }
 

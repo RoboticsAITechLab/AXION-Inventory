@@ -32,7 +32,13 @@
               <TextBox Width="60" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Tax %" />
               <Button Content="+ Create PO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,0" />
               <Button Content="Receive GRN" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReceiveFullSelectedOrderCommand}"
-                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
+                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
+              <Button Content="Mark Sent" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding MarkPoSentCommand}"
+                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
+              <Button Content="Complete PO" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CompletePoCommand}"
+                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
+              <Button Content="Cancel PO" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding CancelPoCommand}"
+                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
               <Button Content="Print PO" Style="{StaticResource SecondaryButtonStyle}" Click="OnPrintPoClick"
                       IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
               <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
