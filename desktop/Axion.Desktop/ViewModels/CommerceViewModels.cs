@@ -8,20 +8,57 @@ namespace Axion.Desktop.ViewModels;
 public sealed partial class SuppliersViewModel : ObservableObject
 {
     private readonly CommerceService _commerce;
+    private readonly CatalogService _catalog;
     private bool _initialized;
 
     [ObservableProperty] private string _searchText = string.Empty;
+    [ObservableProperty] private string? _editingSupplierId;
     [ObservableProperty] private string _newCode = string.Empty;
     [ObservableProperty] private string _newName = string.Empty;
+    [ObservableProperty] private string _legalName = string.Empty;
     [ObservableProperty] private string _newContact = string.Empty;
     [ObservableProperty] private string _newPhone = string.Empty;
+    [ObservableProperty] private string _email = string.Empty;
+    [ObservableProperty] private string _website = string.Empty;
+    [ObservableProperty] private string _taxIdentifier = string.Empty;
+    [ObservableProperty] private string _billingAddress = string.Empty;
+    [ObservableProperty] private string _shippingAddress = string.Empty;
+    [ObservableProperty] private string _city = string.Empty;
+    [ObservableProperty] private string _stateProvince = string.Empty;
+    [ObservableProperty] private string _country = string.Empty;
+    [ObservableProperty] private string _postalCode = string.Empty;
+    [ObservableProperty] private string _currencyCode = ActiveCurrencyContext.CurrencyCode;
+    [ObservableProperty] private string _paymentTermsText = "0";
+    [ObservableProperty] private string _creditLimitText = "0.00";
+    [ObservableProperty] private string _leadTimeText = "0";
+    [ObservableProperty] private string _notes = string.Empty;
     [ObservableProperty] private SupplierDto? _selectedSupplier;
+
+    // Supplier Product Catalogue state
+    [ObservableProperty] private string _catalogueSearchText = string.Empty;
+    [ObservableProperty] private string? _selectedCatSupplierId;
+    [ObservableProperty] private string? _selectedCatProductId;
+    [ObservableProperty] private string _catSupplierSku = string.Empty;
+    [ObservableProperty] private string _catMoqText = "1";
+    [ObservableProperty] private string _catLeadTimeText = "0";
+    [ObservableProperty] private string _catCurrencyCode = ActiveCurrencyContext.CurrencyCode;
+    [ObservableProperty] private bool _catIsPreferred;
+    [ObservableProperty] private string _catNotes = string.Empty;
+    [ObservableProperty] private SupplierProductDto? _selectedSupplierProduct;
+
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string? _statusMessage;
 
     public ObservableCollection<SupplierDto> Suppliers { get; } = [];
+    public ObservableCollection<SupplierProductDto> SupplierProducts { get; } = [];
+    public ObservableCollection<LookupOption> SupplierOptions { get; } = [];
+    public ObservableCollection<LookupOption> ProductOptions { get; } = [];
 
-    public SuppliersViewModel(CommerceService commerce) => _commerce = commerce;
+    public SuppliersViewModel(CommerceService commerce, CatalogService catalog)
+    {
+        _commerce = commerce;
+        _catalog = catalog;
+    }
 
     public async Task EnsureLoadedAsync()
     {
@@ -33,12 +70,80 @@ public sealed partial class SuppliersViewModel : ObservableObject
         await RefreshAsync();
     }
 
+    partial void OnSelectedSupplierChanged(SupplierDto? value)
+    {
+        if (value is not null)
+        {
+            _ = LoadSupplierProfileAsync(value.Id);
+        }
+    }
+
+    partial void OnSelectedSupplierProductChanged(SupplierProductDto? value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+        SelectedCatSupplierId = value.SupplierId;
+        SelectedCatProductId = value.ProductId;
+        CatSupplierSku = value.SupplierSku ?? string.Empty;
+        CatMoqText = value.MoqDisplay;
+        CatLeadTimeText = value.LeadTimeDays.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        CatCurrencyCode = value.CurrencyCode;
+        CatIsPreferred = value.IsPreferred;
+        CatNotes = value.Notes ?? string.Empty;
+    }
+
+    private async Task LoadSupplierProfileAsync(string supplierId)
+    {
+        var res = await _commerce.GetSupplierProfileAsync(supplierId);
+        if (!res.IsSuccess || res.Data is not { } p)
+        {
+            return;
+        }
+        EditingSupplierId = p.Id;
+        NewCode = p.SupplierCode ?? string.Empty;
+        NewName = p.Name;
+        LegalName = p.LegalName ?? string.Empty;
+        NewContact = p.ContactName ?? string.Empty;
+        NewPhone = p.Phone ?? string.Empty;
+        Email = p.Email ?? string.Empty;
+        Website = p.Website ?? string.Empty;
+        TaxIdentifier = p.TaxIdentifier ?? string.Empty;
+        BillingAddress = p.BillingAddress ?? string.Empty;
+        ShippingAddress = p.ShippingAddress ?? string.Empty;
+        City = p.City ?? string.Empty;
+        StateProvince = p.State ?? string.Empty;
+        Country = p.Country ?? string.Empty;
+        PostalCode = p.PostalCode ?? string.Empty;
+        CurrencyCode = p.CurrencyCode ?? ActiveCurrencyContext.CurrencyCode;
+        PaymentTermsText = p.PaymentTermsDays.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        CreditLimitText = (p.CreditLimitMinor / 100.0m).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        LeadTimeText = p.LeadTimeDays.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Notes = p.Notes ?? string.Empty;
+    }
+
+    [RelayCommand]
+    private void NewProfile()
+    {
+        EditingSupplierId = null;
+        SelectedSupplier = null;
+        NewCode = NewName = LegalName = NewContact = NewPhone = Email = Website = TaxIdentifier = string.Empty;
+        BillingAddress = ShippingAddress = City = StateProvince = Country = PostalCode = Notes = string.Empty;
+        CurrencyCode = ActiveCurrencyContext.CurrencyCode;
+        PaymentTermsText = LeadTimeText = "0";
+        CreditLimitText = "0.00";
+        ErrorMessage = null;
+        StatusMessage = "Ready to create a new supplier profile.";
+    }
+
     [RelayCommand]
     private async Task RefreshAsync()
     {
         ErrorMessage = null;
         var res = await _commerce.ListSuppliersAsync(string.IsNullOrWhiteSpace(SearchText) ? null : SearchText);
         Suppliers.Clear();
+        SupplierOptions.Clear();
         if (!res.IsSuccess || res.Data is null)
         {
             ErrorMessage = res.Error?.Message;
@@ -47,6 +152,37 @@ public sealed partial class SuppliersViewModel : ObservableObject
         foreach (var s in res.Data)
         {
             Suppliers.Add(s);
+            SupplierOptions.Add(new LookupOption(s.Id, s.Name));
+        }
+        SelectedCatSupplierId ??= SupplierOptions.FirstOrDefault()?.Id;
+
+        var prodRes = await _catalog.ListProductsAsync(null, null, null, "active", "name", "asc", 1, 200);
+        ProductOptions.Clear();
+        if (prodRes.IsSuccess && prodRes.Data is not null)
+        {
+            foreach (var p in prodRes.Data.Items)
+            {
+                ProductOptions.Add(new LookupOption(p.Id, $"{p.Sku} — {p.Name}"));
+            }
+            SelectedCatProductId ??= ProductOptions.FirstOrDefault()?.Id;
+        }
+
+        await RefreshCatalogueAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshCatalogueAsync()
+    {
+        var catRes = await _commerce.ListSupplierProductsAsync(
+            null,
+            string.IsNullOrWhiteSpace(CatalogueSearchText) ? null : CatalogueSearchText);
+        SupplierProducts.Clear();
+        if (catRes.IsSuccess && catRes.Data is not null)
+        {
+            foreach (var row in catRes.Data)
+            {
+                SupplierProducts.Add(row);
+            }
         }
     }
 
@@ -54,21 +190,170 @@ public sealed partial class SuppliersViewModel : ObservableObject
     private async Task AddSupplierAsync()
     {
         ErrorMessage = null;
-        var res = await _commerce.CreateSupplierAsync(
-            string.IsNullOrWhiteSpace(NewCode) ? null : NewCode,
-            NewName,
-            string.IsNullOrWhiteSpace(NewContact) ? null : NewContact,
-            string.IsNullOrWhiteSpace(NewPhone) ? null : NewPhone,
-            null);
+        StatusMessage = null;
+        if (!long.TryParse(PaymentTermsText, out var terms) || terms < 0 ||
+            !decimal.TryParse(CreditLimitText, out var credit) || credit < 0 ||
+            !long.TryParse(LeadTimeText, out var lead) || lead < 0)
+        {
+            ErrorMessage = "Payment terms, credit limit, and lead time must be valid non-negative numbers.";
+            return;
+        }
+        var creditMinor = (long)Math.Round(credit * 100m);
+        if (EditingSupplierId is null)
+        {
+            var res = await _commerce.CreateSupplierProfileAsync(new
+            {
+                op = "create_supplier_profile",
+                supplier_code = string.IsNullOrWhiteSpace(NewCode) ? null : NewCode.Trim(),
+                name = NewName,
+                legal_name = NullIfEmpty(LegalName),
+                contact_name = NullIfEmpty(NewContact),
+                phone = NullIfEmpty(NewPhone),
+                email = NullIfEmpty(Email),
+                website = NullIfEmpty(Website),
+                tax_identifier = NullIfEmpty(TaxIdentifier),
+                billing_address = NullIfEmpty(BillingAddress),
+                shipping_address = NullIfEmpty(ShippingAddress),
+                city = NullIfEmpty(City),
+                state = NullIfEmpty(StateProvince),
+                country = NullIfEmpty(Country),
+                postal_code = NullIfEmpty(PostalCode),
+                payment_terms_days = terms,
+                currency_code = NullIfEmpty(CurrencyCode),
+                credit_limit_minor = creditMinor,
+                lead_time_days = lead,
+                notes = NullIfEmpty(Notes)
+            });
+            if (!res.IsSuccess)
+            {
+                ErrorMessage = res.Error?.Message;
+                return;
+            }
+            StatusMessage = $"Supplier '{res.Data?.Name}' created.";
+        }
+        else
+        {
+            var res = await _commerce.UpdateSupplierProfileAsync(new
+            {
+                op = "update_supplier_profile",
+                supplier_id = EditingSupplierId,
+                supplier_code = string.IsNullOrWhiteSpace(NewCode) ? null : NewCode.Trim(),
+                name = NewName,
+                legal_name = NullIfEmpty(LegalName),
+                contact_name = NullIfEmpty(NewContact),
+                phone = NullIfEmpty(NewPhone),
+                email = NullIfEmpty(Email),
+                website = NullIfEmpty(Website),
+                tax_identifier = NullIfEmpty(TaxIdentifier),
+                billing_address = NullIfEmpty(BillingAddress),
+                shipping_address = NullIfEmpty(ShippingAddress),
+                city = NullIfEmpty(City),
+                state = NullIfEmpty(StateProvince),
+                country = NullIfEmpty(Country),
+                postal_code = NullIfEmpty(PostalCode),
+                payment_terms_days = terms,
+                currency_code = NullIfEmpty(CurrencyCode),
+                credit_limit_minor = creditMinor,
+                lead_time_days = lead,
+                notes = NullIfEmpty(Notes)
+            });
+            if (!res.IsSuccess)
+            {
+                ErrorMessage = res.Error?.Message;
+                return;
+            }
+            StatusMessage = $"Supplier '{res.Data?.Name}' updated.";
+        }
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task AddSupplierProductAsync()
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (string.IsNullOrWhiteSpace(SelectedCatSupplierId) || string.IsNullOrWhiteSpace(SelectedCatProductId))
+        {
+            ErrorMessage = "Select both a supplier and a product.";
+            return;
+        }
+        if (!decimal.TryParse(CatMoqText, out var moq) || moq <= 0 ||
+            !long.TryParse(CatLeadTimeText, out var lead) || lead < 0)
+        {
+            ErrorMessage = "Enter a positive MOQ and non-negative lead time.";
+            return;
+        }
+        var res = await _commerce.CreateSupplierProductAsync(
+            SelectedCatSupplierId,
+            SelectedCatProductId,
+            NullIfEmpty(CatSupplierSku),
+            (long)Math.Round(moq * 10_000m),
+            lead,
+            string.IsNullOrWhiteSpace(CatCurrencyCode) ? ActiveCurrencyContext.CurrencyCode : CatCurrencyCode.Trim(),
+            CatIsPreferred,
+            NullIfEmpty(CatNotes));
         if (!res.IsSuccess)
         {
             ErrorMessage = res.Error?.Message;
             return;
         }
-        NewCode = NewName = NewContact = NewPhone = string.Empty;
-        StatusMessage = "Supplier added.";
-        await RefreshAsync();
+        StatusMessage = "Supplier-product mapping added (last price seeded from actual completed GRNs).";
+        await RefreshCatalogueAsync();
     }
+
+    [RelayCommand]
+    private async Task UpdateSupplierProductAsync()
+    {
+        if (SelectedSupplierProduct is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (!decimal.TryParse(CatMoqText, out var moq) || moq <= 0 ||
+            !long.TryParse(CatLeadTimeText, out var lead) || lead < 0)
+        {
+            ErrorMessage = "Enter a positive MOQ and non-negative lead time.";
+            return;
+        }
+        var res = await _commerce.UpdateSupplierProductAsync(
+            SelectedSupplierProduct.Id,
+            SelectedSupplierProduct.SupplierId,
+            SelectedSupplierProduct.ProductId,
+            NullIfEmpty(CatSupplierSku),
+            (long)Math.Round(moq * 10_000m),
+            lead,
+            string.IsNullOrWhiteSpace(CatCurrencyCode) ? ActiveCurrencyContext.CurrencyCode : CatCurrencyCode.Trim(),
+            CatIsPreferred,
+            NullIfEmpty(CatNotes));
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = "Supplier-product mapping updated (GRN price history preserved).";
+        await RefreshCatalogueAsync();
+    }
+
+    [RelayCommand]
+    private async Task DeleteSupplierProductAsync()
+    {
+        if (SelectedSupplierProduct is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.DeleteSupplierProductAsync(SelectedSupplierProduct.Id);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = "Supplier-product mapping removed (historical PO/GRN/FIFO records preserved).";
+        await RefreshCatalogueAsync();
+    }
+
+    private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     [RelayCommand]
     private async Task ArchiveSelectedAsync()

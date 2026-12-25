@@ -431,8 +431,15 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "get_supplier_directory_report"
         | "get_purchase_order_summary_report"
         | "get_goods_receipt_history_report"
-        | "get_purchase_price_history_report" => Some("procurement.view"),
+        | "get_purchase_price_history_report"
+        | "get_supplier_profile"
+        | "list_supplier_products" => Some("procurement.view"),
         "create_supplier"
+        | "create_supplier_profile"
+        | "update_supplier_profile"
+        | "create_supplier_product"
+        | "update_supplier_product"
+        | "delete_supplier_product"
         | "archive_supplier"
         | "set_supplier_active"
         | "create_purchase_order"

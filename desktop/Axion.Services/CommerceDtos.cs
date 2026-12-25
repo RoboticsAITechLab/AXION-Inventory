@@ -15,6 +15,52 @@ public sealed record SupplierDto(
     public string FormattedOutstanding => $"{OutstandingMinor / 100.0m:F2}";
 }
 
+public sealed record SupplierProfileDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("supplier_code")] string? SupplierCode,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("legal_name")] string? LegalName,
+    [property: JsonPropertyName("contact_name")] string? ContactName,
+    [property: JsonPropertyName("phone")] string? Phone,
+    [property: JsonPropertyName("email")] string? Email,
+    [property: JsonPropertyName("website")] string? Website,
+    [property: JsonPropertyName("tax_identifier")] string? TaxIdentifier,
+    [property: JsonPropertyName("address")] string? Address,
+    [property: JsonPropertyName("billing_address")] string? BillingAddress,
+    [property: JsonPropertyName("shipping_address")] string? ShippingAddress,
+    [property: JsonPropertyName("city")] string? City,
+    [property: JsonPropertyName("state")] string? State,
+    [property: JsonPropertyName("country")] string? Country,
+    [property: JsonPropertyName("postal_code")] string? PostalCode,
+    [property: JsonPropertyName("payment_terms_days")] long PaymentTermsDays,
+    [property: JsonPropertyName("currency_code")] string? CurrencyCode,
+    [property: JsonPropertyName("credit_limit_minor")] long CreditLimitMinor,
+    [property: JsonPropertyName("lead_time_days")] long LeadTimeDays,
+    [property: JsonPropertyName("notes")] string? Notes,
+    [property: JsonPropertyName("is_active")] bool IsActive,
+    [property: JsonPropertyName("outstanding_minor")] long OutstandingMinor);
+
+public sealed record SupplierProductDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("supplier_id")] string SupplierId,
+    [property: JsonPropertyName("supplier_name")] string SupplierName,
+    [property: JsonPropertyName("product_id")] string ProductId,
+    [property: JsonPropertyName("sku")] string Sku,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("supplier_sku")] string? SupplierSku,
+    [property: JsonPropertyName("moq_scaled")] long MoqScaled,
+    [property: JsonPropertyName("lead_time_days")] long LeadTimeDays,
+    [property: JsonPropertyName("last_price_minor")] long LastPriceMinor,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("is_preferred")] bool IsPreferred,
+    [property: JsonPropertyName("notes")] string? Notes,
+    [property: JsonPropertyName("updated_at_ms")] long UpdatedAtMs)
+{
+    public string MoqDisplay => $"{MoqScaled / 10_000.0m:0.####}";
+    public string LastPriceDisplay => ActiveCurrencyContext.FormatMinor(LastPriceMinor);
+    public string PreferredDisplay => IsPreferred ? "Preferred" : "Standard";
+}
+
 public sealed record CustomerDto(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("customer_code")] string? CustomerCode,

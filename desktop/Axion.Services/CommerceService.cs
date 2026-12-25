@@ -265,6 +265,54 @@ public sealed class CommerceService
     public Task<CoreResult<List<PurchasePriceHistoryReportDto>>> GetPurchasePriceHistoryReportAsync(CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<PurchasePriceHistoryReportDto>>(new { op = "get_purchase_price_history_report" }, ct);
 
+    public Task<CoreResult<SupplierProfileDto>> GetSupplierProfileAsync(string supplierId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<SupplierProfileDto>(new { op = "get_supplier_profile", supplier_id = supplierId }, ct);
+
+    public Task<CoreResult<SupplierProfileDto>> CreateSupplierProfileAsync(object payload, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<SupplierProfileDto>(payload, ct);
+
+    public Task<CoreResult<SupplierProfileDto>> UpdateSupplierProfileAsync(object payload, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<SupplierProfileDto>(payload, ct);
+
+    public Task<CoreResult<List<SupplierProductDto>>> ListSupplierProductsAsync(string? supplierId = null, string? search = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SupplierProductDto>>(new { op = "list_supplier_products", supplier_id = supplierId, search }, ct);
+
+    public Task<CoreResult<SupplierProductDto>> CreateSupplierProductAsync(
+        string supplierId, string productId, string? supplierSku, long moqScaled, long leadTimeDays,
+        string currencyCode, bool isPreferred, string? notes, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<SupplierProductDto>(new
+        {
+            op = "create_supplier_product",
+            supplier_id = supplierId,
+            product_id = productId,
+            supplier_sku = supplierSku,
+            moq_scaled = moqScaled,
+            lead_time_days = leadTimeDays,
+            currency_code = currencyCode,
+            is_preferred = isPreferred,
+            notes
+        }, ct);
+
+    public Task<CoreResult<SupplierProductDto>> UpdateSupplierProductAsync(
+        string mappingId, string supplierId, string productId, string? supplierSku, long moqScaled, long leadTimeDays,
+        string currencyCode, bool isPreferred, string? notes, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<SupplierProductDto>(new
+        {
+            op = "update_supplier_product",
+            mapping_id = mappingId,
+            supplier_id = supplierId,
+            product_id = productId,
+            supplier_sku = supplierSku,
+            moq_scaled = moqScaled,
+            lead_time_days = leadTimeDays,
+            currency_code = currencyCode,
+            is_preferred = isPreferred,
+            notes
+        }, ct);
+
+    public Task<CoreResult<bool>> DeleteSupplierProductAsync(string mappingId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "delete_supplier_product", mapping_id = mappingId }, ct);
+
     public Task<CoreResult<string>> CreateSalesReturnForFulfilmentAsync(
         string fulfilmentId,
         string productId,

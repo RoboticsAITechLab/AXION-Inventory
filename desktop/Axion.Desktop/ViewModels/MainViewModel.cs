@@ -67,7 +67,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _dashboard = new DashboardViewModel(_inventoryService);
         _products = new ProductsViewModel(_catalogService, _imageService);
         _inventory = new InventoryViewModel(_inventoryService, _catalogService);
-        _suppliers = new SuppliersViewModel(_commerceService);
+        _suppliers = new SuppliersViewModel(_commerceService, _catalogService);
         _customers = new CustomersViewModel(_commerceService);
         _purchases = new PurchasesViewModel(_commerceService, _catalogService);
         _sales = new SalesViewModel(_commerceService, _catalogService);

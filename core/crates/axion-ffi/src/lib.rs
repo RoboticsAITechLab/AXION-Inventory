@@ -387,6 +387,126 @@ enum Command {
     },
     GetGoodsReceiptHistoryReport,
     GetPurchasePriceHistoryReport,
+    GetSupplierProfile {
+        supplier_id: String,
+    },
+    CreateSupplierProfile {
+        #[serde(default)]
+        supplier_code: Option<String>,
+        name: String,
+        #[serde(default)]
+        legal_name: Option<String>,
+        #[serde(default)]
+        contact_name: Option<String>,
+        #[serde(default)]
+        phone: Option<String>,
+        #[serde(default)]
+        email: Option<String>,
+        #[serde(default)]
+        website: Option<String>,
+        #[serde(default)]
+        tax_identifier: Option<String>,
+        #[serde(default)]
+        billing_address: Option<String>,
+        #[serde(default)]
+        shipping_address: Option<String>,
+        #[serde(default)]
+        city: Option<String>,
+        #[serde(default)]
+        state: Option<String>,
+        #[serde(default)]
+        country: Option<String>,
+        #[serde(default)]
+        postal_code: Option<String>,
+        #[serde(default)]
+        payment_terms_days: i64,
+        #[serde(default)]
+        currency_code: Option<String>,
+        #[serde(default)]
+        credit_limit_minor: i64,
+        #[serde(default)]
+        lead_time_days: i64,
+        #[serde(default)]
+        notes: Option<String>,
+    },
+    UpdateSupplierProfile {
+        supplier_id: String,
+        #[serde(default)]
+        supplier_code: Option<String>,
+        name: String,
+        #[serde(default)]
+        legal_name: Option<String>,
+        #[serde(default)]
+        contact_name: Option<String>,
+        #[serde(default)]
+        phone: Option<String>,
+        #[serde(default)]
+        email: Option<String>,
+        #[serde(default)]
+        website: Option<String>,
+        #[serde(default)]
+        tax_identifier: Option<String>,
+        #[serde(default)]
+        billing_address: Option<String>,
+        #[serde(default)]
+        shipping_address: Option<String>,
+        #[serde(default)]
+        city: Option<String>,
+        #[serde(default)]
+        state: Option<String>,
+        #[serde(default)]
+        country: Option<String>,
+        #[serde(default)]
+        postal_code: Option<String>,
+        #[serde(default)]
+        payment_terms_days: i64,
+        #[serde(default)]
+        currency_code: Option<String>,
+        #[serde(default)]
+        credit_limit_minor: i64,
+        #[serde(default)]
+        lead_time_days: i64,
+        #[serde(default)]
+        notes: Option<String>,
+    },
+    ListSupplierProducts {
+        #[serde(default)]
+        supplier_id: Option<String>,
+        #[serde(default)]
+        search: Option<String>,
+    },
+    CreateSupplierProduct {
+        supplier_id: String,
+        product_id: String,
+        #[serde(default)]
+        supplier_sku: Option<String>,
+        moq_scaled: i64,
+        #[serde(default)]
+        lead_time_days: i64,
+        currency_code: String,
+        #[serde(default)]
+        is_preferred: bool,
+        #[serde(default)]
+        notes: Option<String>,
+    },
+    UpdateSupplierProduct {
+        mapping_id: String,
+        supplier_id: String,
+        product_id: String,
+        #[serde(default)]
+        supplier_sku: Option<String>,
+        moq_scaled: i64,
+        #[serde(default)]
+        lead_time_days: i64,
+        currency_code: String,
+        #[serde(default)]
+        is_preferred: bool,
+        #[serde(default)]
+        notes: Option<String>,
+    },
+    DeleteSupplierProduct {
+        mapping_id: String,
+    },
     CreateSalesReturn {
         product_id: String,
         quantity_scaled: i64,
@@ -779,6 +899,98 @@ impl From<ReconciliationReport> for ReconciliationReportDto {
                 .map(ReconciliationDiscrepancyDto::from)
                 .collect(),
         }
+    }
+}
+
+#[derive(Serialize)]
+struct SupplierProfileDto {
+    id: String,
+    supplier_code: Option<String>,
+    name: String,
+    legal_name: Option<String>,
+    contact_name: Option<String>,
+    phone: Option<String>,
+    email: Option<String>,
+    website: Option<String>,
+    tax_identifier: Option<String>,
+    address: Option<String>,
+    billing_address: Option<String>,
+    shipping_address: Option<String>,
+    city: Option<String>,
+    state: Option<String>,
+    country: Option<String>,
+    postal_code: Option<String>,
+    payment_terms_days: i64,
+    currency_code: Option<String>,
+    credit_limit_minor: i64,
+    lead_time_days: i64,
+    notes: Option<String>,
+    is_active: bool,
+    outstanding_minor: i64,
+}
+
+fn supplier_profile_dto(p: axion_storage::SupplierProfile) -> SupplierProfileDto {
+    SupplierProfileDto {
+        id: p.id.to_string(),
+        supplier_code: p.supplier_code,
+        name: p.name,
+        legal_name: p.legal_name,
+        contact_name: p.contact_name,
+        phone: p.phone,
+        email: p.email,
+        website: p.website,
+        tax_identifier: p.tax_identifier,
+        address: p.address,
+        billing_address: p.billing_address,
+        shipping_address: p.shipping_address,
+        city: p.city,
+        state: p.state,
+        country: p.country,
+        postal_code: p.postal_code,
+        payment_terms_days: p.payment_terms_days,
+        currency_code: p.currency_code,
+        credit_limit_minor: p.credit_limit_minor,
+        lead_time_days: p.lead_time_days,
+        notes: p.notes,
+        is_active: p.is_active,
+        outstanding_minor: p.outstanding_minor,
+    }
+}
+
+#[derive(Serialize)]
+struct SupplierProductDto {
+    id: String,
+    supplier_id: String,
+    supplier_name: String,
+    product_id: String,
+    sku: String,
+    product_name: String,
+    supplier_sku: Option<String>,
+    moq_scaled: i64,
+    lead_time_days: i64,
+    last_price_minor: i64,
+    currency_code: String,
+    is_preferred: bool,
+    notes: Option<String>,
+    updated_at_ms: i64,
+}
+
+fn supplier_product_dto(r: axion_storage::SupplierProductRecord) -> SupplierProductDto {
+    SupplierProductDto {
+        id: r.id.to_string(),
+        supplier_id: r.supplier_id.to_string(),
+        supplier_name: r.supplier_name,
+        product_id: r.product_id.to_string(),
+        sku: r.sku,
+        product_name: r.product_name,
+        supplier_sku: r.supplier_sku,
+        moq_scaled: r.moq_scaled,
+        lead_time_days: r.lead_time_days,
+        last_price_minor: r.last_price_minor,
+        currency_code: r.currency_code,
+        is_preferred: r.is_preferred,
+        notes: r.notes,
+        updated_at_ms: r.updated_at_ms,
     }
 }
 
@@ -2371,6 +2583,212 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                         })
                         .collect::<Vec<_>>(),
                 ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetSupplierProfile { supplier_id } => {
+            let sid = match parse_id(&supplier_id, "supplier_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match axion_storage::get_supplier_profile(&state.db, bid, sid) {
+                Ok(p) => ok_json(supplier_profile_dto(p)),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::CreateSupplierProfile {
+            supplier_code,
+            name,
+            legal_name,
+            contact_name,
+            phone,
+            email,
+            website,
+            tax_identifier,
+            billing_address,
+            shipping_address,
+            city,
+            state: st,
+            country,
+            postal_code,
+            payment_terms_days,
+            currency_code,
+            credit_limit_minor,
+            lead_time_days,
+            notes,
+        } => {
+            let input = axion_storage::SupplierProfileInput {
+                supplier_code,
+                name,
+                legal_name,
+                contact_name,
+                phone,
+                email,
+                website,
+                tax_identifier,
+                billing_address,
+                shipping_address,
+                city,
+                state: st,
+                country,
+                postal_code,
+                payment_terms_days,
+                currency_code,
+                credit_limit_minor,
+                lead_time_days,
+                notes,
+            };
+            match axion_storage::create_supplier_profile(&mut state.db, bid, &input) {
+                Ok(p) => ok_json(supplier_profile_dto(p)),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::UpdateSupplierProfile {
+            supplier_id,
+            supplier_code,
+            name,
+            legal_name,
+            contact_name,
+            phone,
+            email,
+            website,
+            tax_identifier,
+            billing_address,
+            shipping_address,
+            city,
+            state: st,
+            country,
+            postal_code,
+            payment_terms_days,
+            currency_code,
+            credit_limit_minor,
+            lead_time_days,
+            notes,
+        } => {
+            let sid = match parse_id(&supplier_id, "supplier_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let input = axion_storage::SupplierProfileInput {
+                supplier_code,
+                name,
+                legal_name,
+                contact_name,
+                phone,
+                email,
+                website,
+                tax_identifier,
+                billing_address,
+                shipping_address,
+                city,
+                state: st,
+                country,
+                postal_code,
+                payment_terms_days,
+                currency_code,
+                credit_limit_minor,
+                lead_time_days,
+                notes,
+            };
+            match axion_storage::update_supplier_profile(&mut state.db, bid, sid, &input) {
+                Ok(p) => ok_json(supplier_profile_dto(p)),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::ListSupplierProducts {
+            supplier_id,
+            search,
+        } => {
+            let sid = match supplier_id {
+                Some(ref s) if !s.trim().is_empty() => match parse_id(s.trim(), "supplier_id") {
+                    Ok(v) => Some(v),
+                    Err(e) => return e,
+                },
+                _ => None,
+            };
+            match axion_storage::list_supplier_products(&state.db, bid, sid, search.as_deref()) {
+                Ok(v) => ok_json(v.into_iter().map(supplier_product_dto).collect::<Vec<_>>()),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::CreateSupplierProduct {
+            supplier_id,
+            product_id,
+            supplier_sku,
+            moq_scaled,
+            lead_time_days,
+            currency_code,
+            is_preferred,
+            notes,
+        } => {
+            let sid = match parse_id(&supplier_id, "supplier_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let pid = match parse_id(&product_id, "product_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let input = axion_storage::SupplierProductInput {
+                supplier_id: sid,
+                product_id: pid,
+                supplier_sku,
+                moq_scaled,
+                lead_time_days,
+                currency_code,
+                is_preferred,
+                notes,
+            };
+            match axion_storage::create_supplier_product(&mut state.db, bid, &input) {
+                Ok(r) => ok_json(supplier_product_dto(r)),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::UpdateSupplierProduct {
+            mapping_id,
+            supplier_id,
+            product_id,
+            supplier_sku,
+            moq_scaled,
+            lead_time_days,
+            currency_code,
+            is_preferred,
+            notes,
+        } => {
+            let mid = match parse_id(&mapping_id, "mapping_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let sid = match parse_id(&supplier_id, "supplier_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let pid = match parse_id(&product_id, "product_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let input = axion_storage::SupplierProductInput {
+                supplier_id: sid,
+                product_id: pid,
+                supplier_sku,
+                moq_scaled,
+                lead_time_days,
+                currency_code,
+                is_preferred,
+                notes,
+            };
+            match axion_storage::update_supplier_product(&mut state.db, bid, mid, &input) {
+                Ok(r) => ok_json(supplier_product_dto(r)),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::DeleteSupplierProduct { mapping_id } => {
+            let mid = match parse_id(&mapping_id, "mapping_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match axion_storage::delete_supplier_product(&mut state.db, bid, mid) {
+                Ok(()) => ok_json(true),
                 Err(e) => map_storage_err(e),
             }
         }

@@ -873,6 +873,21 @@ pub fn receive_po_goods_to_warehouse(
                 now
             ],
         )?;
+
+        // Update supplier_products.last_price_minor strictly from actual completed GRNs.
+        tx.execute(
+            "UPDATE supplier_products
+             SET last_price_minor = ?4, currency_code = ?5, updated_at = ?6
+             WHERE business_id = ?1 AND supplier_id = ?2 AND product_id = ?3",
+            params![
+                business_id.as_bytes().as_slice(),
+                supplier_id.as_slice(),
+                product_id.as_bytes().as_slice(),
+                unit_cost_minor,
+                po_currency,
+                now
+            ],
+        )?;
         Ok(doc_no)
     })
 }

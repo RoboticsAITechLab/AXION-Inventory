@@ -21,6 +21,7 @@ pub mod migrations;
 pub mod operations;
 pub mod purchase_reports;
 pub mod security;
+pub mod supplier_profile;
 
 pub use accounting::{
     AccountRecord, AccountingPeriodRecord, AgingInvoiceRow, AgingReport, BalanceSheetReport,
@@ -120,4 +121,9 @@ pub use security::{
     list_approval_requests, list_permissions, list_roles, list_security_events, list_sessions,
     list_users, revoke_session, seed_default_security, set_role_permissions, set_user_active,
     setup_initial_owner, submit_approval_request, validate_session_token, verify_password,
+};
+pub use supplier_profile::{
+    SupplierProductInput, SupplierProductRecord, SupplierProfile, SupplierProfileInput,
+    create_supplier_product, create_supplier_profile, delete_supplier_product,
+    get_supplier_profile, list_supplier_products, update_supplier_product, update_supplier_profile,
 };
