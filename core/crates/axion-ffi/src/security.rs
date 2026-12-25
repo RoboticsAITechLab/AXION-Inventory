@@ -443,11 +443,13 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "list_so_items"
         | "list_sales_invoices"
         | "list_returnable_fulfilments"
+        | "get_sales_return_detail"
         | "list_sales_returns" => Some("sales.view"),
         "create_customer"
         | "create_sales_order"
         | "fulfil_sales_order_line"
         | "issue_sales_invoice"
+        | "create_multiline_sales_return"
         | "create_sales_return" => Some("sales.create"),
         "record_sales_invoice_payment" => Some("payments.create"),
 

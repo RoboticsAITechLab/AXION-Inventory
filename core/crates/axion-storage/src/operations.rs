@@ -347,6 +347,68 @@ pub fn transfer_warehouse_stock(
     }
     let now = UtcTimestamp::now().epoch_millis();
     db.with_write_tx(|tx| {
+        if let Some(key) = idempotency_key.map(str::trim).filter(|s| !s.is_empty()) {
+            let existing: Option<(Vec<u8>, String, i64)> = tx
+                .query_row(
+                    "SELECT id, doc_number, quantity_scaled FROM warehouse_transfers
+                     WHERE business_id = ?1 AND idempotency_key = ?2",
+                    params![business_id.as_bytes().as_slice(), key],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .optional()?;
+            if let Some((tid_b, doc_no, qty)) = existing {
+                let from_code: String = tx.query_row(
+                    "SELECT code FROM warehouses WHERE id = ?1",
+                    [from_warehouse_id.as_bytes().as_slice()],
+                    |r| r.get(0),
+                )?;
+                let to_code: String = tx.query_row(
+                    "SELECT code FROM warehouses WHERE id = ?1",
+                    [to_warehouse_id.as_bytes().as_slice()],
+                    |r| r.get(0),
+                )?;
+                let product_name: String = tx.query_row(
+                    "SELECT name FROM products WHERE id = ?1",
+                    [product_id.as_bytes().as_slice()],
+                    |r| r.get(0),
+                )?;
+                return Ok(WarehouseTransferRecord {
+                    id: read_id(tid_b)?.to_string(),
+                    doc_number: doc_no,
+                    from_warehouse_code: from_code,
+                    to_warehouse_code: to_code,
+                    product_name,
+                    quantity_scaled: qty,
+                    status: "COMPLETED".to_owned(),
+                    created_at: now,
+                });
+            }
+        }
+
+        // Enforce active warehouse restriction for both source and destination.
+        for (wid, label) in [(from_warehouse_id, "source"), (to_warehouse_id, "destination")] {
+            let active: Option<i64> = tx
+                .query_row(
+                    "SELECT is_active FROM warehouses WHERE id = ?1 AND business_id = ?2",
+                    params![wid.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            match active {
+                Some(1) => {}
+                Some(_) => {
+                    return Err(StorageError::Conflict(format!(
+                        "cannot transfer stock involving an inactive {label} warehouse"
+                    )));
+                }
+                None => {
+                    return Err(StorageError::Conflict(format!(
+                        "{label} warehouse not found for this business"
+                    )));
+                }
+            }
+        }
+
         let from_qty: i64 = tx
             .query_row(
                 "SELECT quantity_scaled FROM warehouse_stock WHERE warehouse_id = ?1 AND product_id = ?2",
@@ -406,6 +468,99 @@ pub fn transfer_warehouse_stock(
                 now
             ],
         )?;
+
+        // Cost-preserving FIFO layer transfer: move oldest source-warehouse layers to destination
+        // warehouse while preserving exact original unit_cost_minor, currency, and received_at.
+        let mut src_stmt = tx.prepare(
+            "SELECT id, movement_id, qty_remaining_scaled, unit_cost_minor, currency_code, received_at
+             FROM inventory_valuation_layers
+             WHERE business_id = ?1 AND warehouse_id = ?2 AND product_id = ?3
+               AND qty_remaining_scaled > 0
+             ORDER BY received_at ASC, id ASC",
+        )?;
+        type SrcLayerRow = (Vec<u8>, Option<Vec<u8>>, i64, i64, String, i64);
+        let src_layers: Vec<SrcLayerRow> = src_stmt
+            .query_map(
+                params![
+                    business_id.as_bytes().as_slice(),
+                    from_warehouse_id.as_bytes().as_slice(),
+                    product_id.as_bytes().as_slice()
+                ],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            )?
+            .collect::<Result<Vec<_>, _>>()?;
+        drop(src_stmt);
+
+        if !src_layers.is_empty() {
+            let total_avail: i64 = src_layers.iter().map(|(_, _, q, _, _, _)| *q).sum();
+            if total_avail < quantity_scaled {
+                return Err(StorageError::Conflict(format!(
+                    "insufficient FIFO layer quantity in source warehouse ({total_avail} scaled available)"
+                )));
+            }
+            let mut left = quantity_scaled;
+            for (src_id_b, mov_id_b, avail, unit_cost_minor, currency_code, received_at) in
+                src_layers
+            {
+                if left <= 0 {
+                    break;
+                }
+                let take = left.min(avail);
+                left -= take;
+                let src_status = if avail - take == 0 {
+                    "EXHAUSTED"
+                } else {
+                    "OPEN"
+                };
+                tx.execute(
+                    "UPDATE inventory_valuation_layers
+                     SET qty_remaining_scaled = qty_remaining_scaled - ?2, status = ?3
+                     WHERE id = ?1",
+                    params![src_id_b.as_slice(), take, src_status],
+                )?;
+                let dest_layer_id = EntityId::new_v7();
+                tx.execute(
+                    "INSERT INTO inventory_valuation_layers (
+                        id, business_id, product_id, movement_id, warehouse_id, source_type,
+                        source_layer_id, status, qty_received_scaled, qty_remaining_scaled,
+                        unit_cost_minor, currency_code, received_at
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, 'TRANSFER_IN', ?6, 'OPEN', ?7, ?7, ?8, ?9, ?10)",
+                    params![
+                        dest_layer_id.as_bytes().as_slice(),
+                        business_id.as_bytes().as_slice(),
+                        product_id.as_bytes().as_slice(),
+                        mov_id_b.as_deref(),
+                        to_warehouse_id.as_bytes().as_slice(),
+                        src_id_b.as_slice(),
+                        take,
+                        unit_cost_minor,
+                        currency_code,
+                        received_at
+                    ],
+                )?;
+                tx.execute(
+                    "INSERT INTO inventory_valuation_layer_transfers (
+                        id, business_id, transfer_id, product_id, from_warehouse_id,
+                        to_warehouse_id, source_layer_id, dest_layer_id,
+                        qty_transferred_scaled, unit_cost_minor, currency_code, transferred_at
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                    params![
+                        EntityId::new_v7().as_bytes().as_slice(),
+                        business_id.as_bytes().as_slice(),
+                        trf_id.as_bytes().as_slice(),
+                        product_id.as_bytes().as_slice(),
+                        from_warehouse_id.as_bytes().as_slice(),
+                        to_warehouse_id.as_bytes().as_slice(),
+                        src_id_b.as_slice(),
+                        dest_layer_id.as_bytes().as_slice(),
+                        take,
+                        unit_cost_minor,
+                        currency_code,
+                        now
+                    ],
+                )?;
+            }
+        }
 
         let from_code: String = tx.query_row(
             "SELECT code FROM warehouses WHERE id = ?1",

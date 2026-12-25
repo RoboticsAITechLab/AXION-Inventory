@@ -215,6 +215,29 @@ public sealed class CommerceService
     public Task<CoreResult<List<SalesReturnDto>>> ListSalesReturnsAsync(CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<SalesReturnDto>>(new { op = "list_sales_returns" }, ct);
 
+    public Task<CoreResult<string>> CreateMultilineSalesReturnAsync(
+        string fulfilmentId,
+        IReadOnlyList<ReturnLineRequestDto> lines,
+        string refundMethod,
+        string reason,
+        string idempotencyKey,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<string>(new
+        {
+            op = "create_multiline_sales_return",
+            fulfilment_id = fulfilmentId,
+            lines,
+            refund_method = refundMethod,
+            reason,
+            idempotency_key = idempotencyKey
+        }, ct);
+
+    public Task<CoreResult<SalesReturnDetailDto>> GetSalesReturnDetailAsync(
+        string returnId,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<SalesReturnDetailDto>(
+            new { op = "get_sales_return_detail", return_id = returnId }, ct);
+
     public Task<CoreResult<string>> CreateSalesReturnForFulfilmentAsync(
         string fulfilmentId,
         string productId,

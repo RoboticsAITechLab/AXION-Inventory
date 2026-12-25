@@ -612,9 +612,10 @@ fn warehouse_valuation_uses_business_wac_and_never_fabricates_missing_layers() {
     let wh_vals = get_warehouse_valuation_summary(&db, biz.id).unwrap();
     let a = wh_vals.iter().find(|w| w.warehouse_code == "WH-A").unwrap();
     assert_eq!(a.total_qty_scaled, 40_000);
-    assert_eq!(a.wac_value_minor, 10_000); // 4 units * $25.00
-    assert_eq!(a.unvalued_product_count, 0);
-    assert!(a.valuation_basis.contains("WAC Estimate"));
+    // Legacy receipt happened before WH-A existed (warehouse_id IS NULL), so we never fabricate WH-A FIFO value.
+    assert_eq!(a.wac_value_minor, 0);
+    assert_eq!(a.unvalued_product_count, 1);
+    assert!(a.valuation_basis.contains("Unavailable"));
 
     let b = wh_vals.iter().find(|w| w.warehouse_code == "WH-B").unwrap();
     assert_eq!(b.total_qty_scaled, 30_000);

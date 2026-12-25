@@ -184,6 +184,46 @@ public sealed record SalesReturnDto(
     public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAt).ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
 }
 
+public sealed record ReturnLineRequestDto(
+    [property: JsonPropertyName("product_id")] string ProductId,
+    [property: JsonPropertyName("quantity_scaled")] long QuantityScaled,
+    [property: JsonPropertyName("refund_minor")] long RefundMinor,
+    [property: JsonPropertyName("restock")] bool Restock);
+
+public sealed record SalesReturnDetailLineDto(
+    [property: JsonPropertyName("product_id")] string ProductId,
+    [property: JsonPropertyName("sku")] string Sku,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("quantity_scaled")] long QuantityScaled,
+    [property: JsonPropertyName("refund_minor")] long RefundMinor,
+    [property: JsonPropertyName("restocked")] bool Restocked,
+    [property: JsonPropertyName("fulfilment_doc_no")] string? FulfilmentDocNo,
+    [property: JsonPropertyName("fifo_restored_scaled")] long FifoRestoredScaled)
+{
+    public string QtyDisplay => $"{QuantityScaled / 10_000.0m:0.####}";
+    public string RefundDisplay => ActiveCurrencyContext.FormatMinor(RefundMinor);
+    public string RestockedDisplay => Restocked ? "Restocked" : "Non-Restocked";
+    public string FifoRestoredDisplay => $"{FifoRestoredScaled / 10_000.0m:0.####}";
+}
+
+public sealed record SalesReturnDetailDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("fulfilment_doc_no")] string? FulfilmentDocNo,
+    [property: JsonPropertyName("customer_name")] string? CustomerName,
+    [property: JsonPropertyName("reason")] string? Reason,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("total_refund_minor")] long TotalRefundMinor,
+    [property: JsonPropertyName("refund_method")] string? RefundMethod,
+    [property: JsonPropertyName("created_at")] long CreatedAt,
+    [property: JsonPropertyName("lines")] List<SalesReturnDetailLineDto> Lines)
+{
+    public string TotalRefundDisplay => ActiveCurrencyContext.FormatMinor(TotalRefundMinor);
+    public string FulfilmentDisplay => string.IsNullOrWhiteSpace(FulfilmentDocNo) ? "Unlinked (Legacy)" : FulfilmentDocNo;
+    public string CustomerDisplay => string.IsNullOrWhiteSpace(CustomerName) ? "—" : CustomerName;
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAt).ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+}
+
 public sealed record BackupReportDto(
     [property: JsonPropertyName("path")] string Path,
     [property: JsonPropertyName("size_bytes")] ulong SizeBytes,

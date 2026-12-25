@@ -9,6 +9,7 @@ pub mod accounting;
 pub mod backup;
 pub mod catalog;
 pub mod commerce;
+pub mod commerce_returns;
 pub mod config;
 pub mod connection;
 pub mod dataprotection;
@@ -48,15 +49,20 @@ pub use catalog::{
 };
 pub use commerce::{
     CustomerRecord, GrnItemSummary, PoItemSummary, PoLineInput, PurchaseInvoiceSummary,
-    PurchaseOrderSummary, RequisitionSummary, ReturnableFulfilmentLine, SalesInvoiceSummary,
-    SalesOrderSummary, SalesReturnSummary, SoItemSummary, SupplierRecord, archive_supplier,
-    create_customer, create_purchase_invoice, create_purchase_order, create_purchase_return,
-    create_requisition, create_sales_order, create_sales_return,
-    create_sales_return_for_fulfilment, create_supplier, fulfil_sales_order_line,
+    PurchaseOrderSummary, RequisitionSummary, SalesInvoiceSummary, SalesOrderSummary,
+    SoItemSummary, SupplierRecord, archive_supplier, create_customer, create_purchase_invoice,
+    create_purchase_order, create_purchase_return, create_requisition, create_sales_order,
+    create_supplier, fulfil_sales_order_line, fulfil_sales_order_line_from_warehouse,
     issue_sales_invoice, list_customers, list_grn_items, list_po_items, list_purchase_invoices,
-    list_purchase_orders, list_requisitions, list_returnable_fulfilments, list_sales_invoices,
-    list_sales_orders, list_sales_returns, list_so_items, list_suppliers, receive_po_goods,
-    record_sales_invoice_payment, update_requisition_status,
+    list_purchase_orders, list_requisitions, list_sales_invoices, list_sales_orders, list_so_items,
+    list_suppliers, receive_po_goods, receive_po_goods_to_warehouse, record_sales_invoice_payment,
+    update_requisition_status,
+};
+pub use commerce_returns::{
+    ReturnLineInput, ReturnableFulfilmentLine, SalesReturnDetail, SalesReturnDetailLine,
+    SalesReturnSummary, create_multiline_sales_return, create_sales_return,
+    create_sales_return_for_fulfilment, get_sales_return_detail, list_returnable_fulfilments,
+    list_sales_returns,
 };
 pub use config::{
     BusinessProfileRecord, CloudConfigRecord, RegionalSettingsRecord, TaxComponentInput,

@@ -481,18 +481,57 @@ public sealed partial class SalesViewModel : ObservableObject
     [ObservableProperty] private string _returnReason = string.Empty;
     [ObservableProperty] private ReturnableFulfilmentLineDto? _selectedReturnableFulfilment;
     [ObservableProperty] private bool _isSubmittingReturn;
+    [ObservableProperty] private SalesReturnDto? _selectedSalesReturn;
+    [ObservableProperty] private SalesReturnDetailDto? _selectedSalesReturnDetail;
 
     partial void OnSelectedReturnableFulfilmentChanged(ReturnableFulfilmentLineDto? value)
     {
-        if (value is not null)
+        ReturnLineEditors.Clear();
+        if (value is null)
         {
-            ReturnQtyText = value.RemainingQtyDisplay;
+            return;
         }
+        ReturnQtyText = value.RemainingQtyDisplay;
+        foreach (var line in ReturnableFulfilments.Where(f => f.FulfilmentId == value.FulfilmentId))
+        {
+            ReturnLineEditors.Add(new ReturnLineEditorRow
+            {
+                IsSelected = line.ProductId == value.ProductId,
+                ProductId = line.ProductId,
+                Sku = line.Sku,
+                ProductName = line.ProductName,
+                FulfilledQtyDisplay = line.FulfilledQtyDisplay,
+                ReturnedQtyDisplay = line.ReturnedQtyDisplay,
+                RemainingQtyDisplay = line.RemainingQtyDisplay,
+                RemainingReturnableScaled = line.RemainingReturnableScaled,
+                TraceDisplay = line.TraceDisplay,
+                ReturnQtyText = line.RemainingQtyDisplay,
+                RefundText = "0.00",
+                Restock = true
+            });
+        }
+    }
+
+    partial void OnSelectedSalesReturnChanged(SalesReturnDto? value)
+    {
+        if (value is null)
+        {
+            SelectedSalesReturnDetail = null;
+            return;
+        }
+        _ = LoadSalesReturnDetailAsync(value.Id);
+    }
+
+    private async Task LoadSalesReturnDetailAsync(string returnId)
+    {
+        var res = await _commerce.GetSalesReturnDetailAsync(returnId);
+        SelectedSalesReturnDetail = res.IsSuccess ? res.Data : null;
     }
 
     public ObservableCollection<SalesOrderDto> Orders { get; } = [];
     public ObservableCollection<SalesInvoiceDto> Invoices { get; } = [];
     public ObservableCollection<ReturnableFulfilmentLineDto> ReturnableFulfilments { get; } = [];
+    public ObservableCollection<ReturnLineEditorRow> ReturnLineEditors { get; } = [];
     public ObservableCollection<SalesReturnDto> SalesReturns { get; } = [];
     public ObservableCollection<LookupOption> CustomerOptions { get; } = [];
     public ObservableCollection<LookupOption> ProductOptions { get; } = [];
@@ -600,25 +639,9 @@ public sealed partial class SalesViewModel : ObservableObject
         }
         ErrorMessage = null;
         StatusMessage = null;
-        if (SelectedReturnableFulfilment is not { } line)
+        if (SelectedReturnableFulfilment is not { } header)
         {
-            ErrorMessage = "Select an eligible fulfilled shipment line to return against (no silent unlinked fallback).";
-            return;
-        }
-        if (!decimal.TryParse(ReturnQtyText, out var q) || q <= 0)
-        {
-            ErrorMessage = "Enter a valid positive return quantity.";
-            return;
-        }
-        var qtyScaled = (long)Math.Round(q * 10_000m);
-        if (qtyScaled > line.RemainingReturnableScaled)
-        {
-            ErrorMessage = $"Return quantity ({q:0.####}) exceeds remaining returnable quantity ({line.RemainingQtyDisplay}) for {line.FulfilmentDocNo}.";
-            return;
-        }
-        if (!decimal.TryParse(ReturnRefundText, out var refund) || refund < 0)
-        {
-            ErrorMessage = "Enter a valid non-negative refund amount.";
+            ErrorMessage = "Select an eligible fulfilled shipment to return against (no silent unlinked fallback).";
             return;
         }
         if (string.IsNullOrWhiteSpace(ReturnReason))
@@ -627,26 +650,58 @@ public sealed partial class SalesViewModel : ObservableObject
             return;
         }
 
+        var selectedRows = ReturnLineEditors.Where(r => r.IsSelected).ToList();
+        if (selectedRows.Count == 0)
+        {
+            ErrorMessage = "Select at least one product line to return.";
+            return;
+        }
+
+        var reqLines = new List<ReturnLineRequestDto>();
+        foreach (var row in selectedRows)
+        {
+            if (!decimal.TryParse(row.ReturnQtyText, out var q) || q <= 0)
+            {
+                ErrorMessage = $"Enter a valid positive return quantity for {row.Sku}.";
+                return;
+            }
+            var qtyScaled = (long)Math.Round(q * 10_000m);
+            if (qtyScaled > row.RemainingReturnableScaled)
+            {
+                ErrorMessage = $"Return quantity ({q:0.####}) exceeds remaining returnable ({row.RemainingQtyDisplay}) for {row.Sku}.";
+                return;
+            }
+            if (!decimal.TryParse(row.RefundText, out var refAmt) || refAmt < 0)
+            {
+                ErrorMessage = $"Enter a valid non-negative refund amount for {row.Sku}.";
+                return;
+            }
+            reqLines.Add(new ReturnLineRequestDto(
+                row.ProductId,
+                qtyScaled,
+                (long)Math.Round(refAmt * 100m),
+                row.Restock));
+        }
+
         IsSubmittingReturn = true;
         try
         {
             var idemKey = $"ui-ret-{Guid.NewGuid():N}";
-            var res = await _commerce.CreateSalesReturnForFulfilmentAsync(
-                line.FulfilmentId,
-                line.ProductId,
-                qtyScaled,
-                (long)Math.Round(refund * 100m),
+            var res = await _commerce.CreateMultilineSalesReturnAsync(
+                header.FulfilmentId,
+                reqLines,
                 PaymentMethod,
-                ReturnRestock,
                 ReturnReason.Trim(),
                 idemKey);
             if (!res.IsSuccess)
             {
-                ErrorMessage = res.Error?.Message ?? "Failed to record FIFO-traceable sales return.";
+                ErrorMessage = res.Error?.Message ?? "Failed to record multi-line sales return.";
                 return;
             }
+            var restockedCount = reqLines.Count(l => l.Restock);
+            var nonRestockedCount = reqLines.Count - restockedCount;
             ReturnReason = string.Empty;
-            StatusMessage = $"Sales return {res.Data} recorded against {line.FulfilmentDocNo} ({line.TraceDisplay}, Restocked: {(ReturnRestock ? "Yes" : "No")}).";
+            StatusMessage = $"Sales return {res.Data} recorded against {header.FulfilmentDocNo} ({reqLines.Count} line(s): {restockedCount} restocked, {nonRestockedCount} non-restocked).";
             await RefreshAsync();
         }
         finally
@@ -778,4 +833,20 @@ public sealed partial class SalesViewModel : ObservableObject
         StatusMessage = $"Payment recorded. Invoice status: {res.Data}.";
         await RefreshAsync();
     }
+}
+
+public sealed partial class ReturnLineEditorRow : ObservableObject
+{
+    [ObservableProperty] private bool _isSelected;
+    public string ProductId { get; init; } = "";
+    public string Sku { get; init; } = "";
+    public string ProductName { get; init; } = "";
+    public string FulfilledQtyDisplay { get; init; } = "0";
+    public string ReturnedQtyDisplay { get; init; } = "0";
+    public string RemainingQtyDisplay { get; init; } = "0";
+    public long RemainingReturnableScaled { get; init; }
+    public string TraceDisplay { get; init; } = "";
+    [ObservableProperty] private string _returnQtyText = "0";
+    [ObservableProperty] private string _refundText = "0.00";
+    [ObservableProperty] private bool _restock = true;
 }

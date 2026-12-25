@@ -464,12 +464,11 @@ pub struct ValuationLayerDetailRow {
     pub remaining_value_minor: i64,
     /// ISO 4217 currency code stored on the layer.
     pub currency_code: String,
-    /// Warehouse attribution (explicitly `Business-level (shared pool)` when layers lack `warehouse_id`).
+    /// Actual owning warehouse label (e.g. `MAIN — Main Warehouse`, or `Legacy Unallocated`).
     pub warehouse_scope: String,
 }
 
-/// Warehouse-level valuation breakdown based on real `warehouse_stock` quantities
-/// and business-level WAC from `inventory_valuation_layers`.
+/// Warehouse-level valuation breakdown computed directly from warehouse-owned FIFO layers.
 #[derive(Debug, Clone)]
 pub struct WarehouseValuationRow {
     /// Warehouse UUID.
@@ -480,13 +479,13 @@ pub struct WarehouseValuationRow {
     pub warehouse_name: String,
     /// Total on-hand quantity across products in this warehouse (scaled by 10,000).
     pub total_qty_scaled: i64,
-    /// Estimated total value using business-level WAC in minor units.
+    /// True FIFO valuation from warehouse-owned cost layers.
     pub wac_value_minor: i64,
     /// Count of distinct products with positive stock in this warehouse.
     pub product_count: i64,
-    /// Count of products lacking FIFO valuation layers (excluded from WAC total).
+    /// Count of products lacking warehouse-owned FIFO valuation layers.
     pub unvalued_product_count: i64,
-    /// Explicit basis note distinguishing WAC estimate from fabricated warehouse FIFO.
+    /// Explicit basis note (`Warehouse FIFO (layer-owned)`, `Partial Warehouse FIFO`, or `Unavailable`).
     pub valuation_basis: String,
 }
 
@@ -2077,23 +2076,27 @@ pub fn get_inventory_valuation_layers(
     let sql = if product_id.is_some() {
         "SELECT l.id, l.product_id, p.sku, p.name,
                 COALESCE(m.reason, 'Unlinked'),
-                COALESCE(m.source_document_type, 'UNLINKED'),
+                COALESCE(l.source_type, 'LEGACY'),
                 l.received_at, l.qty_received_scaled, l.qty_remaining_scaled,
-                l.unit_cost_minor, l.currency_code
+                l.unit_cost_minor, l.currency_code,
+                CASE WHEN w.id IS NOT NULL THEN w.code || ' — ' || w.name ELSE 'Legacy Unallocated' END
          FROM inventory_valuation_layers l
          INNER JOIN products p ON p.id = l.product_id
          LEFT JOIN stock_movements m ON m.id = l.movement_id
+         LEFT JOIN warehouses w ON w.id = l.warehouse_id
          WHERE l.business_id = ?1 AND l.product_id = ?2
          ORDER BY p.name ASC, l.received_at ASC, l.id ASC"
     } else {
         "SELECT l.id, l.product_id, p.sku, p.name,
                 COALESCE(m.reason, 'Unlinked'),
-                COALESCE(m.source_document_type, 'UNLINKED'),
+                COALESCE(l.source_type, 'LEGACY'),
                 l.received_at, l.qty_received_scaled, l.qty_remaining_scaled,
-                l.unit_cost_minor, l.currency_code
+                l.unit_cost_minor, l.currency_code,
+                CASE WHEN w.id IS NOT NULL THEN w.code || ' — ' || w.name ELSE 'Legacy Unallocated' END
          FROM inventory_valuation_layers l
          INNER JOIN products p ON p.id = l.product_id
          LEFT JOIN stock_movements m ON m.id = l.movement_id
+         LEFT JOIN warehouses w ON w.id = l.warehouse_id
          WHERE l.business_id = ?1
          ORDER BY p.name ASC, l.received_at ASC, l.id ASC"
     };
@@ -2136,7 +2139,7 @@ pub fn get_inventory_valuation_layers(
             unit_cost_minor,
             remaining_value_minor: i64::try_from(rem_val_i128).unwrap_or(0),
             currency_code: r.get(10)?,
-            warehouse_scope: "Business-level (shared pool)".to_owned(),
+            warehouse_scope: r.get(11)?,
         })
     };
 
@@ -2158,19 +2161,14 @@ pub fn get_inventory_valuation_layers(
     Ok(out)
 }
 
-/// Computes warehouse-wise stock valuation using real `warehouse_stock` quantities
-/// valued at each product's business-level WAC from `inventory_valuation_layers`.
-/// Explicitly never fabricates per-warehouse FIFO cost layer ownership.
+/// Computes true warehouse-level FIFO valuation directly from warehouse-owned cost layers
+/// (`inventory_valuation_layers.warehouse_id = warehouse.id`).
+/// Products with `warehouse_stock` lacking warehouse-owned layers are honestly reported
+/// as unallocated/unavailable — never silently fabricated.
 pub fn get_warehouse_valuation_summary(
     db: &Database,
     business_id: EntityId,
 ) -> Result<Vec<WarehouseValuationRow>, StorageError> {
-    let summaries = get_inventory_valuation_summary(db, business_id)?;
-    let wac_by_product: std::collections::HashMap<String, i64> = summaries
-        .into_iter()
-        .map(|s| (s.product_id, s.wac_unit_cost_minor))
-        .collect();
-
     let mut wh_stmt = db.connection().prepare(
         "SELECT id, code, name FROM warehouses WHERE business_id = ?1 ORDER BY code ASC",
     )?;
@@ -2180,6 +2178,11 @@ pub fn get_warehouse_valuation_summary(
         })?
         .collect::<Result<Vec<_>, _>>()?;
 
+    let mut layer_stmt = db.connection().prepare(
+        "SELECT product_id, qty_remaining_scaled, unit_cost_minor
+         FROM inventory_valuation_layers
+         WHERE business_id = ?1 AND warehouse_id = ?2 AND qty_remaining_scaled > 0",
+    )?;
     let mut stock_stmt = db.connection().prepare(
         "SELECT product_id, quantity_scaled FROM warehouse_stock
          WHERE business_id = ?1 AND warehouse_id = ?2 AND quantity_scaled > 0",
@@ -2188,38 +2191,56 @@ pub fn get_warehouse_valuation_summary(
 
     let mut out = Vec::with_capacity(warehouses.len());
     for (wh_id_b, code, name) in warehouses {
-        let items: Vec<(Vec<u8>, i64)> = stock_stmt
+        let layer_rows: Vec<(Vec<u8>, i64, i64)> = layer_stmt
+            .query_map(
+                params![business_id.as_bytes().as_slice(), wh_id_b.as_slice()],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let mut fifo_qty_scaled: i64 = 0;
+        let mut fifo_value_i128: i128 = 0;
+        let mut fifo_products = std::collections::HashSet::new();
+        for (pid_b, qty, cost) in layer_rows {
+            fifo_qty_scaled = fifo_qty_scaled.saturating_add(qty);
+            fifo_value_i128 += (i128::from(qty) * i128::from(cost) + (scale / 2)) / scale;
+            fifo_products.insert(EntityId::from_slice(&pid_b)?.to_string());
+        }
+
+        let stock_rows: Vec<(Vec<u8>, i64)> = stock_stmt
             .query_map(
                 params![business_id.as_bytes().as_slice(), wh_id_b.as_slice()],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )?
             .collect::<Result<Vec<_>, _>>()?;
 
-        let mut total_qty_scaled: i64 = 0;
-        let mut wac_value_i128: i128 = 0;
-        let mut product_count: i64 = 0;
+        let mut stock_qty_scaled: i64 = 0;
+        let mut stock_products = std::collections::HashSet::new();
         let mut unvalued_product_count: i64 = 0;
-
-        for (pid_b, qty_scaled) in items {
+        for (pid_b, qty_scaled) in stock_rows {
             let pid = EntityId::from_slice(&pid_b)?.to_string();
-            total_qty_scaled = total_qty_scaled.saturating_add(qty_scaled);
-            product_count += 1;
-            if let Some(wac_unit) = wac_by_product.get(&pid) {
-                wac_value_i128 +=
-                    (i128::from(qty_scaled) * i128::from(*wac_unit) + (scale / 2)) / scale;
-            } else {
+            stock_qty_scaled = stock_qty_scaled.saturating_add(qty_scaled);
+            stock_products.insert(pid.clone());
+            if !fifo_products.contains(&pid) {
                 unvalued_product_count += 1;
             }
         }
 
+        let total_qty_scaled = if fifo_qty_scaled > 0 {
+            fifo_qty_scaled
+        } else {
+            stock_qty_scaled
+        };
+        let product_count = stock_products.union(&fifo_products).count() as i64;
+
         let valuation_basis = if product_count == 0 {
             "No stock allocated".to_owned()
-        } else if unvalued_product_count == product_count {
-            "Unavailable (no FIFO/WAC layers)".to_owned()
+        } else if fifo_products.is_empty() {
+            "Unavailable (no warehouse FIFO layers)".to_owned()
         } else if unvalued_product_count > 0 {
-            "Partial WAC Estimate (some items lack layers)".to_owned()
+            "Partial Warehouse FIFO (some items lack layers)".to_owned()
         } else {
-            "WAC Estimate (business-level layers)".to_owned()
+            "Warehouse FIFO (layer-owned)".to_owned()
         };
 
         out.push(WarehouseValuationRow {
@@ -2227,7 +2248,7 @@ pub fn get_warehouse_valuation_summary(
             warehouse_code: code,
             warehouse_name: name,
             total_qty_scaled,
-            wac_value_minor: i64::try_from(wac_value_i128).unwrap_or(0),
+            wac_value_minor: i64::try_from(fifo_value_i128).unwrap_or(0),
             product_count,
             unvalued_product_count,
             valuation_basis,

@@ -24,18 +24,18 @@ use axion_storage::{
     SalesOrderSummary, SalesReturnSummary, SoItemSummary, SortDirection, StockMovementView,
     StockStatusFilter, StorageError, SupplierRecord, UnitRecord, UpdateProductInput, archive_brand,
     archive_category, archive_product, archive_supplier, create_brand, create_category,
-    create_customer, create_product, create_purchase_invoice, create_purchase_order,
-    create_purchase_return, create_requisition, create_sales_order,
+    create_customer, create_multiline_sales_return, create_product, create_purchase_invoice,
+    create_purchase_order, create_purchase_return, create_requisition, create_sales_order,
     create_sales_return_for_fulfilment, create_supplier, create_unit, create_verified_backup,
     ensure_default_business, fulfil_sales_order_line, get_inventory_overview, get_product,
-    get_product_stock_detail, issue_sales_invoice, list_brands, list_categories, list_customers,
-    list_grn_items, list_inventory, list_po_items, list_products, list_purchase_invoices,
-    list_purchase_orders, list_requisitions, list_returnable_fulfilments, list_sales_invoices,
-    list_sales_orders, list_sales_returns, list_so_items, list_stock_movements, list_suppliers,
-    list_units, receive_po_goods, reconcile_inventory, record_damaged_goods, record_expired_goods,
-    record_opening_stock, record_sales_invoice_payment, record_stock_adjustment, record_stock_in,
-    record_stock_out, run_migrations, update_brand, update_category, update_product,
-    update_requisition_status, verify_backup_file,
+    get_product_stock_detail, get_sales_return_detail, issue_sales_invoice, list_brands,
+    list_categories, list_customers, list_grn_items, list_inventory, list_po_items, list_products,
+    list_purchase_invoices, list_purchase_orders, list_requisitions, list_returnable_fulfilments,
+    list_sales_invoices, list_sales_orders, list_sales_returns, list_so_items,
+    list_stock_movements, list_suppliers, list_units, receive_po_goods, reconcile_inventory,
+    record_damaged_goods, record_expired_goods, record_opening_stock, record_sales_invoice_payment,
+    record_stock_adjustment, record_stock_in, record_stock_out, run_migrations, update_brand,
+    update_category, update_product, update_requisition_status, verify_backup_file,
 };
 use serde::{Deserialize, Serialize};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -361,6 +361,17 @@ enum Command {
     },
     ListSalesReturns,
     ListReturnableFulfilments,
+    CreateMultilineSalesReturn {
+        fulfilment_id: String,
+        lines: Vec<ReturnLineReq>,
+        refund_method: String,
+        reason: String,
+        #[serde(default)]
+        idempotency_key: Option<String>,
+    },
+    GetSalesReturnDetail {
+        return_id: String,
+    },
     CreateSalesReturn {
         product_id: String,
         quantity_scaled: i64,
@@ -1017,6 +1028,70 @@ impl From<PurchaseInvoiceSummary> for PurchaseInvoiceDto {
             currency_code: p.currency_code,
             total_minor: p.total_minor,
             paid_minor: p.paid_minor,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct ReturnLineReq {
+    product_id: String,
+    quantity_scaled: i64,
+    refund_minor: i64,
+    restock: bool,
+}
+
+#[derive(Serialize)]
+struct SalesReturnDetailLineDto {
+    product_id: String,
+    sku: String,
+    product_name: String,
+    quantity_scaled: i64,
+    refund_minor: i64,
+    restocked: bool,
+    fulfilment_doc_no: Option<String>,
+    fifo_restored_scaled: i64,
+}
+
+#[derive(Serialize)]
+struct SalesReturnDetailDto {
+    id: String,
+    doc_number: String,
+    fulfilment_doc_no: Option<String>,
+    customer_name: Option<String>,
+    reason: Option<String>,
+    currency_code: String,
+    total_refund_minor: i64,
+    refund_method: Option<String>,
+    created_at: i64,
+    lines: Vec<SalesReturnDetailLineDto>,
+}
+
+impl From<axion_storage::SalesReturnDetail> for SalesReturnDetailDto {
+    fn from(d: axion_storage::SalesReturnDetail) -> Self {
+        Self {
+            id: d.id.to_string(),
+            doc_number: d.doc_number,
+            fulfilment_doc_no: d.fulfilment_doc_no,
+            customer_name: d.customer_name,
+            reason: d.reason,
+            currency_code: d.currency_code,
+            total_refund_minor: d.total_refund_minor,
+            refund_method: d.refund_method,
+            created_at: d.created_at,
+            lines: d
+                .lines
+                .into_iter()
+                .map(|l| SalesReturnDetailLineDto {
+                    product_id: l.product_id.to_string(),
+                    sku: l.sku,
+                    product_name: l.product_name,
+                    quantity_scaled: l.quantity_scaled,
+                    refund_minor: l.refund_minor,
+                    restocked: l.restocked,
+                    fulfilment_doc_no: l.fulfilment_doc_no,
+                    fifo_restored_scaled: l.fifo_restored_scaled,
+                })
+                .collect(),
         }
     }
 }
@@ -2077,6 +2152,53 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
             ),
             Err(e) => map_storage_err(e),
         },
+        Command::CreateMultilineSalesReturn {
+            fulfilment_id,
+            lines,
+            refund_method,
+            reason,
+            idempotency_key,
+        } => {
+            let fid = match parse_id(&fulfilment_id, "fulfilment_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let mut parsed = Vec::with_capacity(lines.len());
+            for l in lines {
+                let pid = match parse_id(&l.product_id, "product_id") {
+                    Ok(v) => v,
+                    Err(e) => return e,
+                };
+                parsed.push(axion_storage::ReturnLineInput {
+                    product_id: pid,
+                    quantity_scaled: l.quantity_scaled,
+                    refund_minor: l.refund_minor,
+                    restock: l.restock,
+                });
+            }
+            match create_multiline_sales_return(
+                &mut state.db,
+                bid,
+                fid,
+                &parsed,
+                &refund_method,
+                &reason,
+                idempotency_key.as_deref(),
+            ) {
+                Ok(doc_no) => ok_json(doc_no),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetSalesReturnDetail { return_id } => {
+            let rid = match parse_id(&return_id, "return_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match get_sales_return_detail(&state.db, bid, rid) {
+                Ok(d) => ok_json(SalesReturnDetailDto::from(d)),
+                Err(e) => map_storage_err(e),
+            }
+        }
         Command::ListSalesReturns => match list_sales_returns(&state.db, bid) {
             Ok(v) => ok_json(v.into_iter().map(SalesReturnDto::from).collect::<Vec<_>>()),
             Err(e) => map_storage_err(e),

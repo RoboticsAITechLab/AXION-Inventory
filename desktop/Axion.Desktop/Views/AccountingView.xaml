@@ -352,7 +352,7 @@
               </DataGrid.Columns>
             </DataGrid>
 
-            <TextBlock Text="Warehouse Valuation Breakdown (WAC Estimate — layers are business-level)" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,6" />
+            <TextBlock Text="Warehouse Valuation Breakdown (True Warehouse FIFO — layer-owned)" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,6" />
             <DataGrid ItemsSource="{Binding WarehouseValuations}"
                       Style="{StaticResource AxionDataGridStyle}"
                       MaxHeight="200">
@@ -361,8 +361,8 @@
                 <DataGridTextColumn Header="Warehouse" Binding="{Binding WarehouseName}" Width="*" />
                 <DataGridTextColumn Header="Products" Binding="{Binding ProductCount}" Width="85" />
                 <DataGridTextColumn Header="Total Qty" Binding="{Binding TotalQtyDisplay}" Width="110" />
-                <DataGridTextColumn Header="WAC Estimated Value" Binding="{Binding WacValueDisplay}" Width="150" />
-                <DataGridTextColumn Header="Valuation Basis" Binding="{Binding ValuationBasis}" Width="260" />
+                <DataGridTextColumn Header="Warehouse FIFO Value" Binding="{Binding WacValueDisplay}" Width="155" />
+                <DataGridTextColumn Header="Valuation Basis" Binding="{Binding ValuationBasis}" Width="265" />
               </DataGrid.Columns>
             </DataGrid>
           </StackPanel>

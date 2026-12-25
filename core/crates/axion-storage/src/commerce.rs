@@ -13,7 +13,7 @@ use axion_domain::commerce::{
 use axion_domain::{Currency, EntityId, MovementType, Quantity, RoundingMode, UtcTimestamp};
 use rusqlite::{OptionalExtension, Transaction, params};
 
-fn read_id(bytes: Vec<u8>) -> Result<EntityId, rusqlite::Error> {
+pub(crate) fn read_id(bytes: Vec<u8>) -> Result<EntityId, rusqlite::Error> {
     EntityId::from_slice(&bytes).map_err(|e| {
         rusqlite::Error::FromSqlConversionFailure(
             0,
@@ -26,7 +26,7 @@ fn read_id(bytes: Vec<u8>) -> Result<EntityId, rusqlite::Error> {
     })
 }
 
-fn next_doc_number(
+pub(crate) fn next_doc_number(
     tx: &Transaction<'_>,
     business_id: EntityId,
     doc_type: &str,
@@ -52,7 +52,7 @@ fn next_doc_number(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn append_stock_ledger(
+pub(crate) fn append_stock_ledger(
     tx: &Transaction<'_>,
     business_id: EntityId,
     product_id: EntityId,
@@ -641,8 +641,33 @@ pub fn list_purchase_orders(
     Ok(out)
 }
 
+fn default_warehouse_id_tx(
+    tx: &Transaction<'_>,
+    business_id: EntityId,
+) -> Result<Option<Vec<u8>>, StorageError> {
+    let wh: Option<Vec<u8>> = tx
+        .query_row(
+            "SELECT id FROM warehouses WHERE business_id = ?1 AND is_default = 1 LIMIT 1",
+            [business_id.as_bytes().as_slice()],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if wh.is_some() {
+        return Ok(wh);
+    }
+    let fallback: Option<Vec<u8>> = tx
+        .query_row(
+            "SELECT id FROM warehouses WHERE business_id = ?1 AND is_active = 1 ORDER BY created_at ASC LIMIT 1",
+            [business_id.as_bytes().as_slice()],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(fallback)
+}
+
 /// Records a Goods Received Note (GRN), updating PO progress and appending
 /// immutable `PURCHASE_RECEIPT` movements to the existing stock ledger.
+/// Assigns the created FIFO cost layer to the business default warehouse when available.
 #[allow(clippy::too_many_arguments)]
 pub fn receive_po_goods(
     db: &mut Database,
@@ -655,6 +680,37 @@ pub fn receive_po_goods(
     unit_cost_minor: i64,
     delivery_ref: Option<&str>,
     idempotency_key: Option<&str>,
+) -> Result<String, StorageError> {
+    receive_po_goods_to_warehouse(
+        db,
+        business_id,
+        po_id,
+        po_item_id,
+        product_id,
+        accepted_scaled,
+        rejected_scaled,
+        unit_cost_minor,
+        delivery_ref,
+        idempotency_key,
+        None,
+    )
+}
+
+/// Records a Goods Received Note (GRN) into an explicit warehouse (or default warehouse if `None`),
+/// atomically creating a warehouse-specific FIFO cost layer and updating `warehouse_stock`.
+#[allow(clippy::too_many_arguments)]
+pub fn receive_po_goods_to_warehouse(
+    db: &mut Database,
+    business_id: EntityId,
+    po_id: EntityId,
+    po_item_id: EntityId,
+    product_id: EntityId,
+    accepted_scaled: i64,
+    rejected_scaled: i64,
+    unit_cost_minor: i64,
+    delivery_ref: Option<&str>,
+    idempotency_key: Option<&str>,
+    warehouse_id: Option<EntityId>,
 ) -> Result<String, StorageError> {
     if accepted_scaled <= 0 {
         return Err(StorageError::Conflict(
@@ -675,6 +731,31 @@ pub fn receive_po_goods(
             }
         }
 
+        let resolved_wh_id: Option<Vec<u8>> = if let Some(wid) = warehouse_id {
+            let active: Option<i64> = tx
+                .query_row(
+                    "SELECT is_active FROM warehouses WHERE id = ?1 AND business_id = ?2",
+                    params![wid.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            match active {
+                Some(1) => Some(wid.as_bytes().to_vec()),
+                Some(_) => {
+                    return Err(StorageError::Conflict(
+                        "Cannot receive goods into an inactive warehouse.".to_owned(),
+                    ));
+                }
+                None => {
+                    return Err(StorageError::Conflict(
+                        "Receiving warehouse not found for this business.".to_owned(),
+                    ));
+                }
+            }
+        } else {
+            default_warehouse_id_tx(tx, business_id)?
+        };
+
         let supplier_id: Vec<u8> = tx.query_row(
             "SELECT supplier_id FROM purchase_orders WHERE id = ?1 AND business_id = ?2",
             params![po_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
@@ -685,8 +766,8 @@ pub fn receive_po_goods(
         let now = UtcTimestamp::now().epoch_millis();
 
         tx.execute(
-            "INSERT INTO goods_receipts (id, business_id, po_id, supplier_id, doc_number, supplier_delivery_ref, delivery_date_ms, idempotency_key, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?7)",
+            "INSERT INTO goods_receipts (id, business_id, po_id, supplier_id, doc_number, supplier_delivery_ref, delivery_date_ms, idempotency_key, warehouse_id, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?7)",
             params![
                 grn_id.as_bytes().as_slice(),
                 business_id.as_bytes().as_slice(),
@@ -696,6 +777,7 @@ pub fn receive_po_goods(
                 delivery_ref,
                 now,
                 idempotency_key,
+                resolved_wh_id.as_deref(),
             ],
         )?;
         tx.execute(
@@ -744,23 +826,47 @@ pub fn receive_po_goods(
             now,
         )?;
 
-        // Record a real FIFO valuation cost layer atomically with the GRN receipt.
+        if let Some(ref wh_b) = resolved_wh_id {
+            tx.execute(
+                "INSERT INTO warehouse_stock (warehouse_id, product_id, business_id, quantity_scaled, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT(warehouse_id, product_id) DO UPDATE SET
+                     quantity_scaled = warehouse_stock.quantity_scaled + excluded.quantity_scaled,
+                     updated_at = excluded.updated_at",
+                params![
+                    wh_b.as_slice(),
+                    product_id.as_bytes().as_slice(),
+                    business_id.as_bytes().as_slice(),
+                    accepted_scaled,
+                    now
+                ],
+            )?;
+        }
+
+        // Record a real warehouse-owned FIFO valuation cost layer atomically with the GRN receipt.
         let po_currency: String = tx.query_row(
             "SELECT currency_code FROM purchase_orders WHERE id = ?1",
             [po_id.as_bytes().as_slice()],
             |r| r.get(0),
         )?;
         let layer_id = EntityId::new_v7();
+        let layer_status = if resolved_wh_id.is_some() {
+            "OPEN"
+        } else {
+            "UNALLOCATED"
+        };
         tx.execute(
             "INSERT INTO inventory_valuation_layers (
-                id, business_id, product_id, movement_id, qty_received_scaled, qty_remaining_scaled,
-                unit_cost_minor, currency_code, received_at
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6, ?7, ?8)",
+                id, business_id, product_id, movement_id, warehouse_id, source_type, status,
+                qty_received_scaled, qty_remaining_scaled, unit_cost_minor, currency_code, received_at
+            ) VALUES (?1, ?2, ?3, ?4, ?5, 'GRN', ?6, ?7, ?7, ?8, ?9, ?10)",
             params![
                 layer_id.as_bytes().as_slice(),
                 business_id.as_bytes().as_slice(),
                 product_id.as_bytes().as_slice(),
                 mov_id.as_bytes().as_slice(),
+                resolved_wh_id.as_deref(),
+                layer_status,
                 accepted_scaled,
                 unit_cost_minor,
                 po_currency,
@@ -850,7 +956,8 @@ pub fn create_sales_order(
     })
 }
 
-/// Fulfils a Sales Order line, atomically deducting stock via `stock_movements` (`SALE`).
+/// Fulfils a Sales Order line from the default warehouse, atomically deducting stock
+/// via `stock_movements` (`SALE`) and consuming warehouse-specific FIFO layers.
 pub fn fulfil_sales_order_line(
     db: &mut Database,
     business_id: EntityId,
@@ -859,6 +966,31 @@ pub fn fulfil_sales_order_line(
     product_id: EntityId,
     quantity_scaled: i64,
     idempotency_key: Option<&str>,
+) -> Result<String, StorageError> {
+    fulfil_sales_order_line_from_warehouse(
+        db,
+        business_id,
+        so_id,
+        so_item_id,
+        product_id,
+        quantity_scaled,
+        idempotency_key,
+        None,
+    )
+}
+
+/// Fulfils a Sales Order line from an explicit warehouse (or default warehouse if `None`),
+/// atomically deducting `stock_balances`, `warehouse_stock`, and that warehouse's FIFO layers.
+#[allow(clippy::too_many_arguments)]
+pub fn fulfil_sales_order_line_from_warehouse(
+    db: &mut Database,
+    business_id: EntityId,
+    so_id: EntityId,
+    so_item_id: EntityId,
+    product_id: EntityId,
+    quantity_scaled: i64,
+    idempotency_key: Option<&str>,
+    warehouse_id: Option<EntityId>,
 ) -> Result<String, StorageError> {
     if quantity_scaled <= 0 {
         return Err(StorageError::Conflict(
@@ -879,13 +1011,38 @@ pub fn fulfil_sales_order_line(
             }
         }
 
+        let resolved_wh_id: Option<Vec<u8>> = if let Some(wid) = warehouse_id {
+            let active: Option<i64> = tx
+                .query_row(
+                    "SELECT is_active FROM warehouses WHERE id = ?1 AND business_id = ?2",
+                    params![wid.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            match active {
+                Some(1) => Some(wid.as_bytes().to_vec()),
+                Some(_) => {
+                    return Err(StorageError::Conflict(
+                        "Cannot fulfil an order from an inactive warehouse.".to_owned(),
+                    ));
+                }
+                None => {
+                    return Err(StorageError::Conflict(
+                        "Fulfilment warehouse not found for this business.".to_owned(),
+                    ));
+                }
+            }
+        } else {
+            default_warehouse_id_tx(tx, business_id)?
+        };
+
         let ful_id = EntityId::new_v7();
         let doc_no = next_doc_number(tx, business_id, "SHP", "SHP")?;
         let now = UtcTimestamp::now().epoch_millis();
 
         tx.execute(
-            "INSERT INTO sales_fulfilments (id, business_id, so_id, doc_number, status, dispatch_date_ms, idempotency_key, created_at)
-             VALUES (?1, ?2, ?3, ?4, 'DISPATCHED', ?5, ?6, ?5)",
+            "INSERT INTO sales_fulfilments (id, business_id, so_id, doc_number, status, dispatch_date_ms, idempotency_key, warehouse_id, created_at)
+             VALUES (?1, ?2, ?3, ?4, 'DISPATCHED', ?5, ?6, ?7, ?5)",
             params![
                 ful_id.as_bytes().as_slice(),
                 business_id.as_bytes().as_slice(),
@@ -893,6 +1050,7 @@ pub fn fulfil_sales_order_line(
                 doc_no,
                 now,
                 idempotency_key,
+                resolved_wh_id.as_deref(),
             ],
         )?;
         tx.execute(
@@ -943,22 +1101,67 @@ pub fn fulfil_sales_order_line(
             now,
         )?;
 
-        // Consume FIFO valuation cost layers atomically with the stock ledger deduction.
-        // If layers exist for this product, they MUST cover `quantity_scaled`; otherwise
-        // we fail the transaction explicitly rather than fabricating FIFO COGS.
-        let mut layer_stmt = tx.prepare(
-            "SELECT id, qty_remaining_scaled, unit_cost_minor, currency_code
-             FROM inventory_valuation_layers
-             WHERE business_id = ?1 AND product_id = ?2 AND qty_remaining_scaled > 0
-             ORDER BY received_at ASC, id ASC",
-        )?;
-        let rows: Vec<(Vec<u8>, i64, i64, String)> = layer_stmt
-            .query_map(
-                params![business_id.as_bytes().as_slice(), product_id.as_bytes().as_slice()],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-            )?
-            .collect::<Result<Vec<_>, _>>()?;
-        drop(layer_stmt);
+        // Decrement warehouse_stock if this warehouse holds a balance for the product.
+        if let Some(ref wh_b) = resolved_wh_id {
+            let cur_wh_qty: Option<i64> = tx
+                .query_row(
+                    "SELECT quantity_scaled FROM warehouse_stock WHERE warehouse_id = ?1 AND product_id = ?2",
+                    params![wh_b.as_slice(), product_id.as_bytes().as_slice()],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if let Some(q) = cur_wh_qty {
+                let next_q = q.saturating_sub(quantity_scaled).max(0);
+                tx.execute(
+                    "UPDATE warehouse_stock SET quantity_scaled = ?3, updated_at = ?4
+                     WHERE warehouse_id = ?1 AND product_id = ?2",
+                    params![wh_b.as_slice(), product_id.as_bytes().as_slice(), next_q, now],
+                )?;
+            }
+        }
+
+        // Consume FIFO valuation cost layers strictly from the fulfilling warehouse.
+        // If no warehouse-specific layers exist, fall back to legacy unallocated (warehouse_id IS NULL)
+        // layers without fabricating warehouse ownership.
+        let mut rows: Vec<(Vec<u8>, i64, i64, String)> = Vec::new();
+        if let Some(ref wh_b) = resolved_wh_id {
+            let mut wh_stmt = tx.prepare(
+                "SELECT id, qty_remaining_scaled, unit_cost_minor, currency_code
+                 FROM inventory_valuation_layers
+                 WHERE business_id = ?1 AND product_id = ?2 AND warehouse_id = ?3
+                   AND qty_remaining_scaled > 0
+                 ORDER BY received_at ASC, id ASC",
+            )?;
+            rows = wh_stmt
+                .query_map(
+                    params![
+                        business_id.as_bytes().as_slice(),
+                        product_id.as_bytes().as_slice(),
+                        wh_b.as_slice()
+                    ],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )?
+                .collect::<Result<Vec<_>, _>>()?;
+        }
+
+        if rows.is_empty() {
+            let mut layer_stmt = tx.prepare(
+                "SELECT id, qty_remaining_scaled, unit_cost_minor, currency_code
+                 FROM inventory_valuation_layers
+                 WHERE business_id = ?1 AND product_id = ?2 AND warehouse_id IS NULL
+                   AND qty_remaining_scaled > 0
+                 ORDER BY received_at ASC, id ASC",
+            )?;
+            rows = layer_stmt
+                .query_map(
+                    params![
+                        business_id.as_bytes().as_slice(),
+                        product_id.as_bytes().as_slice()
+                    ],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )?
+                .collect::<Result<Vec<_>, _>>()?;
+        }
 
         if !rows.is_empty() {
             let layers: Vec<ValuationLayer> = rows
@@ -970,12 +1173,18 @@ pub fn fulfil_sales_order_line(
                 .collect();
             let (_cogs_minor, consumptions) = calculate_fifo_cogs(&layers, quantity_scaled)?;
             for (idx, consumed_scaled) in consumptions {
-                let (layer_id_bytes, _, unit_cost_minor, currency_code) = &rows[idx];
+                let (layer_id_bytes, prev_qty, unit_cost_minor, currency_code) = &rows[idx];
+                let new_status = if *prev_qty - consumed_scaled == 0 {
+                    "EXHAUSTED"
+                } else {
+                    "OPEN"
+                };
                 tx.execute(
                     "UPDATE inventory_valuation_layers
-                     SET qty_remaining_scaled = qty_remaining_scaled - ?2
+                     SET qty_remaining_scaled = qty_remaining_scaled - ?2,
+                         status = CASE WHEN warehouse_id IS NULL THEN 'UNALLOCATED' ELSE ?3 END
                      WHERE id = ?1",
-                    params![layer_id_bytes.as_slice(), consumed_scaled],
+                    params![layer_id_bytes.as_slice(), consumed_scaled, new_status],
                 )?;
                 tx.execute(
                     "INSERT INTO inventory_valuation_layer_consumptions (
@@ -1652,462 +1861,4 @@ pub fn list_purchase_invoices(
 }
 
 // ============================================================================
-// Sales Returns (with Restock Flag & Refund)
-// ============================================================================
-
-/// Summary view of a sales return & refund.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SalesReturnSummary {
-    /// Return UUIDv7.
-    pub id: EntityId,
-    /// Return doc number (`SRET-00001`).
-    pub doc_number: String,
-    /// Product name.
-    pub product_name: String,
-    /// Quantity returned scaled.
-    pub quantity_scaled: i64,
-    /// Refund amount minor units.
-    pub refund_minor: i64,
-    /// Whether item was returned to sellable stock.
-    pub restocked: bool,
-    /// Reason text.
-    pub reason: Option<String>,
-    /// Created timestamp (UTC ms).
-    pub created_at: i64,
-    /// Original fulfilment document number when FIFO-traced.
-    pub fulfilment_doc_no: Option<String>,
-    /// Original customer name when linked to a sales order.
-    pub customer_name: Option<String>,
-}
-
-/// Eligible sales fulfilment line with remaining returnable quantity.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReturnableFulfilmentLine {
-    /// Fulfilment UUIDv7.
-    pub fulfilment_id: EntityId,
-    /// Fulfilment document number (e.g. `SHP-00001`).
-    pub fulfilment_doc_no: String,
-    /// Original sales order document number (e.g. `SO-00001`).
-    pub so_doc_no: String,
-    /// Customer display name (or `Walk-in Customer`).
-    pub customer_name: String,
-    /// Product UUIDv7.
-    pub product_id: EntityId,
-    /// Product SKU.
-    pub sku: String,
-    /// Product name.
-    pub product_name: String,
-    /// Fulfilment dispatch timestamp (UTC ms).
-    pub fulfilled_at_ms: i64,
-    /// Originally fulfilled quantity scaled by 10,000.
-    pub fulfilled_scaled: i64,
-    /// Previously returned quantity scaled by 10,000.
-    pub returned_scaled: i64,
-    /// Remaining returnable quantity scaled by 10,000.
-    pub remaining_returnable_scaled: i64,
-    /// Whether this fulfilment line has traced FIFO cost-layer consumptions.
-    pub has_fifo_trace: bool,
-}
-
-/// Records a sales return with optional restocking (`CUSTOMER_RETURN` only if `restock == true`)
-/// and an immutable refund row. Delegates to `create_sales_return_for_fulfilment` without
-/// historical FIFO layer linkage (does not invent historical costs or modify arbitrary layers).
-#[allow(clippy::too_many_arguments)]
-pub fn create_sales_return(
-    db: &mut Database,
-    business_id: EntityId,
-    product_id: EntityId,
-    quantity_scaled: i64,
-    refund_minor: i64,
-    refund_method: &str,
-    restock: bool,
-    reason: &str,
-) -> Result<String, StorageError> {
-    create_sales_return_for_fulfilment(
-        db,
-        business_id,
-        product_id,
-        quantity_scaled,
-        refund_minor,
-        refund_method,
-        restock,
-        reason,
-        None,
-        None,
-    )
-}
-
-/// Records a sales return optionally linked to a specific `sales_fulfilments` record.
-/// When `restock == true` and `fulfilment_id` is supplied:
-/// - Restores exact consumed FIFO cost layers in LIFO order within that fulfilment so
-///   historical FIFO unit costs remain exact across full and partial returns.
-/// - Rejects returns exceeding the fulfilment's remaining returnable quantity and rolls back atomically.
-/// - Rejects duplicate calls sharing the same `idempotency_key` by returning the original return doc number.
-///
-/// When `fulfilment_id` is `None` or has no traced consumption rows, stock is restocked without
-/// inventing historical FIFO costs or mutating arbitrary layers.
-#[allow(clippy::too_many_arguments)]
-pub fn create_sales_return_for_fulfilment(
-    db: &mut Database,
-    business_id: EntityId,
-    product_id: EntityId,
-    quantity_scaled: i64,
-    refund_minor: i64,
-    refund_method: &str,
-    restock: bool,
-    reason: &str,
-    fulfilment_id: Option<EntityId>,
-    idempotency_key: Option<&str>,
-) -> Result<String, StorageError> {
-    if quantity_scaled <= 0 {
-        return Err(StorageError::Conflict(
-            "Return quantity must be positive.".to_owned(),
-        ));
-    }
-    if reason.trim().is_empty() {
-        return Err(StorageError::Conflict(
-            "Return reason is required.".to_owned(),
-        ));
-    }
-    let clean_idem = idempotency_key.map(str::trim).filter(|s| !s.is_empty());
-
-    db.with_write_tx(|tx| {
-        if let Some(key) = clean_idem {
-            let existing: Option<String> = tx
-                .query_row(
-                    "SELECT r.document_number
-                     FROM inventory_valuation_layer_returns lr
-                     INNER JOIN returns r ON r.id = lr.return_id
-                     WHERE lr.business_id = ?1 AND lr.idempotency_key = ?2
-                     LIMIT 1",
-                    params![business_id.as_bytes().as_slice(), key],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            if let Some(doc_no) = existing {
-                return Ok(doc_no);
-            }
-        }
-
-        let now = UtcTimestamp::now().epoch_millis();
-        let ret_id = EntityId::new_v7();
-        let doc_no = next_doc_number(tx, business_id, "SRET", "SRET")?;
-
-        let biz_currency: String = tx
-            .query_row(
-                "SELECT base_currency_code FROM businesses WHERE id = ?1",
-                [business_id.as_bytes().as_slice()],
-                |r| r.get(0),
-            )
-            .unwrap_or_else(|_| "USD".to_owned());
-
-        // Link to an existing sale record if available, or create a minimal reference shell.
-        let sale_id: Vec<u8> = match tx
-            .query_row(
-                "SELECT id FROM sales WHERE business_id = ?1 ORDER BY created_at DESC LIMIT 1",
-                [business_id.as_bytes().as_slice()],
-                |r| r.get(0),
-            )
-            .optional()?
-        {
-            Some(existing) => existing,
-            None => {
-                let sid = EntityId::new_v7();
-                let sdoc = next_doc_number(tx, business_id, "SALE", "SALE")?;
-                tx.execute(
-                    "INSERT INTO sales (id, business_id, document_number, status, currency_code, subtotal_minor, discount_minor, tax_minor, total_minor, finalized_at, created_at)
-                     VALUES (?1, ?2, ?3, 'FINALIZED', ?4, ?5, 0, 0, ?5, ?6, ?6)",
-                    params![sid.as_bytes().as_slice(), business_id.as_bytes().as_slice(), sdoc, biz_currency, refund_minor.max(0), now],
-                )?;
-                sid.as_bytes().to_vec()
-            }
-        };
-        let sale_item_id: Vec<u8> = match tx
-            .query_row(
-                "SELECT id FROM sale_items WHERE sale_id = ?1 LIMIT 1",
-                [sale_id.as_slice()],
-                |r| r.get(0),
-            )
-            .optional()?
-        {
-            Some(existing) => existing,
-            None => {
-                let si_id = EntityId::new_v7();
-                let (sku, pname): (String, String) = tx.query_row(
-                    "SELECT sku, name FROM products WHERE id = ?1",
-                    [product_id.as_bytes().as_slice()],
-                    |r| Ok((r.get(0)?, r.get(1)?)),
-                )?;
-                tx.execute(
-                    "INSERT INTO sale_items (id, sale_id, product_id, sku_snapshot, product_name_snapshot, quantity_scaled, unit_price_minor, unit_cost_snapshot_minor, discount_minor, tax_rate_bps, line_tax_minor, line_total_minor)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, 0, 0, 0, ?7)",
-                    params![si_id.as_bytes().as_slice(), sale_id.as_slice(), product_id.as_bytes().as_slice(), sku, pname, quantity_scaled, refund_minor.max(0)],
-                )?;
-                si_id.as_bytes().to_vec()
-            }
-        };
-
-        tx.execute(
-            "INSERT INTO returns (id, business_id, sale_id, document_number, reason, currency_code, total_return_minor, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            params![ret_id.as_bytes().as_slice(), business_id.as_bytes().as_slice(), sale_id.as_slice(), doc_no, reason.trim(), biz_currency, refund_minor.max(0), now],
-        )?;
-        tx.execute(
-            "INSERT INTO return_items (id, return_id, sale_item_id, product_id, quantity_scaled, refund_minor, restock_flag)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![
-                EntityId::new_v7().as_bytes().as_slice(),
-                ret_id.as_bytes().as_slice(),
-                sale_item_id.as_slice(),
-                product_id.as_bytes().as_slice(),
-                quantity_scaled,
-                refund_minor.max(0),
-                i64::from(restock),
-            ],
-        )?;
-        if refund_minor > 0 {
-            tx.execute(
-                "INSERT INTO refunds (id, business_id, return_id, method, currency_code, amount_minor, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![EntityId::new_v7().as_bytes().as_slice(), business_id.as_bytes().as_slice(), ret_id.as_bytes().as_slice(), refund_method, biz_currency, refund_minor, now],
-            )?;
-        }
-        if restock {
-            let mut restock_unit_cost: Option<i64> = None;
-
-            if let Some(ful_id) = fulfilment_id {
-                let mut c_stmt = tx.prepare(
-                    "SELECT id, layer_id, qty_consumed_scaled - qty_returned_scaled, unit_cost_minor, currency_code
-                     FROM inventory_valuation_layer_consumptions
-                     WHERE business_id = ?1 AND fulfilment_id = ?2 AND product_id = ?3
-                       AND (qty_consumed_scaled - qty_returned_scaled) > 0
-                     ORDER BY consumed_at DESC, id DESC",
-                )?;
-                type ConsumptionRow = (Vec<u8>, Vec<u8>, i64, i64, String);
-                let consumptions: Vec<ConsumptionRow> = c_stmt
-                    .query_map(
-                        params![
-                            business_id.as_bytes().as_slice(),
-                            ful_id.as_bytes().as_slice(),
-                            product_id.as_bytes().as_slice()
-                        ],
-                        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
-                    )?
-                    .collect::<Result<Vec<_>, _>>()?;
-                drop(c_stmt);
-
-                let total_traced_rows: i64 = tx.query_row(
-                    "SELECT COUNT(*) FROM inventory_valuation_layer_consumptions
-                     WHERE business_id = ?1 AND fulfilment_id = ?2 AND product_id = ?3",
-                    params![
-                        business_id.as_bytes().as_slice(),
-                        ful_id.as_bytes().as_slice(),
-                        product_id.as_bytes().as_slice()
-                    ],
-                    |r| r.get(0),
-                )?;
-
-                if total_traced_rows > 0 && consumptions.is_empty() {
-                    return Err(StorageError::Conflict(
-                        "All fulfilled units for this shipment have already been returned."
-                            .to_owned(),
-                    ));
-                }
-
-                if !consumptions.is_empty() {
-                    let returnable: i64 = consumptions.iter().map(|(_, _, rem, _, _)| *rem).sum();
-                    if quantity_scaled > returnable {
-                        return Err(StorageError::Conflict(format!(
-                            "Return quantity exceeds returnable fulfilled quantity ({returnable} scaled units remaining)."
-                        )));
-                    }
-
-                    let mut left = quantity_scaled;
-                    let mut first_idem = clean_idem;
-                    for (cons_id, layer_id, avail, unit_cost_minor, currency_code) in consumptions {
-                        if left <= 0 {
-                            break;
-                        }
-                        let take = left.min(avail);
-                        left -= take;
-                        restock_unit_cost = Some(unit_cost_minor);
-
-                        tx.execute(
-                            "UPDATE inventory_valuation_layer_consumptions
-                             SET qty_returned_scaled = qty_returned_scaled + ?2
-                             WHERE id = ?1",
-                            params![cons_id.as_slice(), take],
-                        )?;
-                        tx.execute(
-                            "UPDATE inventory_valuation_layers
-                             SET qty_remaining_scaled = qty_remaining_scaled + ?2
-                             WHERE id = ?1",
-                            params![layer_id.as_slice(), take],
-                        )?;
-                        tx.execute(
-                            "INSERT INTO inventory_valuation_layer_returns (
-                                id, business_id, return_id, fulfilment_id, consumption_id, layer_id,
-                                product_id, qty_restored_scaled, unit_cost_minor, currency_code,
-                                idempotency_key, returned_at
-                             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
-                            params![
-                                EntityId::new_v7().as_bytes().as_slice(),
-                                business_id.as_bytes().as_slice(),
-                                ret_id.as_bytes().as_slice(),
-                                ful_id.as_bytes().as_slice(),
-                                cons_id.as_slice(),
-                                layer_id.as_slice(),
-                                product_id.as_bytes().as_slice(),
-                                take,
-                                unit_cost_minor,
-                                currency_code,
-                                first_idem.take(),
-                                now,
-                            ],
-                        )?;
-                    }
-                }
-            }
-
-            append_stock_ledger(
-                tx,
-                business_id,
-                product_id,
-                MovementType::CustomerReturn,
-                Quantity::from_scaled(quantity_scaled),
-                restock_unit_cost,
-                "SALES_RETURN",
-                ret_id,
-                &doc_no,
-                now,
-            )?;
-        }
-        Ok(doc_no)
-    })
-}
-
-/// Lists sales fulfilment lines that still have returnable quantities available.
-pub fn list_returnable_fulfilments(
-    db: &Database,
-    business_id: EntityId,
-) -> Result<Vec<ReturnableFulfilmentLine>, StorageError> {
-    let mut stmt = db.connection().prepare(
-        "SELECT
-            f.id,
-            f.doc_number,
-            so.doc_number,
-            COALESCE(c.name, 'Walk-in Customer'),
-            fi.product_id,
-            p.sku,
-            p.name,
-            f.dispatch_date_ms,
-            fi.quantity_scaled,
-            COALESCE((
-                SELECT SUM(lr.qty_restored_scaled)
-                FROM inventory_valuation_layer_returns lr
-                WHERE lr.business_id = f.business_id
-                  AND lr.fulfilment_id = f.id
-                  AND lr.product_id = fi.product_id
-            ), 0) AS returned_scaled,
-            COALESCE((
-                SELECT COUNT(*)
-                FROM inventory_valuation_layer_consumptions lc
-                WHERE lc.business_id = f.business_id
-                  AND lc.fulfilment_id = f.id
-                  AND lc.product_id = fi.product_id
-            ), 0) AS trace_count
-         FROM sales_fulfilments f
-         INNER JOIN sales_fulfilment_items fi ON fi.fulfilment_id = f.id
-         INNER JOIN sales_orders so ON so.id = f.so_id
-         LEFT JOIN customers c ON c.id = so.customer_id
-         INNER JOIN products p ON p.id = fi.product_id
-         WHERE f.business_id = ?1
-         ORDER BY f.dispatch_date_ms DESC, f.doc_number DESC",
-    )?;
-    let rows = stmt.query_map([business_id.as_bytes().as_slice()], |r| {
-        let fulfilled_scaled: i64 = r.get(8)?;
-        let returned_scaled: i64 = r.get(9)?;
-        let trace_count: i64 = r.get(10)?;
-        let remaining = fulfilled_scaled.saturating_sub(returned_scaled).max(0);
-        Ok(ReturnableFulfilmentLine {
-            fulfilment_id: read_id(r.get(0)?)?,
-            fulfilment_doc_no: r.get(1)?,
-            so_doc_no: r.get(2)?,
-            customer_name: r.get(3)?,
-            product_id: read_id(r.get(4)?)?,
-            sku: r.get(5)?,
-            product_name: r.get(6)?,
-            fulfilled_at_ms: r.get(7)?,
-            fulfilled_scaled,
-            returned_scaled,
-            remaining_returnable_scaled: remaining,
-            has_fifo_trace: trace_count > 0,
-        })
-    })?;
-    let mut out = Vec::new();
-    for r in rows {
-        let line = r?;
-        if line.remaining_returnable_scaled > 0 {
-            out.push(line);
-        }
-    }
-    Ok(out)
-}
-
-/// Lists sales returns for the business, including original fulfilment and customer when traced.
-pub fn list_sales_returns(
-    db: &Database,
-    business_id: EntityId,
-) -> Result<Vec<SalesReturnSummary>, StorageError> {
-    let mut stmt = db.connection().prepare(
-        "SELECT
-            r.id,
-            r.document_number,
-            p.name,
-            ri.quantity_scaled,
-            ri.refund_minor,
-            ri.restock_flag,
-            r.reason,
-            r.created_at,
-            (
-                SELECT f.doc_number
-                FROM inventory_valuation_layer_returns lr
-                INNER JOIN sales_fulfilments f ON f.id = lr.fulfilment_id
-                WHERE lr.business_id = r.business_id AND lr.return_id = r.id
-                LIMIT 1
-            ) AS fulfilment_doc_no,
-            (
-                SELECT COALESCE(c.name, 'Walk-in Customer')
-                FROM inventory_valuation_layer_returns lr
-                INNER JOIN sales_fulfilments f ON f.id = lr.fulfilment_id
-                INNER JOIN sales_orders so ON so.id = f.so_id
-                LEFT JOIN customers c ON c.id = so.customer_id
-                WHERE lr.business_id = r.business_id AND lr.return_id = r.id
-                LIMIT 1
-            ) AS customer_name
-         FROM returns r
-         INNER JOIN return_items ri ON ri.return_id = r.id
-         INNER JOIN products p ON p.id = ri.product_id
-         WHERE r.business_id = ?1
-         ORDER BY r.created_at DESC",
-    )?;
-    let rows = stmt.query_map([business_id.as_bytes().as_slice()], |r| {
-        Ok(SalesReturnSummary {
-            id: read_id(r.get(0)?)?,
-            doc_number: r.get(1)?,
-            product_name: r.get(2)?,
-            quantity_scaled: r.get(3)?,
-            refund_minor: r.get(4)?,
-            restocked: r.get::<_, i64>(5)? == 1,
-            reason: r.get(6)?,
-            created_at: r.get(7)?,
-            fulfilment_doc_no: r.get(8)?,
-            customer_name: r.get(9)?,
-        })
-    })?;
-    let mut out = Vec::new();
-    for r in rows {
-        out.push(r?);
-    }
-    Ok(out)
-}
+// Sales Returns live in crate::commerce_returns.
