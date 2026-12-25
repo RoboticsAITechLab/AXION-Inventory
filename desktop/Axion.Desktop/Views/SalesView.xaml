@@ -16,6 +16,38 @@
               Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
         <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" />
       </Border>
+      <UniformGrid Columns="5" Margin="0,0,0,12">
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="TODAY'S SALES" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding SalesAnalytics.TodaySalesDisplay, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="TOTAL INVOICED" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding SalesAnalytics.TotalInvoicedDisplay, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="COLLECTED" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding SalesAnalytics.TotalCollectedDisplay, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" Foreground="{DynamicResource SuccessBrush}" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="OUTSTANDING DUE" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding SalesAnalytics.TotalOutstandingDisplay, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" Foreground="{DynamicResource WarningBrush}" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Padding="10">
+          <StackPanel>
+            <TextBlock Text="UNPAID INVOICES" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding SalesAnalytics.UnpaidInvoiceCount, FallbackValue=0}" Style="{StaticResource KpiValueStyle}" FontSize="18" Foreground="{DynamicResource DangerBrush}" />
+          </StackPanel>
+        </Border>
+      </UniformGrid>
     </StackPanel>
 
     <TabControl Style="{StaticResource AxionTabControlStyle}" ItemContainerStyle="{StaticResource AxionTabItemStyle}">
@@ -38,6 +70,20 @@
               <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
             </WrapPanel>
           </Border>
+          <DataGrid DockPanel.Dock="Bottom" ItemsSource="{Binding SelectedOrderDetail.Lines}"
+                    Style="{StaticResource AxionDataGridStyle}"
+                    MaxHeight="155"
+                    Margin="0,10,0,0">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="110" />
+              <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" />
+              <DataGridTextColumn Header="Ordered" Binding="{Binding OrderedDisplay}" Width="85" />
+              <DataGridTextColumn Header="Fulfilled" Binding="{Binding FulfilledDisplay}" Width="85" />
+              <DataGridTextColumn Header="Unit Price" Binding="{Binding UnitPriceDisplay}" Width="105" />
+              <DataGridTextColumn Header="Tax" Binding="{Binding TaxDisplay}" Width="95" />
+              <DataGridTextColumn Header="Line Total" Binding="{Binding LineTotalDisplay}" Width="115" />
+            </DataGrid.Columns>
+          </DataGrid>
           <DataGrid ItemsSource="{Binding Orders}" SelectedItem="{Binding SelectedOrder}"
                     Style="{StaticResource AxionDataGridStyle}"
                     ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
@@ -67,6 +113,18 @@
               <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
             </WrapPanel>
           </Border>
+          <DataGrid DockPanel.Dock="Bottom" ItemsSource="{Binding SelectedInvoicePayments}"
+                    Style="{StaticResource AxionDataGridStyle}"
+                    MaxHeight="155"
+                    Margin="0,10,0,0">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Payment Method" Binding="{Binding Method}" Width="140" />
+              <DataGridTextColumn Header="Amount" Binding="{Binding AmountDisplay}" Width="120" />
+              <DataGridTextColumn Header="Currency" Binding="{Binding CurrencyCode}" Width="85" />
+              <DataGridTextColumn Header="Reference" Binding="{Binding ReferenceDisplay}" Width="*" />
+              <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="150" />
+            </DataGrid.Columns>
+          </DataGrid>
           <DataGrid ItemsSource="{Binding Invoices}" SelectedItem="{Binding SelectedInvoice}"
                     Style="{StaticResource AxionDataGridStyle}"
                     ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"

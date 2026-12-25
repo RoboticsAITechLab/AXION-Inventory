@@ -20,6 +20,7 @@ pub mod ledger;
 pub mod migrations;
 pub mod operations;
 pub mod purchase_reports;
+pub mod sales_analytics;
 pub mod security;
 pub mod supplier_profile;
 
@@ -112,6 +113,10 @@ pub use purchase_reports::{
     SupplierDirectoryReportRow, get_goods_receipt_history_report,
     get_purchase_order_summary_report, get_purchase_price_history_report,
     get_supplier_directory_report, set_supplier_active, transition_purchase_order_status,
+};
+pub use sales_analytics::{
+    SalesAnalyticsSummary, SalesInvoicePaymentRow, SalesOrderDetail, SalesOrderDetailLine,
+    get_sales_analytics_summary, get_sales_order_detail, list_sales_invoice_payments,
 };
 pub use security::{
     ApprovalRequestRecord, LoginSessionResult, PermissionRecord, SecurityEventRecord,

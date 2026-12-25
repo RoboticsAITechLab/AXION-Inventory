@@ -336,6 +336,72 @@ public sealed record PurchasePriceHistoryReportDto(
     public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(ReceivedAtMs).LocalDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 }
 
+public sealed record SalesAnalyticsSummaryDto(
+    [property: JsonPropertyName("today_sales_minor")] long TodaySalesMinor,
+    [property: JsonPropertyName("today_invoice_count")] long TodayInvoiceCount,
+    [property: JsonPropertyName("total_invoiced_minor")] long TotalInvoicedMinor,
+    [property: JsonPropertyName("total_collected_minor")] long TotalCollectedMinor,
+    [property: JsonPropertyName("total_outstanding_minor")] long TotalOutstandingMinor,
+    [property: JsonPropertyName("unpaid_invoice_count")] long UnpaidInvoiceCount,
+    [property: JsonPropertyName("partially_paid_invoice_count")] long PartiallyPaidInvoiceCount,
+    [property: JsonPropertyName("paid_invoice_count")] long PaidInvoiceCount,
+    [property: JsonPropertyName("total_orders_count")] long TotalOrdersCount,
+    [property: JsonPropertyName("total_returns_count")] long TotalReturnsCount,
+    [property: JsonPropertyName("total_refunded_minor")] long TotalRefundedMinor)
+{
+    public string TodaySalesDisplay => ActiveCurrencyContext.FormatMinor(TodaySalesMinor);
+    public string TotalInvoicedDisplay => ActiveCurrencyContext.FormatMinor(TotalInvoicedMinor);
+    public string TotalCollectedDisplay => ActiveCurrencyContext.FormatMinor(TotalCollectedMinor);
+    public string TotalOutstandingDisplay => ActiveCurrencyContext.FormatMinor(TotalOutstandingMinor);
+    public string TotalRefundedDisplay => ActiveCurrencyContext.FormatMinor(TotalRefundedMinor);
+}
+
+public sealed record SalesInvoicePaymentDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("method")] string Method,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("amount_minor")] long AmountMinor,
+    [property: JsonPropertyName("external_ref")] string? ExternalRef,
+    [property: JsonPropertyName("created_at_ms")] long CreatedAtMs)
+{
+    public string AmountDisplay => ActiveCurrencyContext.FormatMinor(AmountMinor);
+    public string ReferenceDisplay => string.IsNullOrWhiteSpace(ExternalRef) ? "—" : ExternalRef;
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAtMs).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.CurrentCulture);
+}
+
+public sealed record SalesOrderDetailLineDto(
+    [property: JsonPropertyName("product_id")] string ProductId,
+    [property: JsonPropertyName("sku")] string Sku,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("ordered_scaled")] long OrderedScaled,
+    [property: JsonPropertyName("fulfilled_scaled")] long FulfilledScaled,
+    [property: JsonPropertyName("unit_price_minor")] long UnitPriceMinor,
+    [property: JsonPropertyName("discount_bps")] long DiscountBps,
+    [property: JsonPropertyName("tax_rate_bps")] long TaxRateBps,
+    [property: JsonPropertyName("line_tax_minor")] long LineTaxMinor,
+    [property: JsonPropertyName("line_total_minor")] long LineTotalMinor)
+{
+    public string OrderedDisplay => $"{OrderedScaled / 10_000.0m:0.####}";
+    public string FulfilledDisplay => $"{FulfilledScaled / 10_000.0m:0.####}";
+    public string UnitPriceDisplay => ActiveCurrencyContext.FormatMinor(UnitPriceMinor);
+    public string TaxDisplay => ActiveCurrencyContext.FormatMinor(LineTaxMinor);
+    public string LineTotalDisplay => ActiveCurrencyContext.FormatMinor(LineTotalMinor);
+}
+
+public sealed record SalesOrderDetailDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("customer_name")] string CustomerName,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("subtotal_minor")] long SubtotalMinor,
+    [property: JsonPropertyName("discount_minor")] long DiscountMinor,
+    [property: JsonPropertyName("tax_minor")] long TaxMinor,
+    [property: JsonPropertyName("shipping_minor")] long ShippingMinor,
+    [property: JsonPropertyName("total_minor")] long TotalMinor,
+    [property: JsonPropertyName("created_at_ms")] long CreatedAtMs,
+    [property: JsonPropertyName("lines")] List<SalesOrderDetailLineDto> Lines);
+
 public sealed record BackupReportDto(
     [property: JsonPropertyName("path")] string Path,
     [property: JsonPropertyName("size_bytes")] ulong SizeBytes,

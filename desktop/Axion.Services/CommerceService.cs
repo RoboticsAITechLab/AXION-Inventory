@@ -313,6 +313,25 @@ public sealed class CommerceService
     public Task<CoreResult<bool>> DeleteSupplierProductAsync(string mappingId, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<bool>(new { op = "delete_supplier_product", mapping_id = mappingId }, ct);
 
+    public Task<CoreResult<SalesAnalyticsSummaryDto>> GetSalesAnalyticsSummaryAsync(
+        long todayStartMs, long todayEndMs, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<SalesAnalyticsSummaryDto>(new
+        {
+            op = "get_sales_analytics_summary",
+            today_start_ms = todayStartMs,
+            today_end_ms = todayEndMs
+        }, ct);
+
+    public Task<CoreResult<List<SalesInvoicePaymentDto>>> ListSalesInvoicePaymentsAsync(
+        string invoiceId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SalesInvoicePaymentDto>>(
+            new { op = "list_sales_invoice_payments", invoice_id = invoiceId }, ct);
+
+    public Task<CoreResult<SalesOrderDetailDto>> GetSalesOrderDetailAsync(
+        string soId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<SalesOrderDetailDto>(
+            new { op = "get_sales_order_detail", so_id = soId }, ct);
+
     public Task<CoreResult<string>> CreateSalesReturnForFulfilmentAsync(
         string fulfilmentId,
         string productId,

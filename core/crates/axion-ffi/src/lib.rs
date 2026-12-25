@@ -507,6 +507,16 @@ enum Command {
     DeleteSupplierProduct {
         mapping_id: String,
     },
+    GetSalesAnalyticsSummary {
+        today_start_ms: i64,
+        today_end_ms: i64,
+    },
+    ListSalesInvoicePayments {
+        invoice_id: String,
+    },
+    GetSalesOrderDetail {
+        so_id: String,
+    },
     CreateSalesReturn {
         product_id: String,
         quantity_scaled: i64,
@@ -2789,6 +2799,142 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
             };
             match axion_storage::delete_supplier_product(&mut state.db, bid, mid) {
                 Ok(()) => ok_json(true),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetSalesAnalyticsSummary {
+            today_start_ms,
+            today_end_ms,
+        } => {
+            #[derive(Serialize)]
+            struct Dto {
+                today_sales_minor: i64,
+                today_invoice_count: i64,
+                total_invoiced_minor: i64,
+                total_collected_minor: i64,
+                total_outstanding_minor: i64,
+                unpaid_invoice_count: i64,
+                partially_paid_invoice_count: i64,
+                paid_invoice_count: i64,
+                total_orders_count: i64,
+                total_returns_count: i64,
+                total_refunded_minor: i64,
+            }
+            match axion_storage::get_sales_analytics_summary(
+                &state.db,
+                bid,
+                today_start_ms,
+                today_end_ms,
+            ) {
+                Ok(s) => ok_json(Dto {
+                    today_sales_minor: s.today_sales_minor,
+                    today_invoice_count: s.today_invoice_count,
+                    total_invoiced_minor: s.total_invoiced_minor,
+                    total_collected_minor: s.total_collected_minor,
+                    total_outstanding_minor: s.total_outstanding_minor,
+                    unpaid_invoice_count: s.unpaid_invoice_count,
+                    partially_paid_invoice_count: s.partially_paid_invoice_count,
+                    paid_invoice_count: s.paid_invoice_count,
+                    total_orders_count: s.total_orders_count,
+                    total_returns_count: s.total_returns_count,
+                    total_refunded_minor: s.total_refunded_minor,
+                }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::ListSalesInvoicePayments { invoice_id } => {
+            #[derive(Serialize)]
+            struct Dto {
+                id: String,
+                method: String,
+                currency_code: String,
+                amount_minor: i64,
+                external_ref: Option<String>,
+                created_at_ms: i64,
+            }
+            let iid = match parse_id(&invoice_id, "invoice_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match axion_storage::list_sales_invoice_payments(&state.db, bid, iid) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|r| Dto {
+                            id: r.id,
+                            method: r.method,
+                            currency_code: r.currency_code,
+                            amount_minor: r.amount_minor,
+                            external_ref: r.external_ref,
+                            created_at_ms: r.created_at_ms,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetSalesOrderDetail { so_id } => {
+            #[derive(Serialize)]
+            struct LineDto {
+                product_id: String,
+                sku: String,
+                product_name: String,
+                ordered_scaled: i64,
+                fulfilled_scaled: i64,
+                unit_price_minor: i64,
+                discount_bps: i64,
+                tax_rate_bps: i64,
+                line_tax_minor: i64,
+                line_total_minor: i64,
+            }
+            #[derive(Serialize)]
+            struct Dto {
+                id: String,
+                doc_number: String,
+                customer_name: String,
+                status: String,
+                currency_code: String,
+                subtotal_minor: i64,
+                discount_minor: i64,
+                tax_minor: i64,
+                shipping_minor: i64,
+                total_minor: i64,
+                created_at_ms: i64,
+                lines: Vec<LineDto>,
+            }
+            let sid = match parse_id(&so_id, "so_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match axion_storage::get_sales_order_detail(&state.db, bid, sid) {
+                Ok(d) => ok_json(Dto {
+                    id: d.id,
+                    doc_number: d.doc_number,
+                    customer_name: d.customer_name,
+                    status: d.status,
+                    currency_code: d.currency_code,
+                    subtotal_minor: d.subtotal_minor,
+                    discount_minor: d.discount_minor,
+                    tax_minor: d.tax_minor,
+                    shipping_minor: d.shipping_minor,
+                    total_minor: d.total_minor,
+                    created_at_ms: d.created_at_ms,
+                    lines: d
+                        .lines
+                        .into_iter()
+                        .map(|l| LineDto {
+                            product_id: l.product_id,
+                            sku: l.sku,
+                            product_name: l.product_name,
+                            ordered_scaled: l.ordered_scaled,
+                            fulfilled_scaled: l.fulfilled_scaled,
+                            unit_price_minor: l.unit_price_minor,
+                            discount_bps: l.discount_bps,
+                            tax_rate_bps: l.tax_rate_bps,
+                            line_tax_minor: l.line_tax_minor,
+                            line_total_minor: l.line_total_minor,
+                        })
+                        .collect(),
+                }),
                 Err(e) => map_storage_err(e),
             }
         }

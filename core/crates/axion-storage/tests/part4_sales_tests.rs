@@ -1,0 +1,155 @@
+//! Part 4 integration tests: Sales & Billing analytics, multi-product order detail,
+//! partial/full payments, overpayment rejection, and immutable payment history.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use axion_domain::{EntityId, UtcTimestamp};
+use axion_storage::{
+    CreateProductInput, Database, PoLineInput, create_customer, create_product, create_sales_order,
+    ensure_default_business, get_sales_analytics_summary, get_sales_order_detail,
+    issue_sales_invoice, list_sales_invoice_payments, list_sales_invoices, list_units,
+    record_sales_invoice_payment, run_migrations,
+};
+
+fn setup_product(db: &mut Database, biz_id: EntityId, sku: &str) -> EntityId {
+    let unit_id = list_units(db, biz_id).unwrap()[0].id;
+    create_product(
+        db,
+        &CreateProductInput {
+            business_id: biz_id,
+            category_id: None,
+            brand_id: None,
+            unit_id,
+            sku,
+            barcode: None,
+            name: sku,
+            description: None,
+            image_ref: None,
+            currency_code: "USD",
+            cost_price_minor: 1_000,
+            sale_price_minor: 2_500,
+            tax_rate_bps: 0,
+            reorder_level_scaled: 10_000,
+        },
+    )
+    .unwrap()
+    .id
+}
+
+#[test]
+fn part4_sales_order_detail_payments_overpayment_guard_and_analytics() {
+    let mut db = Database::open_in_memory().unwrap();
+    run_migrations(&mut db).unwrap();
+    let biz = ensure_default_business(&mut db, "Part 4 Sales Store", "USD", "UTC").unwrap();
+
+    let prod_a = setup_product(&mut db, biz.id, "P4-A");
+    let prod_b = setup_product(&mut db, biz.id, "P4-B");
+    let cust = create_customer(
+        &mut db,
+        biz.id,
+        Some("CUS-P4"),
+        "BUSINESS",
+        "Retail Buyer",
+        None,
+        None,
+        0,
+    )
+    .unwrap();
+
+    // 1. Multi-product sales order (2 * $10.00 + 1 * $20.00 = $40.00 subtotal, 0 tax/disc)
+    let (so_id, _, total_minor) = create_sales_order(
+        &mut db,
+        biz.id,
+        Some(cust.id),
+        "USD",
+        0,
+        &[
+            PoLineInput {
+                product_id: prod_a,
+                ordered_scaled: 20_000,
+                unit_cost_minor: 1_000,
+                discount_bps: 0,
+                tax_rate_bps: 0,
+            },
+            PoLineInput {
+                product_id: prod_b,
+                ordered_scaled: 10_000,
+                unit_cost_minor: 2_000,
+                discount_bps: 0,
+                tax_rate_bps: 0,
+            },
+        ],
+    )
+    .unwrap();
+    assert_eq!(total_minor, 4_000);
+
+    let detail = get_sales_order_detail(&db, biz.id, so_id).unwrap();
+    assert_eq!(detail.lines.len(), 2);
+    assert_eq!(detail.customer_name, "Retail Buyer");
+    assert_eq!(detail.total_minor, 4_000);
+
+    // 2. Issue invoice
+    issue_sales_invoice(&mut db, biz.id, Some(cust.id), Some(so_id), "USD", 4_000, 0).unwrap();
+    let inv = list_sales_invoices(&db, biz.id).unwrap()[0].clone();
+    assert_eq!(inv.status, "ISSUED");
+
+    // 3. Partial payment ($15.00)
+    let st1 = record_sales_invoice_payment(
+        &mut db,
+        biz.id,
+        inv.id,
+        "CASH",
+        "USD",
+        1_500,
+        Some("RCPT-1"),
+        Some("p4-pay-1"),
+    )
+    .unwrap();
+    assert_eq!(st1, "PARTIALLY_PAID");
+
+    // 4. Overpayment ($30.00 > $25.00 due) must be rejected.
+    assert!(
+        record_sales_invoice_payment(
+            &mut db,
+            biz.id,
+            inv.id,
+            "CARD",
+            "USD",
+            3_000,
+            Some("RCPT-BAD"),
+            Some("p4-pay-bad"),
+        )
+        .is_err()
+    );
+
+    // 5. Final payment ($25.00) -> PAID
+    let st2 = record_sales_invoice_payment(
+        &mut db,
+        biz.id,
+        inv.id,
+        "BANK_TRANSFER",
+        "USD",
+        2_500,
+        Some("TXN-2"),
+        Some("p4-pay-2"),
+    )
+    .unwrap();
+    assert_eq!(st2, "PAID");
+
+    // 6. Payment history lists both immutable payments.
+    let history = list_sales_invoice_payments(&db, biz.id, inv.id).unwrap();
+    assert_eq!(history.len(), 2);
+    assert_eq!(history.iter().map(|p| p.amount_minor).sum::<i64>(), 4_000);
+
+    // 7. Live sales analytics matches real database records.
+    let now = UtcTimestamp::now().epoch_millis();
+    let kpis = get_sales_analytics_summary(&db, biz.id, now - 60_000, now + 60_000).unwrap();
+    assert_eq!(kpis.today_sales_minor, 4_000);
+    assert_eq!(kpis.today_invoice_count, 1);
+    assert_eq!(kpis.total_invoiced_minor, 4_000);
+    assert_eq!(kpis.total_collected_minor, 4_000);
+    assert_eq!(kpis.total_outstanding_minor, 0);
+    assert_eq!(kpis.paid_invoice_count, 1);
+    assert_eq!(kpis.unpaid_invoice_count, 0);
+    assert_eq!(kpis.total_orders_count, 1);
+}

@@ -821,6 +821,49 @@ public sealed partial class SalesViewModel : ObservableObject
     [ObservableProperty] private string _taxPercentText = "0";
     [ObservableProperty] private SalesOrderDto? _selectedOrder;
     [ObservableProperty] private SalesInvoiceDto? _selectedInvoice;
+    [ObservableProperty] private SalesAnalyticsSummaryDto? _salesAnalytics;
+    [ObservableProperty] private SalesOrderDetailDto? _selectedOrderDetail;
+
+    public ObservableCollection<SalesInvoicePaymentDto> SelectedInvoicePayments { get; } = [];
+
+    partial void OnSelectedOrderChanged(SalesOrderDto? value)
+    {
+        if (value is null)
+        {
+            SelectedOrderDetail = null;
+            return;
+        }
+        _ = LoadOrderDetailAsync(value.Id);
+    }
+
+    partial void OnSelectedInvoiceChanged(SalesInvoiceDto? value)
+    {
+        SelectedInvoicePayments.Clear();
+        if (value is null)
+        {
+            return;
+        }
+        _ = LoadInvoicePaymentsAsync(value.Id);
+    }
+
+    private async Task LoadOrderDetailAsync(string soId)
+    {
+        var res = await _commerce.GetSalesOrderDetailAsync(soId);
+        SelectedOrderDetail = res.IsSuccess ? res.Data : null;
+    }
+
+    private async Task LoadInvoicePaymentsAsync(string invoiceId)
+    {
+        var res = await _commerce.ListSalesInvoicePaymentsAsync(invoiceId);
+        SelectedInvoicePayments.Clear();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            foreach (var p in res.Data)
+            {
+                SelectedInvoicePayments.Add(p);
+            }
+        }
+    }
     [ObservableProperty] private string _paymentAmountText = "0.00";
     [ObservableProperty] private string _paymentMethod = "CASH";
     [ObservableProperty] private string _returnQtyText = "1";
@@ -975,6 +1018,14 @@ public sealed partial class SalesViewModel : ObservableObject
             {
                 SalesReturns.Add(r);
             }
+        }
+
+        var todayStart = new DateTimeOffset(DateTime.Today).ToUnixTimeMilliseconds();
+        var todayEnd = todayStart + 86_400_000L;
+        var kpiRes = await _commerce.GetSalesAnalyticsSummaryAsync(todayStart, todayEnd);
+        if (kpiRes.IsSuccess && kpiRes.Data is not null)
+        {
+            SalesAnalytics = kpiRes.Data;
         }
     }
 
