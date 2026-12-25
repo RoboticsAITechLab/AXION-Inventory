@@ -372,6 +372,21 @@ enum Command {
     GetSalesReturnDetail {
         return_id: String,
     },
+    SetSupplierActive {
+        supplier_id: String,
+        is_active: bool,
+    },
+    TransitionPoStatus {
+        po_id: String,
+        target_status: String,
+    },
+    GetSupplierDirectoryReport,
+    GetPurchaseOrderSummaryReport {
+        #[serde(default)]
+        outstanding_only: bool,
+    },
+    GetGoodsReceiptHistoryReport,
+    GetPurchasePriceHistoryReport,
     CreateSalesReturn {
         product_id: String,
         quantity_scaled: i64,
@@ -2196,6 +2211,166 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
             };
             match get_sales_return_detail(&state.db, bid, rid) {
                 Ok(d) => ok_json(SalesReturnDetailDto::from(d)),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::SetSupplierActive {
+            supplier_id,
+            is_active,
+        } => {
+            let sid = match parse_id(&supplier_id, "supplier_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match axion_storage::set_supplier_active(&mut state.db, bid, sid, is_active) {
+                Ok(()) => ok_json(is_active),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::TransitionPoStatus {
+            po_id,
+            target_status,
+        } => {
+            let pid = match parse_id(&po_id, "po_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match axion_storage::transition_purchase_order_status(
+                &mut state.db,
+                bid,
+                pid,
+                &target_status,
+            ) {
+                Ok(st) => ok_json(st),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetSupplierDirectoryReport => {
+            #[derive(Serialize)]
+            struct Dto {
+                supplier_code: String,
+                name: String,
+                contact_name: String,
+                phone: String,
+                email: String,
+                is_active: bool,
+                po_count: i64,
+                total_po_minor: i64,
+                outstanding_po_count: i64,
+            }
+            match axion_storage::get_supplier_directory_report(&state.db, bid) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|r| Dto {
+                            supplier_code: r.supplier_code,
+                            name: r.name,
+                            contact_name: r.contact_name,
+                            phone: r.phone,
+                            email: r.email,
+                            is_active: r.is_active,
+                            po_count: r.po_count,
+                            total_po_minor: r.total_po_minor,
+                            outstanding_po_count: r.outstanding_po_count,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetPurchaseOrderSummaryReport { outstanding_only } => {
+            #[derive(Serialize)]
+            struct Dto {
+                doc_number: String,
+                supplier_name: String,
+                status: String,
+                currency_code: String,
+                ordered_scaled: i64,
+                received_scaled: i64,
+                outstanding_scaled: i64,
+                total_minor: i64,
+                created_at_ms: i64,
+            }
+            match axion_storage::get_purchase_order_summary_report(&state.db, bid, outstanding_only)
+            {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|r| Dto {
+                            doc_number: r.doc_number,
+                            supplier_name: r.supplier_name,
+                            status: r.status,
+                            currency_code: r.currency_code,
+                            ordered_scaled: r.ordered_scaled,
+                            received_scaled: r.received_scaled,
+                            outstanding_scaled: r.outstanding_scaled,
+                            total_minor: r.total_minor,
+                            created_at_ms: r.created_at_ms,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetGoodsReceiptHistoryReport => {
+            #[derive(Serialize)]
+            struct Dto {
+                grn_doc_no: String,
+                po_doc_no: String,
+                supplier_name: String,
+                warehouse_code: String,
+                sku: String,
+                product_name: String,
+                accepted_scaled: i64,
+                rejected_scaled: i64,
+                delivery_date_ms: i64,
+            }
+            match axion_storage::get_goods_receipt_history_report(&state.db, bid) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|r| Dto {
+                            grn_doc_no: r.grn_doc_no,
+                            po_doc_no: r.po_doc_no,
+                            supplier_name: r.supplier_name,
+                            warehouse_code: r.warehouse_code,
+                            sku: r.sku,
+                            product_name: r.product_name,
+                            accepted_scaled: r.accepted_scaled,
+                            rejected_scaled: r.rejected_scaled,
+                            delivery_date_ms: r.delivery_date_ms,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetPurchasePriceHistoryReport => {
+            #[derive(Serialize)]
+            struct Dto {
+                received_at_ms: i64,
+                grn_doc_no: String,
+                supplier_name: String,
+                sku: String,
+                product_name: String,
+                qty_received_scaled: i64,
+                unit_cost_minor: i64,
+                total_cost_minor: i64,
+                currency_code: String,
+            }
+            match axion_storage::get_purchase_price_history_report(&state.db, bid) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|r| Dto {
+                            received_at_ms: r.received_at_ms,
+                            grn_doc_no: r.grn_doc_no,
+                            supplier_name: r.supplier_name,
+                            sku: r.sku,
+                            product_name: r.product_name,
+                            qty_received_scaled: r.qty_received_scaled,
+                            unit_cost_minor: r.unit_cost_minor,
+                            total_cost_minor: r.total_cost_minor,
+                            currency_code: r.currency_code,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
                 Err(e) => map_storage_err(e),
             }
         }

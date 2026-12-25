@@ -19,6 +19,7 @@ pub mod inventory;
 pub mod ledger;
 pub mod migrations;
 pub mod operations;
+pub mod purchase_reports;
 pub mod security;
 
 pub use accounting::{
@@ -104,6 +105,12 @@ pub use operations::{
     list_stock_verifications, list_verification_items, list_warehouse_stock,
     list_warehouse_transfers, list_warehouses, post_stock_verification, record_verification_count,
     set_warehouse_active, set_warehouse_stock_allocation, transfer_warehouse_stock,
+};
+pub use purchase_reports::{
+    GoodsReceiptReportRow, PurchaseOrderReportRow, PurchasePriceHistoryRow,
+    SupplierDirectoryReportRow, get_goods_receipt_history_report,
+    get_purchase_order_summary_report, get_purchase_price_history_report,
+    get_supplier_directory_report, set_supplier_active, transition_purchase_order_status,
 };
 pub use security::{
     ApprovalRequestRecord, LoginSessionResult, PermissionRecord, SecurityEventRecord,

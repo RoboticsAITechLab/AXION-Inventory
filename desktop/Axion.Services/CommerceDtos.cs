@@ -224,6 +224,72 @@ public sealed record SalesReturnDetailDto(
     public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAt).ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
 }
 
+public sealed record SupplierDirectoryReportDto(
+    [property: JsonPropertyName("supplier_code")] string SupplierCode,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("contact_name")] string ContactName,
+    [property: JsonPropertyName("phone")] string Phone,
+    [property: JsonPropertyName("email")] string Email,
+    [property: JsonPropertyName("is_active")] bool IsActive,
+    [property: JsonPropertyName("po_count")] long PoCount,
+    [property: JsonPropertyName("total_po_minor")] long TotalPoMinor,
+    [property: JsonPropertyName("outstanding_po_count")] long OutstandingPoCount)
+{
+    public string StatusDisplay => IsActive ? "Active" : "Inactive";
+    public string TotalPoDisplay => ActiveCurrencyContext.FormatMinor(TotalPoMinor);
+}
+
+public sealed record PurchaseOrderReportDto(
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("supplier_name")] string SupplierName,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("ordered_scaled")] long OrderedScaled,
+    [property: JsonPropertyName("received_scaled")] long ReceivedScaled,
+    [property: JsonPropertyName("outstanding_scaled")] long OutstandingScaled,
+    [property: JsonPropertyName("total_minor")] long TotalMinor,
+    [property: JsonPropertyName("created_at_ms")] long CreatedAtMs)
+{
+    public string OrderedDisplay => $"{OrderedScaled / 10_000.0m:0.####}";
+    public string ReceivedDisplay => $"{ReceivedScaled / 10_000.0m:0.####}";
+    public string OutstandingDisplay => $"{OutstandingScaled / 10_000.0m:0.####}";
+    public string TotalDisplay => ActiveCurrencyContext.FormatMinor(TotalMinor);
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAtMs).LocalDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+}
+
+public sealed record GoodsReceiptReportDto(
+    [property: JsonPropertyName("grn_doc_no")] string GrnDocNo,
+    [property: JsonPropertyName("po_doc_no")] string PoDocNo,
+    [property: JsonPropertyName("supplier_name")] string SupplierName,
+    [property: JsonPropertyName("warehouse_code")] string WarehouseCode,
+    [property: JsonPropertyName("sku")] string Sku,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("accepted_scaled")] long AcceptedScaled,
+    [property: JsonPropertyName("rejected_scaled")] long RejectedScaled,
+    [property: JsonPropertyName("delivery_date_ms")] long DeliveryDateMs)
+{
+    public string AcceptedDisplay => $"{AcceptedScaled / 10_000.0m:0.####}";
+    public string RejectedDisplay => $"{RejectedScaled / 10_000.0m:0.####}";
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(DeliveryDateMs).LocalDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+}
+
+public sealed record PurchasePriceHistoryReportDto(
+    [property: JsonPropertyName("received_at_ms")] long ReceivedAtMs,
+    [property: JsonPropertyName("grn_doc_no")] string GrnDocNo,
+    [property: JsonPropertyName("supplier_name")] string SupplierName,
+    [property: JsonPropertyName("sku")] string Sku,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("qty_received_scaled")] long QtyReceivedScaled,
+    [property: JsonPropertyName("unit_cost_minor")] long UnitCostMinor,
+    [property: JsonPropertyName("total_cost_minor")] long TotalCostMinor,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode)
+{
+    public string QtyDisplay => $"{QtyReceivedScaled / 10_000.0m:0.####}";
+    public string UnitCostDisplay => ActiveCurrencyContext.FormatMinor(UnitCostMinor);
+    public string TotalCostDisplay => ActiveCurrencyContext.FormatMinor(TotalCostMinor);
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(ReceivedAtMs).LocalDateTime.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+}
+
 public sealed record BackupReportDto(
     [property: JsonPropertyName("path")] string Path,
     [property: JsonPropertyName("size_bytes")] ulong SizeBytes,

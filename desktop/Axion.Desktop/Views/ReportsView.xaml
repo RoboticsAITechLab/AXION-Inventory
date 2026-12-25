@@ -121,6 +121,17 @@
           <Button Content="FIFO Returns CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportFifoReturnsClick" Margin="0,0,0,6" />
         </WrapPanel>
       </Border>
+
+      <TextBlock Text="PURCHASE &amp; SUPPLIER CSV EXPORTS" Style="{StaticResource KpiLabelStyle}" Margin="0,18,0,8" />
+      <Border Style="{StaticResource CardStyle}" Padding="14">
+        <WrapPanel>
+          <Button Content="Supplier Directory CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportSupplierDirectoryClick" Margin="0,0,8,6" />
+          <Button Content="PO Summary CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportPoSummaryClick" Margin="0,0,8,6" />
+          <Button Content="Outstanding POs CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportOutstandingPosClick" Margin="0,0,8,6" />
+          <Button Content="Goods Receipt History CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportGrnHistoryClick" Margin="0,0,8,6" />
+          <Button Content="Purchase Price History CSV" Style="{StaticResource PrimaryButtonStyle}" Click="OnExportPurchasePriceHistoryClick" Margin="0,0,0,6" />
+        </WrapPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

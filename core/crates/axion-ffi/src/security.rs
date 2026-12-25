@@ -427,15 +427,20 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "list_po_items"
         | "list_grn_items"
         | "list_requisitions"
-        | "list_purchase_invoices" => Some("procurement.view"),
+        | "list_purchase_invoices"
+        | "get_supplier_directory_report"
+        | "get_purchase_order_summary_report"
+        | "get_goods_receipt_history_report"
+        | "get_purchase_price_history_report" => Some("procurement.view"),
         "create_supplier"
         | "archive_supplier"
+        | "set_supplier_active"
         | "create_purchase_order"
         | "receive_po_goods"
         | "create_requisition"
         | "create_purchase_return"
         | "create_purchase_invoice" => Some("procurement.create"),
-        "update_requisition_status" => Some("procurement.approve"),
+        "update_requisition_status" | "transition_po_status" => Some("procurement.approve"),
 
         // Sales & Customers
         "list_customers"

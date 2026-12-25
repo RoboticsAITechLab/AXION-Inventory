@@ -238,6 +238,33 @@ public sealed class CommerceService
         _session.ExecuteCommandAsync<SalesReturnDetailDto>(
             new { op = "get_sales_return_detail", return_id = returnId }, ct);
 
+    public Task<CoreResult<bool>> SetSupplierActiveAsync(
+        string supplierId,
+        bool isActive,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(
+            new { op = "set_supplier_active", supplier_id = supplierId, is_active = isActive }, ct);
+
+    public Task<CoreResult<string>> TransitionPoStatusAsync(
+        string poId,
+        string targetStatus,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<string>(
+            new { op = "transition_po_status", po_id = poId, target_status = targetStatus }, ct);
+
+    public Task<CoreResult<List<SupplierDirectoryReportDto>>> GetSupplierDirectoryReportAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SupplierDirectoryReportDto>>(new { op = "get_supplier_directory_report" }, ct);
+
+    public Task<CoreResult<List<PurchaseOrderReportDto>>> GetPurchaseOrderSummaryReportAsync(bool outstandingOnly = false, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<PurchaseOrderReportDto>>(
+            new { op = "get_purchase_order_summary_report", outstanding_only = outstandingOnly }, ct);
+
+    public Task<CoreResult<List<GoodsReceiptReportDto>>> GetGoodsReceiptHistoryReportAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<GoodsReceiptReportDto>>(new { op = "get_goods_receipt_history_report" }, ct);
+
+    public Task<CoreResult<List<PurchasePriceHistoryReportDto>>> GetPurchasePriceHistoryReportAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<PurchasePriceHistoryReportDto>>(new { op = "get_purchase_price_history_report" }, ct);
+
     public Task<CoreResult<string>> CreateSalesReturnForFulfilmentAsync(
         string fulfilmentId,
         string productId,

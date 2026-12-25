@@ -269,4 +269,88 @@ public sealed partial class ReportsViewModel : ObservableObject
 
     private static string CsvCell(string s) => $"\"{Escape(s)}\"";
     private static string Escape(string s) => s.Replace("\"", "\"\"");
+
+    public async Task ExportSupplierDirectoryCsvAsync(string path)
+    {
+        ErrorMessage = null;
+        var res = await _commerce.GetSupplierDirectoryReportAsync();
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to load supplier directory.";
+            return;
+        }
+        var lines = new List<string> { "SupplierCode,Name,Contact,Phone,Email,Status,POCount,TotalPOValue,OutstandingPOCount" };
+        foreach (var r in res.Data)
+        {
+            lines.Add(string.Join(",",
+                CsvCell(r.SupplierCode), CsvCell(r.Name), CsvCell(r.ContactName), CsvCell(r.Phone),
+                CsvCell(r.Email), CsvCell(r.StatusDisplay), CsvCell(r.PoCount.ToString(CultureInfo.InvariantCulture)),
+                CsvCell(r.TotalPoDisplay), CsvCell(r.OutstandingPoCount.ToString(CultureInfo.InvariantCulture))));
+        }
+        await File.WriteAllLinesAsync(path, lines, System.Text.Encoding.UTF8);
+        StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} supplier directory row(s) to CSV.";
+    }
+
+    public async Task ExportPoSummaryCsvAsync(string path, bool outstandingOnly, string label)
+    {
+        ErrorMessage = null;
+        var res = await _commerce.GetPurchaseOrderSummaryReportAsync(outstandingOnly);
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? $"Failed to load {label}.";
+            return;
+        }
+        var lines = new List<string> { "PODoc,Supplier,Status,Currency,OrderedQty,ReceivedQty,OutstandingQty,TotalValue,CreatedDate" };
+        foreach (var r in res.Data)
+        {
+            lines.Add(string.Join(",",
+                CsvCell(r.DocNumber), CsvCell(r.SupplierName), CsvCell(r.Status), CsvCell(r.CurrencyCode),
+                CsvCell(r.OrderedDisplay), CsvCell(r.ReceivedDisplay), CsvCell(r.OutstandingDisplay),
+                CsvCell(r.TotalDisplay), CsvCell(r.DateDisplay)));
+        }
+        await File.WriteAllLinesAsync(path, lines, System.Text.Encoding.UTF8);
+        StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} {label} row(s) to CSV.";
+    }
+
+    public async Task ExportGrnHistoryCsvAsync(string path)
+    {
+        ErrorMessage = null;
+        var res = await _commerce.GetGoodsReceiptHistoryReportAsync();
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to load goods receipt history.";
+            return;
+        }
+        var lines = new List<string> { "GRNDoc,PODoc,Supplier,Warehouse,SKU,Product,AcceptedQty,RejectedQty,DeliveryDate" };
+        foreach (var r in res.Data)
+        {
+            lines.Add(string.Join(",",
+                CsvCell(r.GrnDocNo), CsvCell(r.PoDocNo), CsvCell(r.SupplierName), CsvCell(r.WarehouseCode),
+                CsvCell(r.Sku), CsvCell(r.ProductName), CsvCell(r.AcceptedDisplay), CsvCell(r.RejectedDisplay),
+                CsvCell(r.DateDisplay)));
+        }
+        await File.WriteAllLinesAsync(path, lines, System.Text.Encoding.UTF8);
+        StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} goods receipt row(s) to CSV.";
+    }
+
+    public async Task ExportPurchasePriceHistoryCsvAsync(string path)
+    {
+        ErrorMessage = null;
+        var res = await _commerce.GetPurchasePriceHistoryReportAsync();
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to load purchase price history.";
+            return;
+        }
+        var lines = new List<string> { "ReceivedDate,GRNDoc,Supplier,SKU,Product,ReceivedQty,UnitCost,TotalCost,Currency" };
+        foreach (var r in res.Data)
+        {
+            lines.Add(string.Join(",",
+                CsvCell(r.DateDisplay), CsvCell(r.GrnDocNo), CsvCell(r.SupplierName), CsvCell(r.Sku),
+                CsvCell(r.ProductName), CsvCell(r.QtyDisplay), CsvCell(r.UnitCostDisplay), CsvCell(r.TotalCostDisplay),
+                CsvCell(r.CurrencyCode)));
+        }
+        await File.WriteAllLinesAsync(path, lines, System.Text.Encoding.UTF8);
+        StatusMessage = $"Exported {res.Data.Count.ToString(CultureInfo.InvariantCulture)} purchase price history row(s) to CSV.";
+    }
 }

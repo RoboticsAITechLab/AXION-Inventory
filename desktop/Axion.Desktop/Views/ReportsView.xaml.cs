@@ -116,4 +116,44 @@ public partial class ReportsView : UserControl
             await vm.ExportFifoReturnsCsvAsync(path);
         }
     }
+
+    private async void OnExportSupplierDirectoryClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-supplier-directory.csv") is { } path)
+        {
+            await vm.ExportSupplierDirectoryCsvAsync(path);
+        }
+    }
+
+    private async void OnExportPoSummaryClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-purchase-orders.csv") is { } path)
+        {
+            await vm.ExportPoSummaryCsvAsync(path, false, "Purchase Orders");
+        }
+    }
+
+    private async void OnExportOutstandingPosClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-outstanding-pos.csv") is { } path)
+        {
+            await vm.ExportPoSummaryCsvAsync(path, true, "Outstanding POs");
+        }
+    }
+
+    private async void OnExportGrnHistoryClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-goods-receipts.csv") is { } path)
+        {
+            await vm.ExportGrnHistoryCsvAsync(path);
+        }
+    }
+
+    private async void OnExportPurchasePriceHistoryClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is ReportsViewModel vm && PromptCsvPath("axion-purchase-price-history.csv") is { } path)
+        {
+            await vm.ExportPurchasePriceHistoryCsvAsync(path);
+        }
+    }
 }
