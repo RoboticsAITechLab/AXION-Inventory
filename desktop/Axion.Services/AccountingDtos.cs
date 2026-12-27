@@ -316,3 +316,28 @@ public static class AccountingFormat
 {
     public static string Money(long minor) => ActiveCurrencyContext.FormatMinor(minor);
 }
+
+public sealed record GstSummaryDto(
+    [property: JsonPropertyName("from_ms")] long? FromMs,
+    [property: JsonPropertyName("to_ms")] long? ToMs,
+    [property: JsonPropertyName("outward_invoice_count")] long OutwardInvoiceCount,
+    [property: JsonPropertyName("outward_taxable_minor")] long OutwardTaxableMinor,
+    [property: JsonPropertyName("output_tax_minor")] long OutputTaxMinor,
+    [property: JsonPropertyName("inward_invoice_count")] long InwardInvoiceCount,
+    [property: JsonPropertyName("inward_taxable_minor")] long InwardTaxableMinor,
+    [property: JsonPropertyName("input_tax_minor")] long InputTaxMinor,
+    [property: JsonPropertyName("net_tax_liability_minor")] long NetTaxLiabilityMinor,
+    [property: JsonPropertyName("gl_output_tax_minor")] long GlOutputTaxMinor,
+    [property: JsonPropertyName("gl_input_tax_minor")] long GlInputTaxMinor,
+    [property: JsonPropertyName("is_reconciled")] bool IsReconciled,
+    [property: JsonPropertyName("basis_note")] string BasisNote)
+{
+    public string OutwardTaxableDisplay => AccountingFormat.Money(OutwardTaxableMinor);
+    public string OutputTaxDisplay => AccountingFormat.Money(OutputTaxMinor);
+    public string InwardTaxableDisplay => AccountingFormat.Money(InwardTaxableMinor);
+    public string InputTaxDisplay => AccountingFormat.Money(InputTaxMinor);
+    public string NetLiabilityDisplay => AccountingFormat.Money(NetTaxLiabilityMinor);
+    public string GlOutputTaxDisplay => AccountingFormat.Money(GlOutputTaxMinor);
+    public string GlInputTaxDisplay => AccountingFormat.Money(GlInputTaxMinor);
+    public string ReconciliationDisplay => IsReconciled ? "RECONCILED WITH GL" : "VARIANCE DETECTED";
+}

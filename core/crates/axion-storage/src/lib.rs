@@ -6,6 +6,7 @@
 //! WAL-aware verified backup/restore primitives.
 
 pub mod accounting;
+pub mod accounting_integration;
 pub mod backup;
 pub mod catalog;
 pub mod commerce;
@@ -42,6 +43,10 @@ pub use accounting::{
     list_bank_statement_lines, list_expenses, list_journal_entries, match_bank_statement_line,
     record_cash_bank_transfer, reverse_journal_entry, seed_default_accounts,
     set_accounting_period_status,
+};
+pub use accounting_integration::{
+    GstSummaryReport, get_gst_summary, post_purchase_invoice_to_gl, post_sales_invoice_to_gl,
+    post_sales_payment_to_gl, post_supplier_payment_to_gl,
 };
 pub use backup::{
     BackupReport, create_verified_backup, restore_verified_backup, verify_backup_file,

@@ -41,6 +41,68 @@ public sealed partial class AccountingViewModel : ObservableObject
     [ObservableProperty] private ProductValuationDto? _selectedValuationProduct;
     [ObservableProperty] private string _accountSearchText = "";
     [ObservableProperty] private string _journalSearchText = "";
+    [ObservableProperty] private GstSummaryDto? _gstSummary;
+
+    [RelayCommand]
+    private async Task RefreshGstAsync()
+    {
+        var res = await _service.GetGstSummaryAsync();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            GstSummary = res.Data;
+            StatusMessage = $"GST summary loaded — {res.Data.ReconciliationDisplay}.";
+        }
+        else
+        {
+            StatusMessage = res.Error?.Message ?? "Failed to load GST summary.";
+        }
+    }
+
+    public async Task ExportTrialBalancePdfAsync(string path)
+    {
+        try
+        {
+            var isBalanced = string.Equals(TrialBalanceStatus, "BALANCED", StringComparison.OrdinalIgnoreCase);
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateTrialBalancePdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                isBalanced,
+                TrialBalanceTotals,
+                TrialBalanceTotals,
+                TrialBalanceRows.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported Trial Balance PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportGstPdfAsync(string path)
+    {
+        if (GstSummary is null)
+        {
+            await RefreshGstAsync();
+        }
+        if (GstSummary is null)
+        {
+            return;
+        }
+        try
+        {
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateGstSummaryPdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                GstSummary);
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported GST Summary PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
 
     partial void OnValuationSearchTextChanged(string value) => ApplyValuationFilter();
     partial void OnSelectedValuationProductChanged(ProductValuationDto? value) => ApplyValuationFilter();

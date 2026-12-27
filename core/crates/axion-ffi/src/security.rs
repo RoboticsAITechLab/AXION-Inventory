@@ -437,6 +437,7 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "list_crm_activities"
         | "list_customer_sku_prices"
         | "resolve_customer_product_price"
+        | "get_gst_summary"
         | "list_supplier_payments"
         | "list_supplier_payment_allocations"
         | "list_supplier_payables"
@@ -471,6 +472,10 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "update_crm_activity_status"
         | "create_customer_sku_price"
         | "set_customer_sku_price_active"
+        | "post_sales_invoice_to_gl"
+        | "post_sales_payment_to_gl"
+        | "post_purchase_invoice_to_gl"
+        | "post_supplier_payment_to_gl"
         | "create_requisition"
         | "create_purchase_return"
         | "create_purchase_invoice" => Some("procurement.create"),

@@ -29,4 +29,40 @@ public partial class AccountingView : UserControl
             await vm.ExportExpensesCsvAsync(dlg.FileName);
         }
     }
+
+    private async void OnExportGstPdfClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm)
+        {
+            return;
+        }
+        var dlg = new SaveFileDialog
+        {
+            Title = "Export GST Summary PDF",
+            Filter = "PDF Document (*.pdf)|*.pdf",
+            FileName = $"gst-summary-{DateTime.Now:yyyyMMdd}.pdf"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            await vm.ExportGstPdfAsync(dlg.FileName);
+        }
+    }
+
+    private async void OnExportTrialBalancePdfClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm)
+        {
+            return;
+        }
+        var dlg = new SaveFileDialog
+        {
+            Title = "Export Trial Balance PDF",
+            Filter = "PDF Document (*.pdf)|*.pdf",
+            FileName = $"trial-balance-{DateTime.Now:yyyyMMdd}.pdf"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            await vm.ExportTrialBalancePdfAsync(dlg.FileName);
+        }
+    }
 }
