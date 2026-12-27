@@ -49,5 +49,14 @@ public sealed class FinancialPdfTests
             "AXION Test Biz", "USD",
             [new ExpenseDto { DocNumber = "EXP-1", ExpenseAccountName = "Rent", Description = "Office", TotalMinor = 25_000 }]);
         AssertValidPdf(exp);
+
+        var cf = FinancialPdfGenerator.GenerateCashFlowPdf(
+            "AXION Test Biz", "USD", "$1,000.00", "$250.00", "$750.00");
+        AssertValidPdf(cf);
+
+        var gl = FinancialPdfGenerator.GenerateGeneralLedgerPdf(
+            "AXION Test Biz", "1000 — Cash", "USD", "$750.00",
+            [new GeneralLedgerRowDto { DocNumber = "JE-1", Description = "Opening", DebitMinor = 100_000, CreditMinor = 0, RunningBalanceMinor = 100_000 }]);
+        AssertValidPdf(gl);
     }
 }

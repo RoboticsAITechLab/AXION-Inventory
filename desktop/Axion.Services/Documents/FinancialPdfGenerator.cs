@@ -376,6 +376,105 @@ public static class FinancialPdfGenerator
         }).GeneratePdf();
     }
 
+    public static byte[] GenerateCashFlowPdf(
+        string businessName,
+        string currencyCode,
+        string inflowsDisplay,
+        string outflowsDisplay,
+        string netCashFlowDisplay)
+    {
+        ConfigureLicense();
+        return Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(34);
+                page.DefaultTextStyle(x => x.FontSize(10));
+
+                page.Header().Column(col =>
+                {
+                    col.Item().Text(businessName).FontSize(15).SemiBold();
+                    col.Item().Text($"Cash Flow Statement ({currencyCode})").FontSize(11).FontColor(Colors.Grey.Darken2);
+                    col.Item().Text($"Generated: {DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}").FontSize(8).FontColor(Colors.Grey.Medium);
+                    col.Item().PaddingVertical(6).LineHorizontal(1).LineColor(Colors.Grey.Lighten1);
+                });
+
+                page.Content().Table(t =>
+                {
+                    t.ColumnsDefinition(c => { c.RelativeColumn(2.5f); c.RelativeColumn(1.2f); });
+                    AddRow(t, "Total Cash & Bank Inflows", inflowsDisplay);
+                    AddRow(t, "Total Cash & Bank Outflows", outflowsDisplay);
+                    t.Cell().PaddingVertical(6).BorderTop(1.2f).Text("Net Cash Flow").SemiBold();
+                    t.Cell().PaddingVertical(6).BorderTop(1.2f).AlignRight().Text(netCashFlowDisplay).SemiBold();
+                });
+
+                page.Footer().AlignCenter().Text(x => { x.Span("Page "); x.CurrentPageNumber(); x.Span(" of "); x.TotalPages(); });
+            });
+        }).GeneratePdf();
+    }
+
+    public static byte[] GenerateGeneralLedgerPdf(
+        string businessName,
+        string accountLabel,
+        string currencyCode,
+        string closingBalanceDisplay,
+        IReadOnlyList<GeneralLedgerRowDto> rows)
+    {
+        ConfigureLicense();
+        return Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(30);
+                page.DefaultTextStyle(x => x.FontSize(8.2f));
+
+                page.Header().Column(col =>
+                {
+                    col.Item().Text(businessName).FontSize(14).SemiBold();
+                    col.Item().Text($"General Ledger — {accountLabel} ({currencyCode})").FontSize(10.5f).FontColor(Colors.Grey.Darken2);
+                    col.Item().Text($"Generated: {DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}  |  Closing Balance: {closingBalanceDisplay}")
+                        .FontSize(8).FontColor(Colors.Grey.Medium);
+                    col.Item().PaddingVertical(5).LineHorizontal(1).LineColor(Colors.Grey.Lighten1);
+                });
+
+                page.Content().Table(t =>
+                {
+                    t.ColumnsDefinition(c =>
+                    {
+                        c.ConstantColumn(65);
+                        c.ConstantColumn(60);
+                        c.RelativeColumn(1.6f);
+                        c.ConstantColumn(70);
+                        c.ConstantColumn(70);
+                        c.ConstantColumn(75);
+                    });
+                    t.Header(h =>
+                    {
+                        h.Cell().Text("Doc #").SemiBold();
+                        h.Cell().Text("Date").SemiBold();
+                        h.Cell().Text("Description").SemiBold();
+                        h.Cell().AlignRight().Text("Debit").SemiBold();
+                        h.Cell().AlignRight().Text("Credit").SemiBold();
+                        h.Cell().AlignRight().Text("Balance").SemiBold();
+                    });
+                    foreach (var r in rows)
+                    {
+                        t.Cell().PaddingVertical(2).Text(r.DocNumber);
+                        t.Cell().PaddingVertical(2).Text(r.DateDisplay);
+                        t.Cell().PaddingVertical(2).Text(r.Description ?? string.Empty);
+                        t.Cell().PaddingVertical(2).AlignRight().Text(r.DebitDisplay);
+                        t.Cell().PaddingVertical(2).AlignRight().Text(r.CreditDisplay);
+                        t.Cell().PaddingVertical(2).AlignRight().Text(r.BalanceDisplay);
+                    }
+                });
+
+                page.Footer().AlignCenter().Text(x => { x.Span("Page "); x.CurrentPageNumber(); x.Span(" of "); x.TotalPages(); });
+            });
+        }).GeneratePdf();
+    }
+
     private static void ComposeSectionLines(IContainer container, IReadOnlyList<StatementLineDto> lines)
     {
         container.Table(t =>

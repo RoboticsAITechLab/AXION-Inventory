@@ -341,3 +341,8 @@ public sealed record GstSummaryDto(
     public string GlInputTaxDisplay => AccountingFormat.Money(GlInputTaxMinor);
     public string ReconciliationDisplay => IsReconciled ? "RECONCILED WITH GL" : "VARIANCE DETECTED";
 }
+
+public sealed record CashFlowStatementDto(
+    [property: JsonPropertyName("total_inflow_minor")] long TotalInflowMinor,
+    [property: JsonPropertyName("total_outflow_minor")] long TotalOutflowMinor,
+    [property: JsonPropertyName("net_cash_movement_minor")] long NetCashMovementMinor);

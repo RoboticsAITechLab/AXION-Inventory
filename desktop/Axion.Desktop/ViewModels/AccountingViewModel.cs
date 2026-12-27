@@ -201,6 +201,49 @@ public sealed partial class AccountingViewModel : ObservableObject
         }
     }
 
+    public async Task ExportCashFlowPdfAsync(string path)
+    {
+        try
+        {
+            var cfRes = await _service.GetCashFlowAsync();
+            var inflows = cfRes.IsSuccess && cfRes.Data is not null ? AccountingFormat.Money(cfRes.Data.TotalInflowMinor) : AccountingFormat.Money(0);
+            var outflows = cfRes.IsSuccess && cfRes.Data is not null ? AccountingFormat.Money(cfRes.Data.TotalOutflowMinor) : AccountingFormat.Money(0);
+            var net = cfRes.IsSuccess && cfRes.Data is not null ? AccountingFormat.Money(cfRes.Data.NetCashMovementMinor) : AccountingFormat.Money(0);
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateCashFlowPdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                inflows,
+                outflows,
+                net);
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported Cash Flow PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportGeneralLedgerPdfAsync(string path)
+    {
+        try
+        {
+            var label = SelectedLedgerAccount?.DisplayLabel ?? "Selected Account";
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateGeneralLedgerPdf(
+                "AXION Inventory Business",
+                label,
+                ActiveCurrencyContext.CurrencyCode,
+                LedgerClosingDisplay,
+                LedgerRows.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported General Ledger PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
     partial void OnValuationSearchTextChanged(string value) => ApplyValuationFilter();
     partial void OnSelectedValuationProductChanged(ProductValuationDto? value) => ApplyValuationFilter();
     partial void OnAccountSearchTextChanged(string value) => ApplyAccountFilter();

@@ -107,4 +107,18 @@ public partial class AccountingView : UserControl
         var dlg = new SaveFileDialog { Title = "Export Expenses PDF", Filter = "PDF Document (*.pdf)|*.pdf", FileName = $"expenses-{DateTime.Now:yyyyMMdd}.pdf" };
         if (dlg.ShowDialog() == true) { await vm.ExportExpensesPdfAsync(dlg.FileName); }
     }
+
+    private async void OnExportCashFlowPdfClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm) { return; }
+        var dlg = new SaveFileDialog { Title = "Export Cash Flow PDF", Filter = "PDF Document (*.pdf)|*.pdf", FileName = $"cash-flow-{DateTime.Now:yyyyMMdd}.pdf" };
+        if (dlg.ShowDialog() == true) { await vm.ExportCashFlowPdfAsync(dlg.FileName); }
+    }
+
+    private async void OnExportGeneralLedgerPdfClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm) { return; }
+        var dlg = new SaveFileDialog { Title = "Export General Ledger PDF", Filter = "PDF Document (*.pdf)|*.pdf", FileName = $"general-ledger-{DateTime.Now:yyyyMMdd}.pdf" };
+        if (dlg.ShowDialog() == true) { await vm.ExportGeneralLedgerPdfAsync(dlg.FileName); }
+    }
 }
