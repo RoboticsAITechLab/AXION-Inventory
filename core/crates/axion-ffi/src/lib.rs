@@ -533,6 +533,18 @@ enum Command {
     GetPurchaseOrderDocument {
         po_id: String,
     },
+    GetEnterpriseSalesInsights {
+        from_ms: i64,
+        to_ms: i64,
+    },
+    GetSalesByProductReport {
+        from_ms: i64,
+        to_ms: i64,
+    },
+    GetSalesByCustomerReport {
+        from_ms: i64,
+        to_ms: i64,
+    },
     CreateSalesReturn {
         product_id: String,
         quantity_scaled: i64,
@@ -3069,6 +3081,142 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                         })
                         .collect(),
                 }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetEnterpriseSalesInsights { from_ms, to_ms } => {
+            #[derive(Serialize)]
+            struct ProdRowDto {
+                sku: String,
+                product_name: String,
+                qty_sold_scaled: i64,
+                revenue_minor: i64,
+                tax_minor: i64,
+                invoice_count: i64,
+            }
+            #[derive(Serialize)]
+            struct CustRowDto {
+                customer_name: String,
+                invoice_count: i64,
+                total_invoiced_minor: i64,
+                total_paid_minor: i64,
+                outstanding_minor: i64,
+            }
+            #[derive(Serialize)]
+            struct PmRowDto {
+                method: String,
+                payment_count: i64,
+                total_minor: i64,
+            }
+            #[derive(Serialize)]
+            struct InsightsDto {
+                gross_sales_minor: i64,
+                total_discount_minor: i64,
+                total_tax_minor: i64,
+                total_shipping_minor: i64,
+                total_invoiced_minor: i64,
+                total_refunded_minor: i64,
+                net_sales_minor: i64,
+                invoice_count: i64,
+                average_order_value_minor: i64,
+                top_products: Vec<ProdRowDto>,
+                top_customers: Vec<CustRowDto>,
+                payment_methods: Vec<PmRowDto>,
+            }
+            match axion_storage::get_enterprise_sales_insights(&state.db, bid, from_ms, to_ms) {
+                Ok(d) => ok_json(InsightsDto {
+                    gross_sales_minor: d.gross_sales_minor,
+                    total_discount_minor: d.total_discount_minor,
+                    total_tax_minor: d.total_tax_minor,
+                    total_shipping_minor: d.total_shipping_minor,
+                    total_invoiced_minor: d.total_invoiced_minor,
+                    total_refunded_minor: d.total_refunded_minor,
+                    net_sales_minor: d.net_sales_minor,
+                    invoice_count: d.invoice_count,
+                    average_order_value_minor: d.average_order_value_minor,
+                    top_products: d
+                        .top_products
+                        .into_iter()
+                        .map(|p| ProdRowDto {
+                            sku: p.sku,
+                            product_name: p.product_name,
+                            qty_sold_scaled: p.qty_sold_scaled,
+                            revenue_minor: p.revenue_minor,
+                            tax_minor: p.tax_minor,
+                            invoice_count: p.invoice_count,
+                        })
+                        .collect(),
+                    top_customers: d
+                        .top_customers
+                        .into_iter()
+                        .map(|c| CustRowDto {
+                            customer_name: c.customer_name,
+                            invoice_count: c.invoice_count,
+                            total_invoiced_minor: c.total_invoiced_minor,
+                            total_paid_minor: c.total_paid_minor,
+                            outstanding_minor: c.outstanding_minor,
+                        })
+                        .collect(),
+                    payment_methods: d
+                        .payment_methods
+                        .into_iter()
+                        .map(|m| PmRowDto {
+                            method: m.method,
+                            payment_count: m.payment_count,
+                            total_minor: m.total_minor,
+                        })
+                        .collect(),
+                }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetSalesByProductReport { from_ms, to_ms } => {
+            #[derive(Serialize)]
+            struct ProdRowDto {
+                sku: String,
+                product_name: String,
+                qty_sold_scaled: i64,
+                revenue_minor: i64,
+                tax_minor: i64,
+                invoice_count: i64,
+            }
+            match axion_storage::get_sales_by_product_report(&state.db, bid, from_ms, to_ms) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|p| ProdRowDto {
+                            sku: p.sku,
+                            product_name: p.product_name,
+                            qty_sold_scaled: p.qty_sold_scaled,
+                            revenue_minor: p.revenue_minor,
+                            tax_minor: p.tax_minor,
+                            invoice_count: p.invoice_count,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetSalesByCustomerReport { from_ms, to_ms } => {
+            #[derive(Serialize)]
+            struct CustRowDto {
+                customer_name: String,
+                invoice_count: i64,
+                total_invoiced_minor: i64,
+                total_paid_minor: i64,
+                outstanding_minor: i64,
+            }
+            match axion_storage::get_sales_by_customer_report(&state.db, bid, from_ms, to_ms) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|c| CustRowDto {
+                            customer_name: c.customer_name,
+                            invoice_count: c.invoice_count,
+                            total_invoiced_minor: c.total_invoiced_minor,
+                            total_paid_minor: c.total_paid_minor,
+                            outstanding_minor: c.outstanding_minor,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
                 Err(e) => map_storage_err(e),
             }
         }

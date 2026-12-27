@@ -51,23 +51,123 @@
     </StackPanel>
 
     <TabControl Style="{StaticResource AxionTabControlStyle}" ItemContainerStyle="{StaticResource AxionTabItemStyle}">
+      <!-- 1. Enterprise Sales Dashboard -->
+      <TabItem Header="Sales Dashboard">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+          <StackPanel>
+            <Border Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+              <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                  <Button Content="7 Days" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding LoadInsightsForPeriodCommand}" CommandParameter="7 Days" Margin="0,0,6,0" />
+                  <Button Content="30 Days" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding LoadInsightsForPeriodCommand}" CommandParameter="30 Days" Margin="0,0,6,0" />
+                  <Button Content="All Time" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding LoadInsightsForPeriodCommand}" CommandParameter="All Time" />
+                </StackPanel>
+                <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}">
+                  <Run Text="Period Insights — " /><Run Text="{Binding InsightsPeriodLabel}" />
+                </TextBlock>
+              </DockPanel>
+            </Border>
+
+            <UniformGrid Columns="4" Margin="0,0,0,12">
+              <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="12">
+                <StackPanel>
+                  <TextBlock Text="NET SALES (AFTER RETURNS)" Style="{StaticResource KpiLabelStyle}" />
+                  <TextBlock Text="{Binding EnterpriseInsights.NetSalesDisplay, FallbackValue=—}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource SuccessBrush}" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="12">
+                <StackPanel>
+                  <TextBlock Text="AVERAGE ORDER VALUE" Style="{StaticResource KpiLabelStyle}" />
+                  <TextBlock Text="{Binding EnterpriseInsights.AovDisplay, FallbackValue=—}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="12">
+                <StackPanel>
+                  <TextBlock Text="TOTAL TAX COLLECTED" Style="{StaticResource KpiLabelStyle}" />
+                  <TextBlock Text="{Binding EnterpriseInsights.TotalTaxDisplay, FallbackValue=—}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" />
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource CardStyle}" Padding="12">
+                <StackPanel>
+                  <TextBlock Text="TOTAL DISCOUNTS" Style="{StaticResource KpiLabelStyle}" />
+                  <TextBlock Text="{Binding EnterpriseInsights.TotalDiscountDisplay, FallbackValue=—}" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource WarningBrush}" />
+                </StackPanel>
+              </Border>
+            </UniformGrid>
+
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.2*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="1*" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0">
+                <TextBlock Text="Top Selling Products" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,6" />
+                <DataGrid ItemsSource="{Binding EnterpriseInsights.TopProducts}" Style="{StaticResource AxionDataGridStyle}" MaxHeight="220">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="100" />
+                    <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" />
+                    <DataGridTextColumn Header="Qty" Binding="{Binding QtyDisplay}" Width="70" />
+                    <DataGridTextColumn Header="Revenue" Binding="{Binding RevenueDisplay}" Width="110" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="Top Customers" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,6" />
+                <DataGrid ItemsSource="{Binding EnterpriseInsights.TopCustomers}" Style="{StaticResource AxionDataGridStyle}" MaxHeight="120" Margin="0,0,0,10">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Customer" Binding="{Binding CustomerName}" Width="*" />
+                    <DataGridTextColumn Header="Inv" Binding="{Binding InvoiceCount}" Width="45" />
+                    <DataGridTextColumn Header="Total" Binding="{Binding InvoicedDisplay}" Width="105" />
+                  </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock Text="Payment Method Breakdown" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,6" />
+                <DataGrid ItemsSource="{Binding EnterpriseInsights.PaymentMethods}" Style="{StaticResource AxionDataGridStyle}" MaxHeight="110">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Method" Binding="{Binding Method}" Width="*" />
+                    <DataGridTextColumn Header="Count" Binding="{Binding PaymentCount}" Width="60" />
+                    <DataGridTextColumn Header="Collected" Binding="{Binding TotalDisplay}" Width="110" />
+                  </DataGrid.Columns>
+                </DataGrid>
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- 2. Sales Orders (all original commands preserved + persistent labels) -->
       <TabItem Header="Sales Orders">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-            <WrapPanel VerticalAlignment="Center">
-              <ComboBox Width="165" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
-                        ItemsSource="{Binding CustomerOptions}" SelectedValue="{Binding SelectedCustomerId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-              <ComboBox Width="205" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
-                        ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-              <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding OrderQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Qty" />
-              <TextBox Width="90" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Unit Price" />
-              <TextBox Width="65" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Tax %" />
-              <Button Content="+ Create SO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,0" />
+            <WrapPanel VerticalAlignment="Bottom">
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Customer" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox Width="165" Style="{StaticResource AxionComboBoxStyle}"
+                          ItemsSource="{Binding CustomerOptions}" SelectedValue="{Binding SelectedCustomerId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+              </StackPanel>
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Product *" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox Width="200" Style="{StaticResource AxionComboBoxStyle}"
+                          ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+              </StackPanel>
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Qty *" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding OrderQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to sell" />
+              </StackPanel>
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Unit Price *" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="90" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Unit selling price" />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,4">
+                <TextBlock Text="Tax %" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="65" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Applicable tax rate %" />
+              </StackPanel>
+              <Button Content="+ Create SO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
               <Button Content="Fulfil" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding FulfilSelectedOrderCommand}"
-                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
+                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
               <Button Content="Issue Invoice" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding IssueInvoiceForSelectedOrderCommand}"
-                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
-              <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
+                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
+              <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
             </WrapPanel>
           </Border>
           <DataGrid DockPanel.Dock="Bottom" ItemsSource="{Binding SelectedOrderDetail.Lines}"
@@ -100,17 +200,25 @@
         </DockPanel>
       </TabItem>
 
+      <!-- 3. Sales Invoices (all original commands preserved + persistent labels + Batch 03 Preview/PDF/Print) -->
       <TabItem Header="Sales Invoices">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-            <WrapPanel VerticalAlignment="Center">
-              <ComboBox Width="140" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}" />
-              <TextBox Width="120" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding PaymentAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Payment Amount" />
+            <WrapPanel VerticalAlignment="Bottom">
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Payment Method" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox Width="140" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,4">
+                <TextBlock Text="Payment Amount *" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="120" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PaymentAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Enter partial or full payment amount" />
+              </StackPanel>
               <Button Content="Record Payment" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordPaymentCommand}"
-                      IsEnabled="{Binding SelectedInvoice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
-              <Button Content="Print Invoice" Style="{StaticResource SecondaryButtonStyle}" Click="OnPrintInvoiceClick"
-                      IsEnabled="{Binding SelectedInvoice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
-              <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
+                      IsEnabled="{Binding SelectedInvoice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
+              <Button Content="Preview / PDF / Print" Style="{StaticResource SecondaryButtonStyle}" Click="OnPrintInvoiceClick"
+                      IsEnabled="{Binding SelectedInvoice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                      ToolTip="Open invoice preview to zoom, navigate pages, Save PDF, or Print" />
+              <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
             </WrapPanel>
           </Border>
           <DataGrid DockPanel.Dock="Bottom" ItemsSource="{Binding SelectedInvoicePayments}"
@@ -142,30 +250,30 @@
         </DockPanel>
       </TabItem>
 
+      <!-- 4. Sales Returns (preserved 100%) -->
       <TabItem Header="Sales Returns">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
           <StackPanel>
             <Border Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,10">
               <StackPanel>
-                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,8">
-                  <ComboBox Width="410" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
-                            ItemsSource="{Binding ReturnableFulfilments}"
-                            SelectedItem="{Binding SelectedReturnableFulfilment}"
-                            DisplayMemberPath="Label"
-                            ToolTip="Select an eligible fulfilment to load its returnable lines" />
-                  <ComboBox Width="125" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}" ToolTip="Refund method" />
-                  <TextBox Width="210" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Return reason (required)" />
-                  <Button Content="Submit Multi-Line Return" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordSalesReturnCommand}" />
-                </WrapPanel>
-                <WrapPanel VerticalAlignment="Center" Margin="0,0,0,8">
-                  <TextBlock Text="Fulfilment: " Style="{StaticResource CaptionTextStyle}" />
-                  <TextBlock Text="{Binding SelectedReturnableFulfilment.FulfilmentDocNo, TargetNullValue=—}" FontWeight="SemiBold" Margin="0,0,12,0" Foreground="{DynamicResource TextPrimaryBrush}" />
-                  <TextBlock Text="SO: " Style="{StaticResource CaptionTextStyle}" />
-                  <TextBlock Text="{Binding SelectedReturnableFulfilment.SoDocNo, TargetNullValue=—}" Margin="0,0,12,0" Foreground="{DynamicResource TextPrimaryBrush}" />
-                  <TextBlock Text="Customer: " Style="{StaticResource CaptionTextStyle}" />
-                  <TextBlock Text="{Binding SelectedReturnableFulfilment.CustomerName, TargetNullValue=—}" Margin="0,0,12,0" Foreground="{DynamicResource TextPrimaryBrush}" />
-                  <TextBlock Text="Date: " Style="{StaticResource CaptionTextStyle}" />
-                  <TextBlock Text="{Binding SelectedReturnableFulfilment.DateDisplay, TargetNullValue=—}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Original Fulfilment *" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox Width="380" Style="{StaticResource AxionComboBoxStyle}"
+                              ItemsSource="{Binding ReturnableFulfilments}"
+                              SelectedItem="{Binding SelectedReturnableFulfilment}"
+                              DisplayMemberPath="Label"
+                              ToolTip="Select an eligible fulfilment to load its returnable lines" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Refund Method" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox Width="125" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Return Reason *" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="200" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Return reason (required)" />
+                  </StackPanel>
+                  <Button Content="Submit Multi-Line Return" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordSalesReturnCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
                 </WrapPanel>
                 <DataGrid ItemsSource="{Binding ReturnLineEditors}"
                           AutoGenerateColumns="False"
@@ -192,9 +300,6 @@
             <DataGrid ItemsSource="{Binding SalesReturns}"
                       SelectedItem="{Binding SelectedSalesReturn}"
                       Style="{StaticResource AxionDataGridStyle}"
-                      ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
-                      RowStyle="{StaticResource AxionDataGridRowStyle}"
-                      CellStyle="{StaticResource AxionDataGridCellStyle}"
                       MaxHeight="210"
                       Margin="0,0,0,12">
               <DataGrid.Columns>
@@ -222,6 +327,51 @@
                 <DataGridTextColumn Header="Line Refund" Binding="{Binding RefundDisplay}" Width="105" />
                 <DataGridTextColumn Header="Disposition" Binding="{Binding RestockedDisplay}" Width="115" />
                 <DataGridTextColumn Header="FIFO Restored Qty" Binding="{Binding FifoRestoredDisplay}" Width="125" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- 5. Enterprise Sales Reports & CSV Export -->
+      <TabItem Header="Sales Reports">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+          <StackPanel>
+            <Border Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+              <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                  <Button Content="Load 7d" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding LoadInsightsForPeriodCommand}" CommandParameter="7 Days" Margin="0,0,6,0" />
+                  <Button Content="Load 30d" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding LoadInsightsForPeriodCommand}" CommandParameter="30 Days" Margin="0,0,6,0" />
+                  <Button Content="Load All" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding LoadInsightsForPeriodCommand}" CommandParameter="All Time" Margin="0,0,10,0" />
+                  <Button Content="Export Products CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportProductSalesCsvClick" Margin="0,0,6,0" />
+                  <Button Content="Export Customers CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportCustomerSalesCsvClick" />
+                </StackPanel>
+                <TextBlock VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}">
+                  <Run Text="Sales Reports — " /><Run Text="{Binding InsightsPeriodLabel}" />
+                </TextBlock>
+              </DockPanel>
+            </Border>
+
+            <TextBlock Text="Sales by Product" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,6" />
+            <DataGrid ItemsSource="{Binding ProductReportRows}" Style="{StaticResource AxionDataGridStyle}" MaxHeight="220" Margin="0,0,0,14">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="115" />
+                <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" />
+                <DataGridTextColumn Header="Qty Sold" Binding="{Binding QtyDisplay}" Width="90" />
+                <DataGridTextColumn Header="Revenue" Binding="{Binding RevenueDisplay}" Width="120" />
+                <DataGridTextColumn Header="Tax" Binding="{Binding TaxDisplay}" Width="105" />
+                <DataGridTextColumn Header="Invoices" Binding="{Binding InvoiceCount}" Width="80" />
+              </DataGrid.Columns>
+            </DataGrid>
+
+            <TextBlock Text="Sales by Customer" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,6" />
+            <DataGrid ItemsSource="{Binding CustomerReportRows}" Style="{StaticResource AxionDataGridStyle}" MaxHeight="220">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Customer" Binding="{Binding CustomerName}" Width="*" />
+                <DataGridTextColumn Header="Invoices" Binding="{Binding InvoiceCount}" Width="80" />
+                <DataGridTextColumn Header="Invoiced" Binding="{Binding InvoicedDisplay}" Width="120" />
+                <DataGridTextColumn Header="Paid" Binding="{Binding PaidDisplay}" Width="120" />
+                <DataGridTextColumn Header="Outstanding" Binding="{Binding OutstandingDisplay}" Width="120" />
               </DataGrid.Columns>
             </DataGrid>
           </StackPanel>

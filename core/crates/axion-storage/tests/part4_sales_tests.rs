@@ -183,4 +183,24 @@ fn part4_sales_order_detail_payments_overpayment_guard_and_analytics() {
     let reprinted = axion_storage::get_sales_invoice_document(&db, biz.id, inv.id).unwrap();
     assert_eq!(reprinted.items[0].product_name, orig_name);
     assert_eq!(reprinted.items[0].unit_price_minor, orig_price);
+
+    // 10. Batch 03.1 Enterprise Sales Insights, Top Products, Top Customers, Payment Breakdown.
+    let insights =
+        axion_storage::get_enterprise_sales_insights(&db, biz.id, 0, now + 60_000).unwrap();
+    assert_eq!(insights.invoice_count, 1);
+    assert_eq!(insights.total_invoiced_minor, 4_000);
+    assert_eq!(insights.average_order_value_minor, 4_000);
+    assert_eq!(insights.net_sales_minor, 4_000);
+    assert_eq!(insights.top_products.len(), 2);
+    assert_eq!(insights.top_customers.len(), 1);
+    assert_eq!(insights.top_customers[0].customer_name, "Retail Buyer");
+    assert_eq!(insights.payment_methods.len(), 2);
+    assert_eq!(
+        insights
+            .payment_methods
+            .iter()
+            .map(|m| m.total_minor)
+            .sum::<i64>(),
+        4_000
+    );
 }

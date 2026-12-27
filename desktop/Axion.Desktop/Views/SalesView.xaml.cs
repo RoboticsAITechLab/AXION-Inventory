@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using Axion.Desktop.ViewModels;
 using Axion.Services;
 using Axion.Services.Documents;
+using Microsoft.Win32;
 
 namespace Axion.Desktop.Views;
 
@@ -16,6 +17,7 @@ public partial class SalesView : UserControl
             if (DataContext is SalesViewModel vm)
             {
                 await vm.EnsureLoadedAsync();
+                await vm.LoadInsightsForPeriodCommand.ExecuteAsync("All Time");
             }
         };
     }
@@ -45,5 +47,35 @@ public partial class SalesView : UserControl
             Owner = Window.GetWindow(this)
         };
         dlg.ShowDialog();
+    }
+
+    private async void OnExportProductSalesCsvClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SalesViewModel vm) { return; }
+        var dlg = new SaveFileDialog
+        {
+            Title = "Export Sales by Product CSV",
+            Filter = "CSV File (*.csv)|*.csv",
+            FileName = $"sales-by-product-{DateTime.Now:yyyyMMdd}.csv"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            await vm.ExportProductSalesCsvAsync(dlg.FileName);
+        }
+    }
+
+    private async void OnExportCustomerSalesCsvClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SalesViewModel vm) { return; }
+        var dlg = new SaveFileDialog
+        {
+            Title = "Export Sales by Customer CSV",
+            Filter = "CSV File (*.csv)|*.csv",
+            FileName = $"sales-by-customer-{DateTime.Now:yyyyMMdd}.csv"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            await vm.ExportCustomerSalesCsvAsync(dlg.FileName);
+        }
     }
 }

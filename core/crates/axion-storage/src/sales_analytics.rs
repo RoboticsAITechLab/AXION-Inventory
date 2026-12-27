@@ -645,3 +645,260 @@ pub fn get_purchase_order_document(
         items,
     })
 }
+
+/// Sales-by-product report row (exact integer minor-unit math).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SalesProductReportRow {
+    /// Product SKU.
+    pub sku: String,
+    /// Product name (snapshot from invoice line).
+    pub product_name: String,
+    /// Total quantity sold scaled by 10,000.
+    pub qty_sold_scaled: i64,
+    /// Gross line total in minor units.
+    pub revenue_minor: i64,
+    /// Total tax in minor units.
+    pub tax_minor: i64,
+    /// Number of invoices containing this product.
+    pub invoice_count: i64,
+}
+
+/// Sales-by-customer report row (exact integer minor-unit math).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SalesCustomerReportRow {
+    /// Customer name (or `Walk-in Customer`).
+    pub customer_name: String,
+    /// Number of invoices.
+    pub invoice_count: i64,
+    /// Total invoiced in minor units.
+    pub total_invoiced_minor: i64,
+    /// Total paid in minor units.
+    pub total_paid_minor: i64,
+    /// Total outstanding in minor units.
+    pub outstanding_minor: i64,
+}
+
+/// Payment-method breakdown row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaymentMethodBreakdownRow {
+    /// Payment method code.
+    pub method: String,
+    /// Number of payments.
+    pub payment_count: i64,
+    /// Total collected in minor units.
+    pub total_minor: i64,
+}
+
+/// Period sales, tax, discount, and net-sales summary.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnterpriseSalesInsights {
+    /// Gross invoiced subtotal in minor units.
+    pub gross_sales_minor: i64,
+    /// Total discount in minor units.
+    pub total_discount_minor: i64,
+    /// Total tax in minor units.
+    pub total_tax_minor: i64,
+    /// Total shipping in minor units.
+    pub total_shipping_minor: i64,
+    /// Total invoiced grand total in minor units.
+    pub total_invoiced_minor: i64,
+    /// Total refunded returns in minor units.
+    pub total_refunded_minor: i64,
+    /// Net sales (`total_invoiced - total_refunded`) in minor units.
+    pub net_sales_minor: i64,
+    /// Invoice count in period.
+    pub invoice_count: i64,
+    /// Average order value (`total_invoiced / invoice_count`) in minor units.
+    pub average_order_value_minor: i64,
+    /// Top products by revenue.
+    pub top_products: Vec<SalesProductReportRow>,
+    /// Top customers by revenue.
+    pub top_customers: Vec<SalesCustomerReportRow>,
+    /// Breakdown by payment method.
+    pub payment_methods: Vec<PaymentMethodBreakdownRow>,
+}
+
+/// Returns sales aggregated by product for `[from_ms, to_ms]`.
+pub fn get_sales_by_product_report(
+    db: &Database,
+    business_id: EntityId,
+    from_ms: i64,
+    to_ms: i64,
+) -> Result<Vec<SalesProductReportRow>, StorageError> {
+    let mut stmt = db.connection().prepare(
+        "SELECT
+            p.sku,
+            sii.description_snap,
+            COALESCE(SUM(sii.quantity_scaled), 0),
+            COALESCE(SUM(sii.line_total_minor), 0),
+            COALESCE(SUM(sii.line_tax_minor), 0),
+            COUNT(DISTINCT si.id)
+         FROM sales_invoice_items sii
+         INNER JOIN sales_invoices si ON si.id = sii.invoice_id
+         INNER JOIN products p ON p.id = sii.product_id
+         WHERE si.business_id = ?1
+           AND si.status != 'CANCELLED'
+           AND si.created_at >= ?2
+           AND si.created_at <= ?3
+         GROUP BY p.sku, sii.description_snap
+         ORDER BY SUM(sii.line_total_minor) DESC",
+    )?;
+    let rows = stmt
+        .query_map(
+            params![business_id.as_bytes().as_slice(), from_ms, to_ms],
+            |r| {
+                Ok(SalesProductReportRow {
+                    sku: r.get(0)?,
+                    product_name: r.get(1)?,
+                    qty_sold_scaled: r.get(2)?,
+                    revenue_minor: r.get(3)?,
+                    tax_minor: r.get(4)?,
+                    invoice_count: r.get(5)?,
+                })
+            },
+        )?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Returns sales aggregated by customer for `[from_ms, to_ms]`.
+pub fn get_sales_by_customer_report(
+    db: &Database,
+    business_id: EntityId,
+    from_ms: i64,
+    to_ms: i64,
+) -> Result<Vec<SalesCustomerReportRow>, StorageError> {
+    let mut stmt = db.connection().prepare(
+        "SELECT
+            COALESCE(c.name, 'Walk-in Customer') AS cname,
+            COUNT(*),
+            COALESCE(SUM(si.total_minor), 0),
+            COALESCE(SUM(si.paid_minor), 0)
+         FROM sales_invoices si
+         LEFT JOIN customers c ON c.id = si.customer_id
+         WHERE si.business_id = ?1
+           AND si.status != 'CANCELLED'
+           AND si.created_at >= ?2
+           AND si.created_at <= ?3
+         GROUP BY cname
+         ORDER BY SUM(si.total_minor) DESC",
+    )?;
+    let rows = stmt
+        .query_map(
+            params![business_id.as_bytes().as_slice(), from_ms, to_ms],
+            |r| {
+                let invoiced: i64 = r.get(2)?;
+                let paid: i64 = r.get(3)?;
+                Ok(SalesCustomerReportRow {
+                    customer_name: r.get(0)?,
+                    invoice_count: r.get(1)?,
+                    total_invoiced_minor: invoiced,
+                    total_paid_minor: paid,
+                    outstanding_minor: invoiced.saturating_sub(paid).max(0),
+                })
+            },
+        )?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(rows)
+}
+
+/// Computes comprehensive period Sales Dashboard insights from SQLite.
+pub fn get_enterprise_sales_insights(
+    db: &Database,
+    business_id: EntityId,
+    from_ms: i64,
+    to_ms: i64,
+) -> Result<EnterpriseSalesInsights, StorageError> {
+    let conn = db.connection();
+    let bid = business_id.as_bytes().as_slice();
+
+    let (
+        gross_sales_minor,
+        total_discount_minor,
+        total_tax_minor,
+        total_shipping_minor,
+        total_invoiced_minor,
+        invoice_count,
+    ): (i64, i64, i64, i64, i64, i64) = conn.query_row(
+        "SELECT
+            COALESCE(SUM(subtotal_minor), 0),
+            COALESCE(SUM(discount_minor), 0),
+            COALESCE(SUM(tax_minor), 0),
+            COALESCE(SUM(shipping_minor), 0),
+            COALESCE(SUM(total_minor), 0),
+            COUNT(*)
+         FROM sales_invoices
+         WHERE business_id = ?1
+           AND status != 'CANCELLED'
+           AND created_at >= ?2
+           AND created_at <= ?3",
+        params![bid, from_ms, to_ms],
+        |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+            ))
+        },
+    )?;
+
+    let total_refunded_minor: i64 = conn.query_row(
+        "SELECT COALESCE(SUM(total_return_minor), 0)
+         FROM returns
+         WHERE business_id = ?1 AND created_at >= ?2 AND created_at <= ?3",
+        params![bid, from_ms, to_ms],
+        |r| r.get(0),
+    )?;
+
+    let mut pm_stmt = conn.prepare(
+        "SELECT method, COUNT(*), COALESCE(SUM(amount_minor), 0)
+         FROM payments
+         WHERE business_id = ?1
+           AND direction = 'IN'
+           AND reference_type = 'SALE'
+           AND created_at >= ?2
+           AND created_at <= ?3
+         GROUP BY method
+         ORDER BY SUM(amount_minor) DESC",
+    )?;
+    let payment_methods = pm_stmt
+        .query_map(params![bid, from_ms, to_ms], |r| {
+            Ok(PaymentMethodBreakdownRow {
+                method: r.get(0)?,
+                payment_count: r.get(1)?,
+                total_minor: r.get(2)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let mut top_products = get_sales_by_product_report(db, business_id, from_ms, to_ms)?;
+    top_products.truncate(10);
+    let mut top_customers = get_sales_by_customer_report(db, business_id, from_ms, to_ms)?;
+    top_customers.truncate(10);
+
+    let aov = if invoice_count > 0 {
+        total_invoiced_minor / invoice_count
+    } else {
+        0
+    };
+
+    Ok(EnterpriseSalesInsights {
+        gross_sales_minor,
+        total_discount_minor,
+        total_tax_minor,
+        total_shipping_minor,
+        total_invoiced_minor,
+        total_refunded_minor,
+        net_sales_minor: total_invoiced_minor
+            .saturating_sub(total_refunded_minor)
+            .max(0),
+        invoice_count,
+        average_order_value_minor: aov,
+        top_products,
+        top_customers,
+        payment_methods,
+    })
+}

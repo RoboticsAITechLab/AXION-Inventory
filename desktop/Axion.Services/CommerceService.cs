@@ -382,4 +382,13 @@ public sealed class CommerceService
 
     public Task<CoreResult<Documents.PurchaseOrderDocument>> GetPurchaseOrderDocumentAsync(string poId, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<Documents.PurchaseOrderDocument>(new { op = "get_purchase_order_document", po_id = poId }, ct);
+
+    public Task<CoreResult<EnterpriseSalesInsightsDto>> GetEnterpriseSalesInsightsAsync(long fromMs, long toMs, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<EnterpriseSalesInsightsDto>(new { op = "get_enterprise_sales_insights", from_ms = fromMs, to_ms = toMs }, ct);
+
+    public Task<CoreResult<List<SalesProductReportDto>>> GetSalesByProductReportAsync(long fromMs, long toMs, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SalesProductReportDto>>(new { op = "get_sales_by_product_report", from_ms = fromMs, to_ms = toMs }, ct);
+
+    public Task<CoreResult<List<SalesCustomerReportDto>>> GetSalesByCustomerReportAsync(long fromMs, long toMs, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SalesCustomerReportDto>>(new { op = "get_sales_by_customer_report", from_ms = fromMs, to_ms = toMs }, ct);
 }

@@ -841,6 +841,103 @@ public sealed partial class SalesViewModel : ObservableObject
     [ObservableProperty] private SalesAnalyticsSummaryDto? _salesAnalytics;
     [ObservableProperty] private SalesOrderDetailDto? _selectedOrderDetail;
 
+    // Batch 03.1 Enterprise Sales Insights & Reports (strictly additive)
+    [ObservableProperty] private EnterpriseSalesInsightsDto? _enterpriseInsights;
+    [ObservableProperty] private string _insightsPeriodLabel = "All Time";
+    [ObservableProperty] private string _orderSearchText = "";
+    [ObservableProperty] private string _invoiceSearchText = "";
+
+    public ObservableCollection<SalesProductReportDto> ProductReportRows { get; } = [];
+    public ObservableCollection<SalesCustomerReportDto> CustomerReportRows { get; } = [];
+
+    private static (long FromMs, long ToMs) ResolvePeriodRange(string period)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var toMs = now.AddDays(1).ToUnixTimeMilliseconds();
+        var fromMs = period switch
+        {
+            "7 Days" => now.AddDays(-7).ToUnixTimeMilliseconds(),
+            "30 Days" => now.AddDays(-30).ToUnixTimeMilliseconds(),
+            _ => 0L
+        };
+        return (fromMs, toMs);
+    }
+
+    [RelayCommand]
+    private async Task LoadInsightsForPeriodAsync(string? period)
+    {
+        var selected = string.IsNullOrWhiteSpace(period) ? InsightsPeriodLabel : period!;
+        InsightsPeriodLabel = selected;
+        var (fromMs, toMs) = ResolvePeriodRange(selected);
+
+        var insRes = await _commerce.GetEnterpriseSalesInsightsAsync(fromMs, toMs);
+        if (insRes.IsSuccess && insRes.Data is not null)
+        {
+            EnterpriseInsights = insRes.Data;
+        }
+
+        var prodRes = await _commerce.GetSalesByProductReportAsync(fromMs, toMs);
+        ProductReportRows.Clear();
+        if (prodRes.IsSuccess && prodRes.Data is not null)
+        {
+            foreach (var r in prodRes.Data) { ProductReportRows.Add(r); }
+        }
+
+        var custRes = await _commerce.GetSalesByCustomerReportAsync(fromMs, toMs);
+        CustomerReportRows.Clear();
+        if (custRes.IsSuccess && custRes.Data is not null)
+        {
+            foreach (var r in custRes.Data) { CustomerReportRows.Add(r); }
+        }
+    }
+
+    public async Task ExportProductSalesCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("SKU,Product,Qty Sold,Revenue,Tax,Invoices");
+            foreach (var r in ProductReportRows)
+            {
+                sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"{CsvEsc(r.Sku)},{CsvEsc(r.ProductName)},{r.QtyDisplay},{CsvEsc(r.RevenueDisplay)},{CsvEsc(r.TaxDisplay)},{r.InvoiceCount}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {ProductReportRows.Count} product sales row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ErrorMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportCustomerSalesCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Customer,Invoices,Invoiced,Paid,Outstanding");
+            foreach (var r in CustomerReportRows)
+            {
+                sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"{CsvEsc(r.CustomerName)},{r.InvoiceCount},{CsvEsc(r.InvoicedDisplay)},{CsvEsc(r.PaidDisplay)},{CsvEsc(r.OutstandingDisplay)}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {CustomerReportRows.Count} customer sales row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ErrorMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    private static string CsvEsc(string value)
+    {
+        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
+        {
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        }
+        return value;
+    }
+
     public ObservableCollection<SalesInvoicePaymentDto> SelectedInvoicePayments { get; } = [];
 
     partial void OnSelectedOrderChanged(SalesOrderDto? value)
