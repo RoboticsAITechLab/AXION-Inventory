@@ -510,6 +510,20 @@ pub fn create_category(
     let valid_name = validate_classification_name("category.name", name)?;
     db.with_write_tx(|tx| {
         verify_category_exists(tx, business_id, parent_id)?;
+        let dup: Option<i64> = tx
+            .query_row(
+                "SELECT 1 FROM categories
+                 WHERE business_id = ?1 AND lower(name) = lower(?2) AND deleted_at IS NULL
+                 LIMIT 1",
+                params![business_id.as_bytes().as_slice(), valid_name],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if dup.is_some() {
+            return Err(StorageError::Conflict(format!(
+                "A category named '{valid_name}' already exists."
+            )));
+        }
         let id = EntityId::new_v7();
         let now = UtcTimestamp::now().epoch_millis();
         tx.execute(
@@ -546,6 +560,24 @@ pub fn update_category(
 ) -> Result<(), StorageError> {
     let valid_name = validate_classification_name("category.name", name)?;
     db.with_write_tx(|tx| {
+        let dup: Option<i64> = tx
+            .query_row(
+                "SELECT 1 FROM categories
+                 WHERE business_id = ?1 AND lower(name) = lower(?2) AND deleted_at IS NULL AND id != ?3
+                 LIMIT 1",
+                params![
+                    business_id.as_bytes().as_slice(),
+                    valid_name,
+                    category_id.as_bytes().as_slice(),
+                ],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if dup.is_some() {
+            return Err(StorageError::Conflict(format!(
+                "Another active category named '{valid_name}' already exists."
+            )));
+        }
         let now = UtcTimestamp::now().epoch_millis();
         let changed = tx.execute(
             "UPDATE categories SET name = ?1, version = version + 1, updated_at = ?2

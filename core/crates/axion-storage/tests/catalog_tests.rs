@@ -560,6 +560,11 @@ fn price_validation_rejects_negative_and_allows_explicit_zero() {
 fn category_full_lifecycle_create_edit_archive_restore_and_conflicts() {
     let (mut db, bid, _unit_id) = setup();
     let cat = create_category(&mut db, bid, "Snacks", None).unwrap();
+    // Duplicate active category name (case-insensitive) must be rejected.
+    assert!(matches!(
+        create_category(&mut db, bid, "snacks", None),
+        Err(StorageError::Conflict(_))
+    ));
     update_category(&mut db, bid, cat.id, "Savory Snacks").unwrap();
     let active = list_categories(&db, bid, false).unwrap();
     assert_eq!(active[0].name, "Savory Snacks");
