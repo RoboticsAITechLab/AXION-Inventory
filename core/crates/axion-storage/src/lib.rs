@@ -13,6 +13,7 @@ pub mod commerce_returns;
 pub mod config;
 pub mod connection;
 pub mod customer_crm;
+pub mod customer_pricing;
 pub mod dataprotection;
 pub mod error;
 pub mod fifo_reports;
@@ -84,6 +85,10 @@ pub use customer_crm::{
     get_customer_profile, list_crm_activities, list_customer_groups, list_customer_receivables,
     list_customer_transactions, restore_customer, set_customer_active, update_crm_activity_status,
     update_customer_group, update_customer_profile,
+};
+pub use customer_pricing::{
+    CustomerSkuPriceRecord, ResolvedCustomerPrice, create_customer_sku_price,
+    list_customer_sku_prices, resolve_customer_product_price, set_customer_sku_price_active,
 };
 pub use dataprotection::{
     BackupManifestRecord, BackupScheduleRecord, DatabaseDiagnosticsReport,

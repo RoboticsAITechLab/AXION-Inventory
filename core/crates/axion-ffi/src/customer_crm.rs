@@ -5,9 +5,11 @@ use crate::{STATUS_BAD_REQUEST, err_json, map_storage_err, ok_json};
 use axion_domain::EntityId;
 use axion_storage::{
     CustomerGroupRecord, CustomerProfileRecord, Database, UpdateCustomerProfileInput,
-    archive_customer, create_crm_activity, create_customer_group, get_customer_dashboard_summary,
-    get_customer_profile, list_crm_activities, list_customer_groups, list_customer_receivables,
-    list_customer_transactions, restore_customer, set_customer_active, update_crm_activity_status,
+    archive_customer, create_crm_activity, create_customer_group, create_customer_sku_price,
+    get_customer_dashboard_summary, get_customer_profile, list_crm_activities,
+    list_customer_groups, list_customer_receivables, list_customer_sku_prices,
+    list_customer_transactions, resolve_customer_product_price, restore_customer,
+    set_customer_active, set_customer_sku_price_active, update_crm_activity_status,
     update_customer_group, update_customer_profile,
 };
 use serde::{Deserialize, Serialize};
@@ -88,6 +90,31 @@ enum CrmCommand {
     UpdateCrmActivityStatus {
         activity_id: String,
         status: String,
+    },
+    ListCustomerSkuPrices {
+        customer_id: Option<String>,
+        #[serde(default = "default_true")]
+        include_inactive: bool,
+    },
+    CreateCustomerSkuPrice {
+        customer_id: String,
+        product_id: String,
+        pricing_type: String,
+        fixed_price_minor: Option<i64>,
+        #[serde(default)]
+        discount_bps: i64,
+        currency_code: String,
+        effective_from_ms: Option<i64>,
+        effective_to_ms: Option<i64>,
+    },
+    SetCustomerSkuPriceActive {
+        rule_id: String,
+        is_active: bool,
+    },
+    ResolveCustomerProductPrice {
+        customer_id: Option<String>,
+        product_id: String,
+        as_of_ms: Option<i64>,
     },
 }
 
@@ -229,6 +256,32 @@ struct DashboardDto {
     group_count: i64,
 }
 
+#[derive(Serialize)]
+struct SkuPriceDto {
+    id: String,
+    customer_id: String,
+    customer_name: String,
+    product_id: String,
+    sku: String,
+    product_name: String,
+    pricing_type: String,
+    fixed_price_minor: Option<i64>,
+    discount_bps: i64,
+    currency_code: String,
+    effective_from_ms: Option<i64>,
+    effective_to_ms: Option<i64>,
+    is_active: bool,
+    updated_at: i64,
+}
+
+#[derive(Serialize)]
+struct ResolvedPriceDto {
+    unit_price_minor: i64,
+    discount_bps: i64,
+    currency_code: String,
+    source: String,
+}
+
 fn parse_id(raw: &str, label: &str) -> Result<EntityId, String> {
     EntityId::parse_str(raw.trim()).map_err(|_| format!("Invalid {label}: '{raw}'"))
 }
@@ -248,6 +301,10 @@ const CRM_OPS: &[&str] = &[
     "list_crm_activities",
     "create_crm_activity",
     "update_crm_activity_status",
+    "list_customer_sku_prices",
+    "create_customer_sku_price",
+    "set_customer_sku_price_active",
+    "resolve_customer_product_price",
 ];
 
 pub fn try_dispatch_customer_crm(
@@ -557,6 +614,130 @@ pub fn try_dispatch_customer_crm(
             };
             match update_crm_activity_status(db, business_id, aid, &status) {
                 Ok(()) => ok_json(true),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        CrmCommand::ListCustomerSkuPrices {
+            customer_id,
+            include_inactive,
+        } => {
+            let cid = match customer_id
+                .as_deref()
+                .filter(|s| !s.trim().is_empty())
+                .map(|s| parse_id(s, "customer_id"))
+                .transpose()
+            {
+                Ok(v) => v,
+                Err(e) => return Some(err_json(STATUS_BAD_REQUEST, "BAD_REQUEST", e)),
+            };
+            match list_customer_sku_prices(db, business_id, cid, include_inactive) {
+                Ok(rows) => ok_json(
+                    rows.into_iter()
+                        .map(|r| SkuPriceDto {
+                            id: r.id.to_string(),
+                            customer_id: r.customer_id.to_string(),
+                            customer_name: r.customer_name,
+                            product_id: r.product_id.to_string(),
+                            sku: r.sku,
+                            product_name: r.product_name,
+                            pricing_type: r.pricing_type,
+                            fixed_price_minor: r.fixed_price_minor,
+                            discount_bps: r.discount_bps,
+                            currency_code: r.currency_code,
+                            effective_from_ms: r.effective_from_ms,
+                            effective_to_ms: r.effective_to_ms,
+                            is_active: r.is_active,
+                            updated_at: r.updated_at,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        CrmCommand::CreateCustomerSkuPrice {
+            customer_id,
+            product_id,
+            pricing_type,
+            fixed_price_minor,
+            discount_bps,
+            currency_code,
+            effective_from_ms,
+            effective_to_ms,
+        } => {
+            let cid = match parse_id(&customer_id, "customer_id") {
+                Ok(v) => v,
+                Err(e) => return Some(err_json(STATUS_BAD_REQUEST, "BAD_REQUEST", e)),
+            };
+            let pid = match parse_id(&product_id, "product_id") {
+                Ok(v) => v,
+                Err(e) => return Some(err_json(STATUS_BAD_REQUEST, "BAD_REQUEST", e)),
+            };
+            match create_customer_sku_price(
+                db,
+                business_id,
+                cid,
+                pid,
+                &pricing_type,
+                fixed_price_minor,
+                discount_bps,
+                &currency_code,
+                effective_from_ms,
+                effective_to_ms,
+            ) {
+                Ok(r) => ok_json(SkuPriceDto {
+                    id: r.id.to_string(),
+                    customer_id: r.customer_id.to_string(),
+                    customer_name: r.customer_name,
+                    product_id: r.product_id.to_string(),
+                    sku: r.sku,
+                    product_name: r.product_name,
+                    pricing_type: r.pricing_type,
+                    fixed_price_minor: r.fixed_price_minor,
+                    discount_bps: r.discount_bps,
+                    currency_code: r.currency_code,
+                    effective_from_ms: r.effective_from_ms,
+                    effective_to_ms: r.effective_to_ms,
+                    is_active: r.is_active,
+                    updated_at: r.updated_at,
+                }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        CrmCommand::SetCustomerSkuPriceActive { rule_id, is_active } => {
+            let rid = match parse_id(&rule_id, "rule_id") {
+                Ok(v) => v,
+                Err(e) => return Some(err_json(STATUS_BAD_REQUEST, "BAD_REQUEST", e)),
+            };
+            match set_customer_sku_price_active(db, business_id, rid, is_active) {
+                Ok(()) => ok_json(true),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        CrmCommand::ResolveCustomerProductPrice {
+            customer_id,
+            product_id,
+            as_of_ms,
+        } => {
+            let cid = match customer_id
+                .as_deref()
+                .filter(|s| !s.trim().is_empty())
+                .map(|s| parse_id(s, "customer_id"))
+                .transpose()
+            {
+                Ok(v) => v,
+                Err(e) => return Some(err_json(STATUS_BAD_REQUEST, "BAD_REQUEST", e)),
+            };
+            let pid = match parse_id(&product_id, "product_id") {
+                Ok(v) => v,
+                Err(e) => return Some(err_json(STATUS_BAD_REQUEST, "BAD_REQUEST", e)),
+            };
+            match resolve_customer_product_price(db, business_id, cid, pid, as_of_ms) {
+                Ok(r) => ok_json(ResolvedPriceDto {
+                    unit_price_minor: r.unit_price_minor,
+                    discount_bps: r.discount_bps,
+                    currency_code: r.currency_code,
+                    source: r.source,
+                }),
                 Err(e) => map_storage_err(e),
             }
         }

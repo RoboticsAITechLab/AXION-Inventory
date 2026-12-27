@@ -469,14 +469,25 @@ public sealed partial class CustomersViewModel : ObservableObject
     [ObservableProperty] private string _activityStatusFilter = "ALL";
     [ObservableProperty] private CrmActivityDto? _selectedActivity;
 
+    // Batch 07 Gap Closure: Customer SKU Pricing Matrix state
+    [ObservableProperty] private string? _priceCustomerId;
+    [ObservableProperty] private string? _priceProductId;
+    [ObservableProperty] private string _pricingType = "FIXED_PRICE";
+    [ObservableProperty] private string _priceFixedText = "0.00";
+    [ObservableProperty] private string _priceDiscountText = "0";
+    [ObservableProperty] private CustomerSkuPriceDto? _selectedSkuPrice;
+
     public ObservableCollection<CustomerDto> Customers { get; } = [];
     public ObservableCollection<CustomerGroupDto> CustomerGroups { get; } = [];
     public ObservableCollection<CustomerTransactionDto> CustomerTransactions { get; } = [];
     public ObservableCollection<CustomerReceivableDto> CustomerReceivables { get; } = [];
     public ObservableCollection<CrmActivityDto> CrmActivities { get; } = [];
+    public ObservableCollection<CustomerSkuPriceDto> SkuPrices { get; } = [];
     public ObservableCollection<LookupOption> CustomerOptions { get; } = [];
+    public ObservableCollection<LookupOption> ProductOptions { get; } = [];
 
     public IReadOnlyList<string> CustomerTypes { get; } = ["INDIVIDUAL", "BUSINESS"];
+    public IReadOnlyList<string> PricingTypes { get; } = ["FIXED_PRICE", "DISCOUNT_PERCENT"];
     public IReadOnlyList<string> ActivityTypes { get; } = ["NOTE", "CALL", "MEETING", "TASK", "FOLLOW_UP"];
     public IReadOnlyList<string> ActivityPriorities { get; } = ["LOW", "MEDIUM", "HIGH"];
     public IReadOnlyList<string> ActivityStatusFilters { get; } = ["ALL", "OPEN", "COMPLETED", "CANCELLED"];
@@ -583,6 +594,28 @@ public sealed partial class CustomersViewModel : ObservableObject
             CustomerOptions.Add(new LookupOption(c.Id, c.Name));
         }
         ActivityCustomerId ??= CustomerOptions.FirstOrDefault()?.Id;
+        PriceCustomerId ??= CustomerOptions.FirstOrDefault()?.Id;
+
+        var prodRes = await _commerce.ListActiveProductsPageAsync();
+        ProductOptions.Clear();
+        if (prodRes.IsSuccess && prodRes.Data is not null)
+        {
+            foreach (var p in prodRes.Data.Items)
+            {
+                ProductOptions.Add(new LookupOption(p.Id, $"{p.Sku} — {p.Name}"));
+            }
+            PriceProductId ??= ProductOptions.FirstOrDefault()?.Id;
+        }
+
+        var priceRes = await _commerce.ListCustomerSkuPricesAsync(null, true);
+        SkuPrices.Clear();
+        if (priceRes.IsSuccess && priceRes.Data is not null)
+        {
+            foreach (var sp in priceRes.Data)
+            {
+                SkuPrices.Add(sp);
+            }
+        }
 
         var dashRes = await _commerce.GetCustomerDashboardSummaryAsync();
         if (dashRes.IsSuccess && dashRes.Data is not null)
@@ -805,6 +838,76 @@ public sealed partial class CustomersViewModel : ObservableObject
 
     [RelayCommand]
     private Task CancelActivityAsync() => ChangeActivityStatusAsync("CANCELLED");
+
+    [RelayCommand]
+    private async Task CreateSkuPriceAsync()
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (string.IsNullOrWhiteSpace(PriceCustomerId) || string.IsNullOrWhiteSpace(PriceProductId))
+        {
+            ErrorMessage = "Select both a customer and a product/SKU.";
+            return;
+        }
+        long? fixedMinor = null;
+        long discBps = 0;
+        if (PricingType == "FIXED_PRICE")
+        {
+            if (!decimal.TryParse(PriceFixedText, out var fp) || fp < 0)
+            {
+                ErrorMessage = "Enter a valid non-negative fixed override price.";
+                return;
+            }
+            fixedMinor = (long)Math.Round(fp * 100m);
+        }
+        else
+        {
+            if (!decimal.TryParse(PriceDiscountText, out var dp) || dp < 0 || dp > 100)
+            {
+                ErrorMessage = "Discount percentage must be between 0 and 100%.";
+                return;
+            }
+            discBps = (long)Math.Round(dp * 100m);
+        }
+
+        var res = await _commerce.CreateCustomerSkuPriceAsync(
+            PriceCustomerId,
+            PriceProductId,
+            PricingType,
+            fixedMinor,
+            discBps,
+            ActiveCurrencyContext.CurrencyCode);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Saved pricing rule for {res.Data?.Sku} ({res.Data?.CustomerName}).";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private Task DeactivateSkuPriceAsync() => SetSkuPriceActiveAsync(false);
+
+    [RelayCommand]
+    private Task ActivateSkuPriceAsync() => SetSkuPriceActiveAsync(true);
+
+    private async Task SetSkuPriceActiveAsync(bool isActive)
+    {
+        if (SelectedSkuPrice is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.SetCustomerSkuPriceActiveAsync(SelectedSkuPrice.Id, isActive);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Pricing rule {(isActive ? "activated" : "deactivated")}.";
+        await RefreshAsync();
+    }
 
     private async Task ChangeActivityStatusAsync(string status)
     {
@@ -1553,6 +1656,28 @@ public sealed partial class SalesViewModel : ObservableObject
     [ObservableProperty] private string? _statusMessage;
     [ObservableProperty] private string? _selectedCustomerId;
     [ObservableProperty] private string? _selectedProductId;
+
+    partial void OnSelectedCustomerIdChanged(string? value) => _ = TryAutoResolveSalesPriceAsync();
+    partial void OnSelectedProductIdChanged(string? value) => _ = TryAutoResolveSalesPriceAsync();
+
+    private async Task TryAutoResolveSalesPriceAsync()
+    {
+        if (string.IsNullOrWhiteSpace(SelectedProductId))
+        {
+            return;
+        }
+        var res = await _commerce.ResolveCustomerProductPriceAsync(SelectedCustomerId, SelectedProductId);
+        if (!res.IsSuccess || res.Data is not { } resolved)
+        {
+            return;
+        }
+        UnitPriceText = (resolved.UnitPriceMinor / 100.0m).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        DiscountPercentText = (resolved.DiscountBps / 100.0m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        if (resolved.Source != "STANDARD_PRICE")
+        {
+            StatusMessage = $"Applied {resolved.Source}: {resolved.CurrencyCode} {UnitPriceText} ({DiscountPercentText}% off).";
+        }
+    }
     [ObservableProperty] private string _orderQtyText = "1";
     [ObservableProperty] private string _unitPriceText = "0.00";
     [ObservableProperty] private string _discountPercentText = "0";

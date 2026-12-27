@@ -548,4 +548,59 @@ public sealed class CommerceService
 
     public Task<CoreResult<bool>> UpdateCrmActivityStatusAsync(string activityId, string status, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<bool>(new { op = "update_crm_activity_status", activity_id = activityId, status }, ct);
+
+    public Task<CoreResult<List<CustomerSkuPriceDto>>> ListCustomerSkuPricesAsync(
+        string? customerId = null, bool includeInactive = true, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CustomerSkuPriceDto>>(new
+        {
+            op = "list_customer_sku_prices",
+            customer_id = customerId,
+            include_inactive = includeInactive
+        }, ct);
+
+    public Task<CoreResult<CustomerSkuPriceDto>> CreateCustomerSkuPriceAsync(
+        string customerId, string productId, string pricingType, long? fixedPriceMinor,
+        long discountBps, string currencyCode, long? effectiveFromMs = null, long? effectiveToMs = null,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CustomerSkuPriceDto>(new
+        {
+            op = "create_customer_sku_price",
+            customer_id = customerId,
+            product_id = productId,
+            pricing_type = pricingType,
+            fixed_price_minor = fixedPriceMinor,
+            discount_bps = discountBps,
+            currency_code = currencyCode,
+            effective_from_ms = effectiveFromMs,
+            effective_to_ms = effectiveToMs
+        }, ct);
+
+    public Task<CoreResult<bool>> SetCustomerSkuPriceActiveAsync(string ruleId, bool isActive, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new
+        {
+            op = "set_customer_sku_price_active",
+            rule_id = ruleId,
+            is_active = isActive
+        }, ct);
+
+    public Task<CoreResult<ResolvedCustomerPriceDto>> ResolveCustomerProductPriceAsync(
+        string? customerId, string productId, long? asOfMs = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<ResolvedCustomerPriceDto>(new
+        {
+            op = "resolve_customer_product_price",
+            customer_id = customerId,
+            product_id = productId,
+            as_of_ms = asOfMs
+        }, ct);
+
+    public Task<CoreResult<ProductPageDto>> ListActiveProductsPageAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<ProductPageDto>(new
+        {
+            op = "list_products",
+            status = "active",
+            sort_by = "name",
+            sort_dir = "asc",
+            page = 1,
+            page_size = 200
+        }, ct);
 }

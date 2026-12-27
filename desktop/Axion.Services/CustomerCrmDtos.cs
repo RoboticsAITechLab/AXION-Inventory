@@ -106,3 +106,37 @@ public sealed record CrmActivityDto(
         : "—";
     public string CreatedDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAt).ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
 }
+
+public sealed record CustomerSkuPriceDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("customer_id")] string CustomerId,
+    [property: JsonPropertyName("customer_name")] string CustomerName,
+    [property: JsonPropertyName("product_id")] string ProductId,
+    [property: JsonPropertyName("sku")] string Sku,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("pricing_type")] string PricingType,
+    [property: JsonPropertyName("fixed_price_minor")] long? FixedPriceMinor,
+    [property: JsonPropertyName("discount_bps")] long DiscountBps,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("effective_from_ms")] long? EffectiveFromMs,
+    [property: JsonPropertyName("effective_to_ms")] long? EffectiveToMs,
+    [property: JsonPropertyName("is_active")] bool IsActive,
+    [property: JsonPropertyName("updated_at")] long UpdatedAt)
+{
+    public string ValueDisplay => PricingType == "FIXED_PRICE" && FixedPriceMinor.HasValue
+        ? $"{CurrencyCode} {FixedPriceMinor.Value / 100.0m:F2}"
+        : $"{DiscountBps / 100.0m:0.##}% off";
+    public string StatusDisplay => IsActive ? "Active" : "Inactive";
+    public string FromDisplay => EffectiveFromMs.HasValue
+        ? DateTimeOffset.FromUnixTimeMilliseconds(EffectiveFromMs.Value).ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.CurrentCulture)
+        : "—";
+    public string ToDisplay => EffectiveToMs.HasValue
+        ? DateTimeOffset.FromUnixTimeMilliseconds(EffectiveToMs.Value).ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.CurrentCulture)
+        : "—";
+}
+
+public sealed record ResolvedCustomerPriceDto(
+    [property: JsonPropertyName("unit_price_minor")] long UnitPriceMinor,
+    [property: JsonPropertyName("discount_bps")] long DiscountBps,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("source")] string Source);
