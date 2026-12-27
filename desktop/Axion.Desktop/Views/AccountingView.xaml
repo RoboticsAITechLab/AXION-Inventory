@@ -88,17 +88,29 @@
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
             <StackPanel>
-              <StackPanel Orientation="Horizontal">
-                <TextBox Width="90" Margin="0,0,8,0" Text="{Binding NewAccountCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Account Code — Ex: 5500 (1xxx Asset, 2xxx Liability, 3xxx Equity, 4xxx Revenue, 5xxx Expense)" />
-                <TextBox Width="220" Margin="0,0,8,0" Text="{Binding NewAccountName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Account Name — Ex: Packaging Material" />
-                <ComboBox Width="130" Margin="0,0,8,0" ItemsSource="{Binding AccountTypes}" SelectedItem="{Binding NewAccountType}" ToolTip="Type — ASSET, LIABILITY, EQUITY, REVENUE, or EXPENSE" />
-                <Button Content="Add Account" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateAccountCommand}" />
-              </StackPanel>
-              <TextBlock Text="Tip — Code (Ex: 5500)  |  Name (Ex: Packaging Material)  |  Type (Ex: EXPENSE)  — Full guide in Help &amp; Support"
-                         Style="{StaticResource CaptionTextStyle}" Margin="0,5,0,0" />
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Code *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="90" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewAccountCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Account Code — Ex: 5500 (1xxx Asset, 2xxx Liability, 3xxx Equity, 4xxx Revenue, 5xxx Expense)" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Account Name *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="210" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewAccountName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Account Name — Ex: Packaging Material" />
+                </StackPanel>
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="Type *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="130" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding AccountTypes}" SelectedItem="{Binding NewAccountType}" ToolTip="Type — ASSET, LIABILITY, EQUITY, REVENUE, or EXPENSE" />
+                </StackPanel>
+                <Button Content="+ Add Account" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateAccountCommand}" Margin="0,0,14,4" VerticalAlignment="Bottom" />
+                <StackPanel Margin="0,0,6,4">
+                  <TextBlock Text="Search Accounts" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="180" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding AccountSearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filter by code, name, or type" />
+                </StackPanel>
+                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetAccountSearchCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
+              </WrapPanel>
             </StackPanel>
           </Border>
-          <DataGrid ItemsSource="{Binding Accounts}" Style="{StaticResource AxionDataGridStyle}">
+          <DataGrid ItemsSource="{Binding FilteredAccounts}" Style="{StaticResource AxionDataGridStyle}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="90" />
               <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="2*" />
@@ -114,16 +126,37 @@
       <TabItem Header="Journal Entries">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
-            <WrapPanel>
-              <ComboBox Width="210" Margin="0,0,8,4" ItemsSource="{Binding Accounts}" SelectedItem="{Binding JournalDebitAccount}" DisplayMemberPath="DisplayLabel" ToolTip="Debit Account" />
-              <ComboBox Width="210" Margin="0,0,8,4" ItemsSource="{Binding Accounts}" SelectedItem="{Binding JournalCreditAccount}" DisplayMemberPath="DisplayLabel" ToolTip="Credit Account" />
-              <TextBox Width="110" Margin="0,0,8,4" Text="{Binding JournalAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Amount" />
-              <TextBox Width="200" Margin="0,0,8,4" Text="{Binding JournalDescription, UpdateSourceTrigger=PropertyChanged}" ToolTip="Description" />
-              <Button Content="Post Balanced Entry" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,4" Command="{Binding PostJournalCommand}" />
-              <Button Content="Reverse Selected" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,0,4" Command="{Binding ReverseSelectedJournalCommand}" />
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,6">
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Debit Account *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="205" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding Accounts}" SelectedItem="{Binding JournalDebitAccount}" DisplayMemberPath="DisplayLabel" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Credit Account *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="205" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding Accounts}" SelectedItem="{Binding JournalCreditAccount}" DisplayMemberPath="DisplayLabel" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Amount *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="110" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding JournalAmountText, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="Description *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="195" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding JournalDescription, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <Button Content="Post Balanced Entry" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,4" Command="{Binding PostJournalCommand}" VerticalAlignment="Bottom" />
+                <Button Content="Reverse Selected" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,0,4" Command="{Binding ReverseSelectedJournalCommand}" VerticalAlignment="Bottom" />
+              </WrapPanel>
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,6,0">
+                  <TextBlock Text="Search Journals" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="220" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding JournalSearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filter by doc #, source, status, or description" />
+                </StackPanel>
+                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetJournalSearchCommand}" VerticalAlignment="Bottom" />
+              </WrapPanel>
+            </StackPanel>
           </Border>
-          <DataGrid ItemsSource="{Binding JournalEntries}" SelectedItem="{Binding SelectedJournal}" Style="{StaticResource AxionDataGridStyle}">
+          <DataGrid ItemsSource="{Binding FilteredJournalEntries}" SelectedItem="{Binding SelectedJournal}" Style="{StaticResource AxionDataGridStyle}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Doc #" Binding="{Binding DocNumber}" Width="110" />
               <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="110" />
@@ -240,12 +273,24 @@
       <TabItem Header="Cash &amp; Bank">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
-            <WrapPanel>
-              <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding BankAccounts}" SelectedItem="{Binding TransferFromAccount}" DisplayMemberPath="DisplayName" ToolTip="From Account" />
-              <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding BankAccounts}" SelectedItem="{Binding TransferToAccount}" DisplayMemberPath="DisplayName" ToolTip="To Account" />
-              <TextBox Width="110" Margin="0,0,8,4" Text="{Binding TransferAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Amount" />
-              <TextBox Width="180" Margin="0,0,8,4" Text="{Binding TransferDescription, UpdateSourceTrigger=PropertyChanged}" ToolTip="Note" />
-              <Button Content="Record Transfer" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding TransferFundsCommand}" />
+            <WrapPanel VerticalAlignment="Bottom">
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="From Account *" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox Width="185" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding BankAccounts}" SelectedItem="{Binding TransferFromAccount}" DisplayMemberPath="DisplayName" />
+              </StackPanel>
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="To Account *" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox Width="185" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding BankAccounts}" SelectedItem="{Binding TransferToAccount}" DisplayMemberPath="DisplayName" />
+              </StackPanel>
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Amount *" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="110" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TransferAmountText, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,4">
+                <TextBlock Text="Note / Reference" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="185" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TransferDescription, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <Button Content="Record Transfer" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding TransferFundsCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
             </WrapPanel>
           </Border>
           <DataGrid ItemsSource="{Binding BankAccounts}" Style="{StaticResource AxionDataGridStyle}">
@@ -263,13 +308,29 @@
       <TabItem Header="Expenses">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
-            <WrapPanel>
-              <ComboBox Width="190" Margin="0,0,8,4" ItemsSource="{Binding ExpenseAccounts}" SelectedItem="{Binding SelectedExpenseAccount}" DisplayMemberPath="DisplayLabel" />
-              <ComboBox Width="190" Margin="0,0,8,4" ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedExpensePaymentAccount}" DisplayMemberPath="DisplayLabel" />
-              <TextBox Width="100" Margin="0,0,8,4" Text="{Binding ExpenseAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Amount" />
-              <TextBox Width="80" Margin="0,0,8,4" Text="{Binding ExpenseTaxText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Tax" />
-              <TextBox Width="180" Margin="0,0,8,4" Text="{Binding ExpenseDescription, UpdateSourceTrigger=PropertyChanged}" ToolTip="Description" />
-              <Button Content="Post Expense" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding PostExpenseCommand}" />
+            <WrapPanel VerticalAlignment="Bottom">
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Expense Account *" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox Width="190" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding ExpenseAccounts}" SelectedItem="{Binding SelectedExpenseAccount}" DisplayMemberPath="DisplayLabel" />
+              </StackPanel>
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Paid Via *" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox Width="190" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding Accounts}" SelectedItem="{Binding SelectedExpensePaymentAccount}" DisplayMemberPath="DisplayLabel" />
+              </StackPanel>
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Amount *" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="100" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ExpenseAmountText, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Tax" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="80" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ExpenseTaxText, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,4">
+                <TextBlock Text="Description *" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="180" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ExpenseDescription, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <Button Content="Post Expense" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding PostExpenseCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
+              <Button Content="Export CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportExpensesCsvClick" Margin="0,0,0,4" VerticalAlignment="Bottom" />
             </WrapPanel>
           </Border>
           <DataGrid ItemsSource="{Binding Expenses}" Style="{StaticResource AxionDataGridStyle}">

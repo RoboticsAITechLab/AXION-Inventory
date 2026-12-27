@@ -15,9 +15,11 @@ public sealed partial class AccountingViewModel : ObservableObject
     private readonly AccountingService _service;
 
     public ObservableCollection<AccountDto> Accounts { get; } = [];
+    public ObservableCollection<AccountDto> FilteredAccounts { get; } = [];
     public ObservableCollection<AccountDto> ExpenseAccounts { get; } = [];
     public ObservableCollection<AccountingPeriodDto> Periods { get; } = [];
     public ObservableCollection<JournalEntryDto> JournalEntries { get; } = [];
+    public ObservableCollection<JournalEntryDto> FilteredJournalEntries { get; } = [];
     public ObservableCollection<GeneralLedgerRowDto> LedgerRows { get; } = [];
     public ObservableCollection<TrialBalanceRowDto> TrialBalanceRows { get; } = [];
     public ObservableCollection<StatementLineDto> RevenueLines { get; } = [];
@@ -37,9 +39,107 @@ public sealed partial class AccountingViewModel : ObservableObject
 
     [ObservableProperty] private string _valuationSearchText = "";
     [ObservableProperty] private ProductValuationDto? _selectedValuationProduct;
+    [ObservableProperty] private string _accountSearchText = "";
+    [ObservableProperty] private string _journalSearchText = "";
 
     partial void OnValuationSearchTextChanged(string value) => ApplyValuationFilter();
     partial void OnSelectedValuationProductChanged(ProductValuationDto? value) => ApplyValuationFilter();
+    partial void OnAccountSearchTextChanged(string value) => ApplyAccountFilter();
+    partial void OnJournalSearchTextChanged(string value) => ApplyJournalFilter();
+
+    private void ApplyAccountFilter()
+    {
+        var q = AccountSearchText.Trim();
+        FilteredAccounts.Clear();
+        foreach (var a in Accounts)
+        {
+            if (string.IsNullOrEmpty(q) ||
+                a.Code.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                a.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                a.AccountType.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                FilteredAccounts.Add(a);
+            }
+        }
+    }
+
+    private void ApplyJournalFilter()
+    {
+        var q = JournalSearchText.Trim();
+        FilteredJournalEntries.Clear();
+        foreach (var j in JournalEntries)
+        {
+            if (string.IsNullOrEmpty(q) ||
+                j.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                j.SourceType.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                j.Status.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                (j.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) == true))
+            {
+                FilteredJournalEntries.Add(j);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ResetAccountSearch()
+    {
+        AccountSearchText = "";
+        ApplyAccountFilter();
+    }
+
+    [RelayCommand]
+    private void ResetJournalSearch()
+    {
+        JournalSearchText = "";
+        ApplyJournalFilter();
+    }
+
+    public async Task ExportTrialBalanceCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Code,Account,Type,Debit,Credit");
+            foreach (var r in TrialBalanceRows)
+            {
+                sb.AppendLine(CultureInfo.InvariantCulture, $"{CsvEsc(r.AccountCode)},{CsvEsc(r.AccountName)},{CsvEsc(r.AccountType)},{CsvEsc(r.DebitDisplay)},{CsvEsc(r.CreditDisplay)}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {TrialBalanceRows.Count} trial balance row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportExpensesCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Doc #,Date,Expense Account,Paid Via,Description,Total");
+            foreach (var e in Expenses)
+            {
+                sb.AppendLine(CultureInfo.InvariantCulture, $"{CsvEsc(e.DocNumber)},{CsvEsc(e.DateDisplay)},{CsvEsc(e.ExpenseAccountName)},{CsvEsc(e.PaymentAccountName)},{CsvEsc(e.Description ?? "")},{CsvEsc(e.TotalDisplay)}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {Expenses.Count} expense row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    private static string CsvEsc(string value)
+    {
+        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
+        {
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        }
+        return value;
+    }
 
     private void ApplyValuationFilter()
     {
@@ -195,6 +295,7 @@ public sealed partial class AccountingViewModel : ObservableObject
                 SelectedExpenseAccount ??= ExpenseAccounts.FirstOrDefault();
                 SelectedExpensePaymentAccount ??= Accounts.FirstOrDefault(a => a.Code == "1000");
                 SelectedLedgerAccount = Accounts.FirstOrDefault(a => a.Id == prevLedger) ?? Accounts.FirstOrDefault(a => a.Code == "1000");
+                ApplyAccountFilter();
             }
 
             var jeRes = await jeTask;
@@ -205,6 +306,7 @@ public sealed partial class AccountingViewModel : ObservableObject
                 {
                     JournalEntries.Add(j);
                 }
+                ApplyJournalFilter();
             }
 
             var tbRes = await tbTask;

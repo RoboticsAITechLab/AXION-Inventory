@@ -1120,6 +1120,22 @@ pub fn reverse_journal_entry(
             .optional()?
             .ok_or_else(|| StorageError::NotFound("posted journal entry not found".to_string()))?;
 
+        let already_reversed: Option<String> = tx
+            .query_row(
+                "SELECT doc_number FROM journal_entries WHERE business_id = ?1 AND reverses_entry_id = ?2 LIMIT 1",
+                params![
+                    business_id.as_bytes().as_slice(),
+                    original_entry_id.as_bytes().as_slice()
+                ],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(rev_doc) = already_reversed {
+            return Err(StorageError::Conflict(format!(
+                "Journal entry {orig_doc} has already been reversed by {rev_doc}."
+            )));
+        }
+
         let mut stmt = tx.prepare(
             "SELECT account_id, debit_minor, credit_minor, memo FROM journal_lines WHERE entry_id = ?1",
         )?;
