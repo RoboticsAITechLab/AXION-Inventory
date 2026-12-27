@@ -436,9 +436,15 @@
           <StackPanel>
             <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12" Padding="14">
               <WrapPanel VerticalAlignment="Center">
-                <Button Content="Load GST Summary" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RefreshGstCommand}" Margin="0,0,8,0" />
-                <Button Content="Export GST PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportGstPdfClick" Margin="0,0,8,0" />
-                <Button Content="Export Trial Balance PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportTrialBalancePdfClick" Margin="0,0,8,0" />
+                <Button Content="Load GST Summary" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RefreshGstCommand}" Margin="0,0,8,4" />
+                <Button Content="GST PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportGstPdfClick" Margin="0,0,6,4" />
+                <Button Content="Trial Balance PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportTrialBalancePdfClick" Margin="0,0,6,4" />
+                <Button Content="Trial Balance CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportTrialBalanceCsvClick" Margin="0,0,6,4" />
+                <Button Content="P&amp;L PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportPnlPdfClick" Margin="0,0,6,4" />
+                <Button Content="Balance Sheet PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportBalanceSheetPdfClick" Margin="0,0,6,4" />
+                <Button Content="AR Ageing PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportArAgingPdfClick" Margin="0,0,6,4" />
+                <Button Content="AP Ageing PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportApAgingPdfClick" Margin="0,0,6,4" />
+                <Button Content="Expenses PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportExpensesPdfClick" Margin="0,0,0,4" />
               </WrapPanel>
             </Border>
             <UniformGrid Columns="4" Margin="0,0,0,12">

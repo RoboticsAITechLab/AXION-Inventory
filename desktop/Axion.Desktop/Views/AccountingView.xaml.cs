@@ -65,4 +65,46 @@ public partial class AccountingView : UserControl
             await vm.ExportTrialBalancePdfAsync(dlg.FileName);
         }
     }
+
+    private async void OnExportTrialBalanceCsvClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm) { return; }
+        var dlg = new SaveFileDialog { Title = "Export Trial Balance CSV", Filter = "CSV File (*.csv)|*.csv", FileName = $"trial-balance-{DateTime.Now:yyyyMMdd}.csv" };
+        if (dlg.ShowDialog() == true) { await vm.ExportTrialBalanceCsvAsync(dlg.FileName); }
+    }
+
+    private async void OnExportPnlPdfClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm) { return; }
+        var dlg = new SaveFileDialog { Title = "Export Profit & Loss PDF", Filter = "PDF Document (*.pdf)|*.pdf", FileName = $"profit-and-loss-{DateTime.Now:yyyyMMdd}.pdf" };
+        if (dlg.ShowDialog() == true) { await vm.ExportProfitAndLossPdfAsync(dlg.FileName); }
+    }
+
+    private async void OnExportBalanceSheetPdfClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm) { return; }
+        var dlg = new SaveFileDialog { Title = "Export Balance Sheet PDF", Filter = "PDF Document (*.pdf)|*.pdf", FileName = $"balance-sheet-{DateTime.Now:yyyyMMdd}.pdf" };
+        if (dlg.ShowDialog() == true) { await vm.ExportBalanceSheetPdfAsync(dlg.FileName); }
+    }
+
+    private async void OnExportArAgingPdfClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm) { return; }
+        var dlg = new SaveFileDialog { Title = "Export AR Ageing PDF", Filter = "PDF Document (*.pdf)|*.pdf", FileName = $"ar-ageing-{DateTime.Now:yyyyMMdd}.pdf" };
+        if (dlg.ShowDialog() == true) { await vm.ExportArAgingPdfAsync(dlg.FileName); }
+    }
+
+    private async void OnExportApAgingPdfClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm) { return; }
+        var dlg = new SaveFileDialog { Title = "Export AP Ageing PDF", Filter = "PDF Document (*.pdf)|*.pdf", FileName = $"ap-ageing-{DateTime.Now:yyyyMMdd}.pdf" };
+        if (dlg.ShowDialog() == true) { await vm.ExportApAgingPdfAsync(dlg.FileName); }
+    }
+
+    private async void OnExportExpensesPdfClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm) { return; }
+        var dlg = new SaveFileDialog { Title = "Export Expenses PDF", Filter = "PDF Document (*.pdf)|*.pdf", FileName = $"expenses-{DateTime.Now:yyyyMMdd}.pdf" };
+        if (dlg.ShowDialog() == true) { await vm.ExportExpensesPdfAsync(dlg.FileName); }
+    }
 }

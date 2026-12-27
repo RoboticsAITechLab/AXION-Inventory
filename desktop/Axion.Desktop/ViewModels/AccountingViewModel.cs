@@ -104,6 +104,103 @@ public sealed partial class AccountingViewModel : ObservableObject
         }
     }
 
+    public async Task ExportProfitAndLossPdfAsync(string path)
+    {
+        try
+        {
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateProfitAndLossPdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                PnlRevenueDisplay,
+                PnlExpenseDisplay,
+                PnlNetDisplay,
+                RevenueLines.ToList(),
+                ExpenseLines.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported Profit & Loss PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportBalanceSheetPdfAsync(string path)
+    {
+        try
+        {
+            var isBalanced = string.Equals(BalanceSheetStatus, "BALANCED", StringComparison.OrdinalIgnoreCase);
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateBalanceSheetPdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                isBalanced,
+                BsAssetsDisplay,
+                BsLiabilitiesEquityDisplay,
+                AssetLines.ToList(),
+                LiabilityLines.ToList(),
+                EquityLines.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported Balance Sheet PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportArAgingPdfAsync(string path)
+    {
+        try
+        {
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateAgingReportPdf(
+                "AXION Inventory Business",
+                "Accounts Receivable Ageing",
+                ActiveCurrencyContext.CurrencyCode,
+                ArAgingRows.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported AR Ageing PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportApAgingPdfAsync(string path)
+    {
+        try
+        {
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateAgingReportPdf(
+                "AXION Inventory Business",
+                "Accounts Payable Ageing",
+                ActiveCurrencyContext.CurrencyCode,
+                ApAgingRows.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported AP Ageing PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportExpensesPdfAsync(string path)
+    {
+        try
+        {
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateExpensesPdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                Expenses.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported Expenses PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
     partial void OnValuationSearchTextChanged(string value) => ApplyValuationFilter();
     partial void OnSelectedValuationProductChanged(ProductValuationDto? value) => ApplyValuationFilter();
     partial void OnAccountSearchTextChanged(string value) => ApplyAccountFilter();
