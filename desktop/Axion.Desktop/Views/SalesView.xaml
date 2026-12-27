@@ -139,36 +139,57 @@
       <TabItem Header="Sales Orders">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-            <WrapPanel VerticalAlignment="Bottom">
-              <StackPanel Margin="0,0,8,4">
-                <TextBlock Text="Customer" Style="{StaticResource FieldLabelStyle}" />
-                <ComboBox Width="165" Style="{StaticResource AxionComboBoxStyle}"
-                          ItemsSource="{Binding CustomerOptions}" SelectedValue="{Binding SelectedCustomerId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-              </StackPanel>
-              <StackPanel Margin="0,0,8,4">
-                <TextBlock Text="Product *" Style="{StaticResource FieldLabelStyle}" />
-                <ComboBox Width="200" Style="{StaticResource AxionComboBoxStyle}"
-                          ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-              </StackPanel>
-              <StackPanel Margin="0,0,8,4">
-                <TextBlock Text="Qty *" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding OrderQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to sell" />
-              </StackPanel>
-              <StackPanel Margin="0,0,8,4">
-                <TextBlock Text="Unit Price *" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox Width="90" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Unit selling price" />
-              </StackPanel>
-              <StackPanel Margin="0,0,10,4">
-                <TextBlock Text="Tax %" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox Width="65" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Applicable tax rate %" />
-              </StackPanel>
-              <Button Content="+ Create SO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
-              <Button Content="Fulfil" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding FulfilSelectedOrderCommand}"
-                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
-              <Button Content="Issue Invoice" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding IssueInvoiceForSelectedOrderCommand}"
-                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
-              <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Customer" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="165" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding CustomerOptions}" SelectedValue="{Binding SelectedCustomerId}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                            ToolTip="Choose a customer or leave as Walk-in Customer" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Product *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="200" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                            ToolTip="Select the active product to sell" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Qty *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding OrderQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to sell" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Unit Price *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="90" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Unit selling price" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Discount %" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding DiscountPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Line discount percentage (0–100)" />
+                </StackPanel>
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="Tax %" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="65" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Applicable tax rate %" />
+                </StackPanel>
+                <Button Content="+ Create SO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                        ToolTip="Create a new Sales Order and reserve stock" />
+                <Button Content="Fulfil" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding FulfilSelectedOrderCommand}"
+                        IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                        ToolTip="Fulfil all remaining lines on the selected Sales Order and deduct stock via FIFO" />
+                <Button Content="Issue Invoice" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding IssueInvoiceForSelectedOrderCommand}"
+                        IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                        ToolTip="Issue an immutable Sales Invoice linked to this Sales Order and its customer" />
+                <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom"
+                        ToolTip="Reload sales orders, invoices, returns, and KPIs" />
+              </WrapPanel>
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Search Orders" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="240" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding OrderSearchText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Filter orders by order number, customer name, or status" />
+                </StackPanel>
+                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetOrderSearchCommand}" VerticalAlignment="Bottom"
+                        ToolTip="Clear the sales order search filter" />
+              </WrapPanel>
+            </StackPanel>
           </Border>
           <DataGrid DockPanel.Dock="Bottom" ItemsSource="{Binding SelectedOrderDetail.Lines}"
                     Style="{StaticResource AxionDataGridStyle}"
@@ -204,22 +225,42 @@
       <TabItem Header="Sales Invoices">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-            <WrapPanel VerticalAlignment="Bottom">
-              <StackPanel Margin="0,0,8,4">
-                <TextBlock Text="Payment Method" Style="{StaticResource FieldLabelStyle}" />
-                <ComboBox Width="140" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}" />
-              </StackPanel>
-              <StackPanel Margin="0,0,10,4">
-                <TextBlock Text="Payment Amount *" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox Width="120" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PaymentAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Enter partial or full payment amount" />
-              </StackPanel>
-              <Button Content="Record Payment" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordPaymentCommand}"
-                      IsEnabled="{Binding SelectedInvoice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
-              <Button Content="Preview / PDF / Print" Style="{StaticResource SecondaryButtonStyle}" Click="OnPrintInvoiceClick"
-                      IsEnabled="{Binding SelectedInvoice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom"
-                      ToolTip="Open invoice preview to zoom, navigate pages, Save PDF, or Print" />
-              <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Payment Method" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="140" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}"
+                            ToolTip="Select the payment method received from the customer" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Payment Amount *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="120" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PaymentAmountText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Enter partial or full payment amount (auto-fills remaining balance on selection)" />
+                </StackPanel>
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="Reference" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="150" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PaymentReferenceText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Optional receipt, card, or bank transfer reference" />
+                </StackPanel>
+                <Button Content="Record Payment" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordPaymentCommand}"
+                        IsEnabled="{Binding SelectedInvoice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                        ToolTip="Record a partial or full payment against the selected invoice" />
+                <Button Content="Preview / PDF / Print" Style="{StaticResource SecondaryButtonStyle}" Click="OnPrintInvoiceClick"
+                        IsEnabled="{Binding SelectedInvoice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                        ToolTip="Open invoice preview to zoom, navigate pages, Save PDF, or Print" />
+                <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom"
+                        ToolTip="Reload invoices, payment history, and KPIs" />
+              </WrapPanel>
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Search Invoices" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="240" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding InvoiceSearchText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Filter invoices by invoice number, customer name, or status" />
+                </StackPanel>
+                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetInvoiceSearchCommand}" VerticalAlignment="Bottom"
+                        ToolTip="Clear the invoice search filter" />
+              </WrapPanel>
+            </StackPanel>
           </Border>
           <DataGrid DockPanel.Dock="Bottom" ItemsSource="{Binding SelectedInvoicePayments}"
                     Style="{StaticResource AxionDataGridStyle}"

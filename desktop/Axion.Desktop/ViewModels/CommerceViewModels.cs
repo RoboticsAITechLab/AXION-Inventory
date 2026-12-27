@@ -835,6 +835,7 @@ public sealed partial class SalesViewModel : ObservableObject
     [ObservableProperty] private string? _selectedProductId;
     [ObservableProperty] private string _orderQtyText = "1";
     [ObservableProperty] private string _unitPriceText = "0.00";
+    [ObservableProperty] private string _discountPercentText = "0";
     [ObservableProperty] private string _taxPercentText = "0";
     [ObservableProperty] private SalesOrderDto? _selectedOrder;
     [ObservableProperty] private SalesInvoiceDto? _selectedInvoice;
@@ -846,6 +847,58 @@ public sealed partial class SalesViewModel : ObservableObject
     [ObservableProperty] private string _insightsPeriodLabel = "All Time";
     [ObservableProperty] private string _orderSearchText = "";
     [ObservableProperty] private string _invoiceSearchText = "";
+
+    private readonly List<SalesOrderDto> _allOrders = [];
+    private readonly List<SalesInvoiceDto> _allInvoices = [];
+
+    partial void OnOrderSearchTextChanged(string value) => ApplyOrderFilter();
+    partial void OnInvoiceSearchTextChanged(string value) => ApplyInvoiceFilter();
+
+    private void ApplyOrderFilter()
+    {
+        var q = OrderSearchText.Trim();
+        Orders.Clear();
+        foreach (var so in _allOrders)
+        {
+            if (q.Length == 0 ||
+                so.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                so.CustomerDisplay.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                so.Status.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                Orders.Add(so);
+            }
+        }
+    }
+
+    private void ApplyInvoiceFilter()
+    {
+        var q = InvoiceSearchText.Trim();
+        Invoices.Clear();
+        foreach (var inv in _allInvoices)
+        {
+            if (q.Length == 0 ||
+                inv.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                inv.CustomerDisplay.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                inv.Status.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                Invoices.Add(inv);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ResetOrderSearch()
+    {
+        OrderSearchText = string.Empty;
+        ApplyOrderFilter();
+    }
+
+    [RelayCommand]
+    private void ResetInvoiceSearch()
+    {
+        InvoiceSearchText = string.Empty;
+        ApplyInvoiceFilter();
+    }
 
     public ObservableCollection<SalesProductReportDto> ProductReportRows { get; } = [];
     public ObservableCollection<SalesCustomerReportDto> CustomerReportRows { get; } = [];
@@ -957,6 +1010,8 @@ public sealed partial class SalesViewModel : ObservableObject
         {
             return;
         }
+        var dueMinor = Math.Max(0, value.TotalMinor - value.PaidMinor);
+        PaymentAmountText = (dueMinor / 100.0m).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
         _ = LoadInvoicePaymentsAsync(value.Id);
     }
 
@@ -980,6 +1035,7 @@ public sealed partial class SalesViewModel : ObservableObject
     }
     [ObservableProperty] private string _paymentAmountText = "0.00";
     [ObservableProperty] private string _paymentMethod = "CASH";
+    [ObservableProperty] private string _paymentReferenceText = string.Empty;
     [ObservableProperty] private string _returnQtyText = "1";
     [ObservableProperty] private string _returnRefundText = "0.00";
     [ObservableProperty] private bool _returnRestock = true;
@@ -1102,28 +1158,24 @@ public sealed partial class SalesViewModel : ObservableObject
         }
 
         var soRes = await _commerce.ListSalesOrdersAsync();
-        Orders.Clear();
+        _allOrders.Clear();
         if (soRes.IsSuccess && soRes.Data is not null)
         {
-            foreach (var so in soRes.Data)
-            {
-                Orders.Add(so);
-            }
+            _allOrders.AddRange(soRes.Data);
         }
         else
         {
             ErrorMessage = soRes.Error?.Message;
         }
+        ApplyOrderFilter();
 
         var invRes = await _commerce.ListSalesInvoicesAsync();
-        Invoices.Clear();
+        _allInvoices.Clear();
         if (invRes.IsSuccess && invRes.Data is not null)
         {
-            foreach (var inv in invRes.Data)
-            {
-                Invoices.Add(inv);
-            }
+            _allInvoices.AddRange(invRes.Data);
         }
+        ApplyInvoiceFilter();
 
         var fulRes = await _commerce.ListReturnableFulfilmentsAsync();
         ReturnableFulfilments.Clear();
@@ -1252,9 +1304,10 @@ public sealed partial class SalesViewModel : ObservableObject
         }
         if (!decimal.TryParse(OrderQtyText, out var qty) || qty <= 0 ||
             !decimal.TryParse(UnitPriceText, out var price) || price < 0 ||
-            !decimal.TryParse(TaxPercentText, out var tax))
+            !decimal.TryParse(DiscountPercentText, out var discount) || discount < 0 || discount > 100 ||
+            !decimal.TryParse(TaxPercentText, out var tax) || tax < 0)
         {
-            ErrorMessage = "Enter valid numeric quantity, price, and tax %.";
+            ErrorMessage = "Enter valid numeric quantity, price, discount (0–100%), and tax %.";
             return;
         }
 
@@ -1265,7 +1318,7 @@ public sealed partial class SalesViewModel : ObservableObject
             SelectedProductId,
             (long)Math.Round(qty * 10_000m),
             (long)Math.Round(price * 100m),
-            0,
+            (long)Math.Round(discount * 100m),
             (long)Math.Round(tax * 100m));
         if (!res.IsSuccess || res.Data is null)
         {
@@ -1291,24 +1344,30 @@ public sealed partial class SalesViewModel : ObservableObject
             ErrorMessage = itemsRes.Error?.Message ?? "No items on selected SO.";
             return;
         }
-        var first = itemsRes.Data[0];
-        if (first.RemainingScaled <= 0)
+        var remainingLines = itemsRes.Data.Where(i => i.RemainingScaled > 0).ToList();
+        if (remainingLines.Count == 0)
         {
             ErrorMessage = "Order is already fulfilled.";
             return;
         }
-        var fulRes = await _commerce.FulfilSalesOrderLineAsync(
-            SelectedOrder.Id,
-            first.Id,
-            first.ProductId,
-            first.RemainingScaled,
-            Guid.NewGuid().ToString("N"));
-        if (!fulRes.IsSuccess)
+        var lastFulRef = string.Empty;
+        foreach (var line in remainingLines)
         {
-            ErrorMessage = fulRes.Error?.Message ?? "Fulfilment failed.";
-            return;
+            var fulRes = await _commerce.FulfilSalesOrderLineAsync(
+                SelectedOrder.Id,
+                line.Id,
+                line.ProductId,
+                line.RemainingScaled,
+                Guid.NewGuid().ToString("N"));
+            if (!fulRes.IsSuccess)
+            {
+                ErrorMessage = fulRes.Error?.Message ?? $"Fulfilment failed for {line.Sku}.";
+                await RefreshAsync();
+                return;
+            }
+            lastFulRef = fulRes.Data ?? lastFulRef;
         }
-        StatusMessage = $"Fulfilled ({fulRes.Data}); stock deducted via ledger.";
+        StatusMessage = $"Fulfilled {remainingLines.Count} line(s) ({lastFulRef}); stock deducted via ledger.";
         await RefreshAsync();
     }
 
@@ -1348,18 +1407,20 @@ public sealed partial class SalesViewModel : ObservableObject
             ErrorMessage = "Enter a valid positive payment amount.";
             return;
         }
+        var extRef = string.IsNullOrWhiteSpace(PaymentReferenceText) ? null : PaymentReferenceText.Trim();
         var res = await _commerce.RecordSalesInvoicePaymentAsync(
             SelectedInvoice.Id,
             PaymentMethod,
             SelectedInvoice.CurrencyCode,
             (long)Math.Round(amount * 100m),
-            null,
+            extRef,
             Guid.NewGuid().ToString("N"));
         if (!res.IsSuccess)
         {
             ErrorMessage = res.Error?.Message ?? "Payment failed.";
             return;
         }
+        PaymentReferenceText = string.Empty;
         StatusMessage = $"Payment recorded. Invoice status: {res.Data}.";
         await RefreshAsync();
     }

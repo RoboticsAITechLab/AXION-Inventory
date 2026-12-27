@@ -1239,23 +1239,27 @@ pub fn issue_sales_invoice(
     let currency = Currency::from_code(currency_code)?;
     let fallback_subtotal = total_minor.saturating_sub(tax_minor).max(0);
     db.with_write_tx(|tx| {
-        let (subtotal, discount, tax, shipping, total) = if let Some(sid) = so_id {
+        let (so_customer_id, subtotal, discount, tax, shipping, total) = if let Some(sid) = so_id {
             tx.query_row(
-                "SELECT subtotal_minor, discount_minor, tax_minor, shipping_minor, total_minor
+                "SELECT customer_id, subtotal_minor, discount_minor, tax_minor, shipping_minor, total_minor
                  FROM sales_orders WHERE id = ?1 AND business_id = ?2",
                 params![sid.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
                 |r| {
+                    let cust_bytes: Option<[u8; 16]> = r.get(0)?;
+                    let cust_id = cust_bytes.map(EntityId::from_bytes);
                     Ok((
-                        r.get::<_, i64>(0)?,
+                        cust_id,
                         r.get::<_, i64>(1)?,
                         r.get::<_, i64>(2)?,
                         r.get::<_, i64>(3)?,
                         r.get::<_, i64>(4)?,
+                        r.get::<_, i64>(5)?,
                     ))
                 },
             )
             .optional()?
             .unwrap_or((
+                None,
                 fallback_subtotal,
                 0,
                 tax_minor.max(0),
@@ -1264,6 +1268,7 @@ pub fn issue_sales_invoice(
             ))
         } else {
             (
+                None,
                 fallback_subtotal,
                 0,
                 tax_minor.max(0),
@@ -1271,6 +1276,7 @@ pub fn issue_sales_invoice(
                 total_minor.max(0),
             )
         };
+        let resolved_customer_id = customer_id.or(so_customer_id);
 
         let id = EntityId::new_v7();
         let doc_no = next_doc_number(tx, business_id, "INV", "INV")?;
@@ -1284,7 +1290,7 @@ pub fn issue_sales_invoice(
             params![
                 id.as_bytes().as_slice(),
                 business_id.as_bytes().as_slice(),
-                customer_id.map(|c| *c.as_bytes()),
+                resolved_customer_id.map(|c| *c.as_bytes()),
                 so_id.map(|s| *s.as_bytes()),
                 doc_no,
                 currency.code(),
