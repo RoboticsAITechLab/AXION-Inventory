@@ -19,6 +19,9 @@ public sealed class OperationsService
     public Task<CoreResult<WarehouseDto>> CreateWarehouseAsync(string code, string name, string? address, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<WarehouseDto>(new { op = "create_warehouse", code, name, address }, ct);
 
+    public Task<CoreResult<WarehouseDto>> UpdateWarehouseAsync(string warehouseId, string code, string name, string? address, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<WarehouseDto>(new { op = "update_warehouse", warehouse_id = warehouseId, code, name, address }, ct);
+
     public Task<CoreResult<bool>> SetWarehouseActiveAsync(string warehouseId, bool isActive, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<bool>(new { op = "set_warehouse_active", warehouse_id = warehouseId, is_active = isActive }, ct);
 
@@ -72,6 +75,9 @@ public sealed class OperationsService
 
     public Task<CoreResult<long>> PostVerificationAsync(string verificationId, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<long>(new { op = "post_stock_verification", verification_id = verificationId }, ct);
+
+    public Task<CoreResult<bool>> CancelVerificationAsync(string verificationId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "cancel_stock_verification", verification_id = verificationId }, ct);
 
     public Task<CoreResult<List<StockVerificationDto>>> ListVerificationsAsync(CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<StockVerificationDto>>(new { op = "list_stock_verifications" }, ct);

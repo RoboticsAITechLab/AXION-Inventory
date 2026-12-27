@@ -103,10 +103,11 @@ pub use migrations::{
 };
 pub use operations::{
     StockVerificationItemRecord, StockVerificationSummary, WarehouseRecord, WarehouseStockRow,
-    WarehouseTransferRecord, create_stock_verification, create_warehouse, ensure_default_warehouse,
-    list_stock_verifications, list_verification_items, list_warehouse_stock,
-    list_warehouse_transfers, list_warehouses, post_stock_verification, record_verification_count,
-    set_warehouse_active, set_warehouse_stock_allocation, transfer_warehouse_stock,
+    WarehouseTransferRecord, cancel_stock_verification, create_stock_verification,
+    create_warehouse, ensure_default_warehouse, list_stock_verifications, list_verification_items,
+    list_warehouse_stock, list_warehouse_transfers, list_warehouses, post_stock_verification,
+    record_verification_count, set_warehouse_active, set_warehouse_stock_allocation,
+    transfer_warehouse_stock, update_warehouse,
 };
 pub use purchase_reports::{
     GoodsReceiptReportRow, PurchaseOrderReportRow, PurchasePriceHistoryRow,

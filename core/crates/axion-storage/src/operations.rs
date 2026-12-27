@@ -62,6 +62,10 @@ pub struct WarehouseRecord {
     pub is_default: bool,
     /// Whether active.
     pub is_active: bool,
+    /// Distinct products allocated in this warehouse.
+    pub product_count: i64,
+    /// Sum of allocated quantities scaled by 10,000.
+    pub total_quantity_scaled: i64,
 }
 
 /// Per-warehouse stock balance row.
@@ -79,6 +83,10 @@ pub struct WarehouseStockRow {
     pub product_name: String,
     /// Quantity scaled by 10,000.
     pub quantity_scaled: i64,
+    /// Global on-hand stock from `stock_balances` scaled by 10,000.
+    pub global_on_hand_scaled: i64,
+    /// Remaining unallocated stock (`global - sum(allocated)`) scaled by 10,000.
+    pub unallocated_scaled: i64,
     /// Optional shelf/bin label.
     pub location_bin: Option<String>,
 }
@@ -111,6 +119,8 @@ pub struct StockVerificationSummary {
     pub id: String,
     /// Document number (`SV-00001`).
     pub doc_number: String,
+    /// Linked warehouse code, if scoped.
+    pub warehouse_code: Option<String>,
     /// Status (`OPEN`, `POSTED`, `CANCELLED`).
     pub status: String,
     /// Optional notes.
@@ -164,14 +174,16 @@ pub fn ensure_default_warehouse(
     })
 }
 
-/// Lists all warehouses for a business.
+/// Lists all warehouses for a business with live stock summary counts.
 pub fn list_warehouses(
     db: &Database,
     business_id: EntityId,
 ) -> Result<Vec<WarehouseRecord>, StorageError> {
     let mut stmt = db.connection().prepare(
-        "SELECT id, code, name, address, is_default, is_active
-         FROM warehouses WHERE business_id = ?1 ORDER BY is_default DESC, code ASC",
+        "SELECT w.id, w.code, w.name, w.address, w.is_default, w.is_active,
+                (SELECT COUNT(*) FROM warehouse_stock ws WHERE ws.warehouse_id = w.id AND ws.quantity_scaled > 0),
+                COALESCE((SELECT SUM(ws.quantity_scaled) FROM warehouse_stock ws WHERE ws.warehouse_id = w.id), 0)
+         FROM warehouses w WHERE w.business_id = ?1 ORDER BY w.is_default DESC, w.code ASC",
     )?;
     let rows = stmt.query_map([business_id.as_bytes().as_slice()], |r| {
         Ok(WarehouseRecord {
@@ -181,6 +193,8 @@ pub fn list_warehouses(
             address: r.get(3)?,
             is_default: r.get::<_, i64>(4)? != 0,
             is_active: r.get::<_, i64>(5)? != 0,
+            product_count: r.get(6)?,
+            total_quantity_scaled: r.get(7)?,
         })
     })?;
     let mut out = Vec::new();
@@ -202,12 +216,24 @@ pub fn create_warehouse(
     let name = name.trim();
     if code.is_empty() || name.is_empty() {
         return Err(StorageError::Conflict(
-            "warehouse code and name are required".to_string(),
+            "Warehouse code and name are required.".to_string(),
         ));
     }
     let id = EntityId::new_v7();
     let now = UtcTimestamp::now().epoch_millis();
     db.with_write_tx(|tx| {
+        let dup: Option<i64> = tx
+            .query_row(
+                "SELECT 1 FROM warehouses WHERE business_id = ?1 AND upper(code) = ?2 LIMIT 1",
+                params![business_id.as_bytes().as_slice(), code],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if dup.is_some() {
+            return Err(StorageError::Conflict(format!(
+                "A warehouse with code '{code}' already exists."
+            )));
+        }
         tx.execute(
             "INSERT INTO warehouses (id, business_id, code, name, address, is_default, is_active, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, 0, 1, ?6, ?6)",
@@ -220,11 +246,97 @@ pub fn create_warehouse(
             address: address.map(ToOwned::to_owned),
             is_default: false,
             is_active: true,
+            product_count: 0,
+            total_quantity_scaled: 0,
+        })
+    })
+}
+
+/// Updates an existing warehouse's details.
+/// Protects the default `MAIN` warehouse code from being renamed.
+pub fn update_warehouse(
+    db: &mut Database,
+    business_id: EntityId,
+    warehouse_id: EntityId,
+    code: &str,
+    name: &str,
+    address: Option<&str>,
+) -> Result<WarehouseRecord, StorageError> {
+    let code = code.trim().to_ascii_uppercase();
+    let name = name.trim();
+    if code.is_empty() || name.is_empty() {
+        return Err(StorageError::Conflict(
+            "Warehouse code and name are required.".to_string(),
+        ));
+    }
+    let now = UtcTimestamp::now().epoch_millis();
+    db.with_write_tx(|tx| {
+        let existing: Option<(String, bool, bool)> = tx
+            .query_row(
+                "SELECT code, is_default, is_active FROM warehouses WHERE id = ?1 AND business_id = ?2",
+                params![warehouse_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                |r| Ok((r.get(0)?, r.get::<_, i64>(1)? != 0, r.get::<_, i64>(2)? != 0)),
+            )
+            .optional()?;
+        let Some((old_code, is_default, is_active)) = existing else {
+            return Err(StorageError::NotFound("Warehouse not found.".to_string()));
+        };
+        if is_default && code != old_code {
+            return Err(StorageError::Conflict(
+                "The default MAIN warehouse code cannot be changed.".to_string(),
+            ));
+        }
+        let dup: Option<i64> = tx
+            .query_row(
+                "SELECT 1 FROM warehouses WHERE business_id = ?1 AND upper(code) = ?2 AND id != ?3 LIMIT 1",
+                params![
+                    business_id.as_bytes().as_slice(),
+                    code,
+                    warehouse_id.as_bytes().as_slice()
+                ],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if dup.is_some() {
+            return Err(StorageError::Conflict(format!(
+                "Another warehouse already uses code '{code}'."
+            )));
+        }
+        tx.execute(
+            "UPDATE warehouses SET code = ?3, name = ?4, address = ?5, updated_at = ?6
+             WHERE id = ?1 AND business_id = ?2",
+            params![
+                warehouse_id.as_bytes().as_slice(),
+                business_id.as_bytes().as_slice(),
+                code,
+                name,
+                address,
+                now
+            ],
+        )?;
+        let (product_count, total_quantity_scaled): (i64, i64) = tx.query_row(
+            "SELECT
+                (SELECT COUNT(*) FROM warehouse_stock WHERE warehouse_id = ?1 AND quantity_scaled > 0),
+                COALESCE((SELECT SUM(quantity_scaled) FROM warehouse_stock WHERE warehouse_id = ?1), 0)",
+            [warehouse_id.as_bytes().as_slice()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok(WarehouseRecord {
+            id: warehouse_id.to_string(),
+            code,
+            name: name.to_string(),
+            address: address.map(ToOwned::to_owned),
+            is_default,
+            is_active,
+            product_count,
+            total_quantity_scaled,
         })
     })
 }
 
 /// Adjusts or sets stock allocation for a product inside a specific warehouse.
+/// Prevents negative allocations, inactive warehouse allocations, and over-allocating
+/// beyond available global stock (`stock_balances.on_hand_scaled`).
 pub fn set_warehouse_stock_allocation(
     db: &mut Database,
     business_id: EntityId,
@@ -233,8 +345,57 @@ pub fn set_warehouse_stock_allocation(
     quantity_scaled: i64,
     location_bin: Option<&str>,
 ) -> Result<(), StorageError> {
+    if quantity_scaled < 0 {
+        return Err(StorageError::Conflict(
+            "Allocated quantity cannot be negative.".to_string(),
+        ));
+    }
     let now = UtcTimestamp::now().epoch_millis();
     db.with_write_tx(|tx| {
+        let is_active: Option<bool> = tx
+            .query_row(
+                "SELECT is_active FROM warehouses WHERE id = ?1 AND business_id = ?2",
+                params![warehouse_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                |r| Ok(r.get::<_, i64>(0)? != 0),
+            )
+            .optional()?;
+        match is_active {
+            None => return Err(StorageError::NotFound("Warehouse not found.".to_string())),
+            Some(false) => {
+                return Err(StorageError::Conflict(
+                    "Cannot allocate stock to an inactive warehouse.".to_string(),
+                ));
+            }
+            Some(true) => {}
+        }
+
+        let global_on_hand_opt: Option<i64> = tx
+            .query_row(
+                "SELECT on_hand_scaled FROM stock_balances WHERE business_id = ?1 AND product_id = ?2",
+                params![business_id.as_bytes().as_slice(), product_id.as_bytes().as_slice()],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(global_on_hand) = global_on_hand_opt {
+            let other_allocated: i64 = tx.query_row(
+                "SELECT COALESCE(SUM(quantity_scaled), 0) FROM warehouse_stock
+                 WHERE business_id = ?1 AND product_id = ?2 AND warehouse_id != ?3",
+                params![
+                    business_id.as_bytes().as_slice(),
+                    product_id.as_bytes().as_slice(),
+                    warehouse_id.as_bytes().as_slice()
+                ],
+                |r| r.get(0),
+            )?;
+            if other_allocated.saturating_add(quantity_scaled) > global_on_hand {
+                let max_allowed = (global_on_hand - other_allocated).max(0);
+                return Err(StorageError::Conflict(format!(
+                    "Allocation exceeds available global stock. Maximum allowed for this warehouse is {:.4} units.",
+                    max_allowed as f64 / 10_000.0
+                )));
+            }
+        }
+
         tx.execute(
             "INSERT INTO warehouse_stock (warehouse_id, product_id, business_id, quantity_scaled, location_bin, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -290,7 +451,7 @@ pub fn set_warehouse_active(
     })
 }
 
-/// Lists per-warehouse stock allocations.
+/// Lists per-warehouse stock allocations with global & unallocated totals.
 pub fn list_warehouse_stock(
     db: &Database,
     business_id: EntityId,
@@ -298,10 +459,14 @@ pub fn list_warehouse_stock(
 ) -> Result<Vec<WarehouseStockRow>, StorageError> {
     let wid_bytes = warehouse_id.map(|w| w.as_bytes().to_vec());
     let mut stmt = db.connection().prepare(
-        "SELECT ws.warehouse_id, w.code, ws.product_id, p.sku, p.name, ws.quantity_scaled, ws.location_bin
+        "SELECT ws.warehouse_id, w.code, ws.product_id, p.sku, p.name, ws.quantity_scaled,
+                COALESCE(sb.on_hand_scaled, 0),
+                COALESCE(sb.on_hand_scaled, 0) - COALESCE((SELECT SUM(ws2.quantity_scaled) FROM warehouse_stock ws2 WHERE ws2.business_id = ws.business_id AND ws2.product_id = ws.product_id), 0),
+                ws.location_bin
          FROM warehouse_stock ws
          JOIN warehouses w ON w.id = ws.warehouse_id
          JOIN products p ON p.id = ws.product_id
+         LEFT JOIN stock_balances sb ON sb.business_id = ws.business_id AND sb.product_id = ws.product_id
          WHERE ws.business_id = ?1 AND (?2 IS NULL OR ws.warehouse_id = ?2)
          ORDER BY w.code ASC, p.name ASC",
     )?;
@@ -313,7 +478,9 @@ pub fn list_warehouse_stock(
             sku: r.get(3)?,
             product_name: r.get(4)?,
             quantity_scaled: r.get(5)?,
-            location_bin: r.get(6)?,
+            global_on_hand_scaled: r.get(6)?,
+            unallocated_scaled: r.get(7)?,
+            location_bin: r.get(8)?,
         })
     })?;
     let mut out = Vec::new();
@@ -647,9 +814,20 @@ pub fn create_stock_verification(
                 now
             ],
         )?;
+        let warehouse_code: Option<String> = match warehouse_id {
+            Some(wid) => tx
+                .query_row(
+                    "SELECT code FROM warehouses WHERE id = ?1 AND business_id = ?2",
+                    params![wid.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                    |r| r.get(0),
+                )
+                .optional()?,
+            None => None,
+        };
         Ok(StockVerificationSummary {
             id: id.to_string(),
             doc_number,
+            warehouse_code,
             status: "OPEN".to_string(),
             notes: notes.map(ToOwned::to_owned),
             item_count: 0,
@@ -820,15 +998,53 @@ pub fn post_stock_verification(
     })
 }
 
+/// Cancels an OPEN stock verification session without modifying inventory.
+pub fn cancel_stock_verification(
+    db: &mut Database,
+    business_id: EntityId,
+    verification_id: EntityId,
+) -> Result<(), StorageError> {
+    db.with_write_tx(|tx| {
+        let status: Option<String> = tx
+            .query_row(
+                "SELECT status FROM stock_verifications WHERE id = ?1 AND business_id = ?2",
+                params![
+                    verification_id.as_bytes().as_slice(),
+                    business_id.as_bytes().as_slice()
+                ],
+                |r| r.get(0),
+            )
+            .optional()?;
+        match status.as_deref() {
+            None => return Err(StorageError::NotFound("Stock verification session not found.".to_string())),
+            Some("OPEN") => {}
+            Some(other) => {
+                return Err(StorageError::Conflict(format!(
+                    "Only OPEN count sessions can be cancelled (current status: {other})."
+                )));
+            }
+        }
+        tx.execute(
+            "UPDATE stock_verifications SET status = 'CANCELLED' WHERE id = ?1 AND business_id = ?2",
+            params![
+                verification_id.as_bytes().as_slice(),
+                business_id.as_bytes().as_slice()
+            ],
+        )?;
+        Ok(())
+    })
+}
+
 /// Lists stock verification sessions (newest first).
 pub fn list_stock_verifications(
     db: &Database,
     business_id: EntityId,
 ) -> Result<Vec<StockVerificationSummary>, StorageError> {
     let mut stmt = db.connection().prepare(
-        "SELECT sv.id, sv.doc_number, sv.status, sv.notes, sv.created_at, sv.posted_at,
+        "SELECT sv.id, sv.doc_number, w.code, sv.status, sv.notes, sv.created_at, sv.posted_at,
                 (SELECT COUNT(*) FROM stock_verification_items svi WHERE svi.verification_id = sv.id)
          FROM stock_verifications sv
+         LEFT JOIN warehouses w ON w.id = sv.warehouse_id
          WHERE sv.business_id = ?1
          ORDER BY sv.created_at DESC LIMIT 100",
     )?;
@@ -836,11 +1052,12 @@ pub fn list_stock_verifications(
         Ok(StockVerificationSummary {
             id: read_id(r.get(0)?)?.to_string(),
             doc_number: r.get(1)?,
-            status: r.get(2)?,
-            notes: r.get(3)?,
-            created_at: r.get(4)?,
-            posted_at: r.get(5)?,
-            item_count: r.get(6)?,
+            warehouse_code: r.get(2)?,
+            status: r.get(3)?,
+            notes: r.get(4)?,
+            created_at: r.get(5)?,
+            posted_at: r.get(6)?,
+            item_count: r.get(7)?,
         })
     })?;
     let mut out = Vec::new();

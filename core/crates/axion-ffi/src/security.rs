@@ -528,11 +528,13 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "list_stock_verifications"
         | "list_verification_items" => Some("inventory.view"),
         "create_warehouse"
+        | "update_warehouse"
         | "set_warehouse_active"
         | "set_warehouse_stock"
         | "transfer_warehouse_stock"
         | "create_stock_verification"
-        | "record_verification_count" => Some("inventory.adjust"),
+        | "record_verification_count"
+        | "cancel_stock_verification" => Some("inventory.adjust"),
         "post_stock_verification" => Some("inventory.approve"),
 
         // Part 1 International Business Config

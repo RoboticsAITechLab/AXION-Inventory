@@ -3,143 +3,408 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="Transparent">
   <DockPanel Margin="24,18,24,18" LastChildFill="True">
-    <Grid DockPanel.Dock="Top" Margin="0,0,0,14">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="Auto" />
-      </Grid.ColumnDefinitions>
-      <StackPanel Grid.Column="0">
-        <TextBlock Text="Multi-warehouse locations, inter-warehouse transfers &amp; physical stock verification"
-                   Style="{StaticResource CaptionTextStyle}" />
-        <TextBlock Text="{Binding StatusMessage}" FontSize="12" Margin="0,3,0,0"
-                   Foreground="{DynamicResource TextSecondaryBrush}" />
-      </StackPanel>
-      <Button Grid.Column="1" Content="Refresh" Style="{StaticResource SecondaryButtonStyle}"
-              Command="{Binding RefreshAllCommand}" />
-    </Grid>
+    <!-- Header & Status Banners -->
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <Grid Margin="0,0,0,10">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0">
+          <TextBlock Text="Warehouse &amp; Operations" Style="{StaticResource PageTitleStyle}" FontSize="20" />
+          <TextBlock Text="Manage storage locations, allocate stock safely, transfer between warehouses, and run physical stock counts."
+                     Style="{StaticResource CaptionTextStyle}" Margin="0,2,0,0" />
+        </StackPanel>
+        <Button Grid.Column="1" Content="Refresh All" Style="{StaticResource SecondaryButtonStyle}"
+                Command="{Binding RefreshAllCommand}" VerticalAlignment="Center" />
+      </Grid>
 
-    <TabControl Background="Transparent" BorderThickness="0">
-      <!-- 1. Warehouses -->
-      <TabItem Header="Warehouses &amp; Allocation">
+      <!-- Error / Status Banners -->
+      <Border Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1"
+              CornerRadius="6" Padding="12,8" Margin="0,0,0,8"
+              Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
+        <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" />
+      </Border>
+      <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1"
+              CornerRadius="6" Padding="10,6" Margin="0,0,0,10">
+        <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" />
+      </Border>
+
+      <!-- Top KPI Strip -->
+      <UniformGrid Columns="4" Margin="0,0,0,2">
+        <Border Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,10,0">
+          <StackPanel>
+            <TextBlock Text="ACTIVE WAREHOUSES" Style="{StaticResource KpiLabelStyle}" />
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+              <TextBlock Text="{Binding ActiveWarehouseCount}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+              <TextBlock Text="{Binding TotalWarehouseCount, StringFormat=' / {0} total'}" FontSize="12" VerticalAlignment="Bottom"
+                         Foreground="{DynamicResource TextMutedBrush}" Margin="4,0,0,3" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,10,0">
+          <StackPanel>
+            <TextBlock Text="ALLOCATED UNITS" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding TotalAllocatedDisplay}" FontSize="22" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,0" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,10,0">
+          <StackPanel>
+            <TextBlock Text="UNALLOCATED GLOBAL" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding TotalUnallocatedDisplay}" FontSize="22" FontWeight="SemiBold"
+                       Foreground="{DynamicResource WarningBrush}" Margin="0,4,0,0" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Padding="14,10">
+          <StackPanel>
+            <TextBlock Text="OPEN COUNT SESSIONS" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding OpenVerificationCount}" FontSize="22" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,0" />
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+    </StackPanel>
+
+    <!-- 4-Tab Redesigned Experience -->
+    <TabControl Style="{StaticResource AxionTabControlStyle}" ItemContainerStyle="{StaticResource AxionTabItemStyle}">
+
+      <!-- TAB 1: WAREHOUSES -->
+      <TabItem Header="1. Warehouses">
         <DockPanel Margin="0,12,0,0">
-          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,12" Padding="14">
             <StackPanel>
-              <WrapPanel>
-                <TextBox Width="90" Margin="0,0,8,4" Text="{Binding NewWhCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Warehouse Code — Ex: BR-1, GODOWN-A" />
-                <TextBox Width="180" Margin="0,0,8,4" Text="{Binding NewWhName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Warehouse Name — Ex: Branch Store Andheri" />
-                <TextBox Width="200" Margin="0,0,8,4" Text="{Binding NewWhAddress, UpdateSourceTrigger=PropertyChanged}" ToolTip="Address (optional) — Ex: Shop 12, Main Market" />
-                <Button Content="Add Warehouse" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateWarehouseCommand}" />
-              </WrapPanel>
-              <TextBlock Text="Tip — Code (Ex: BR-1)  |  Name (Ex: Branch Store)  |  Address (optional, Ex: Main Market Road)"
-                         Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,0" />
+              <DockPanel Margin="0,0,0,10">
+                <TextBlock Text="{Binding WarehouseFormTitle}" Style="{StaticResource SectionTitleStyle}" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Content="Clear Form" Style="{StaticResource SecondaryButtonStyle}"
+                        Command="{Binding ClearWarehouseFormCommand}" HorizontalAlignment="Right" Padding="10,3" />
+              </DockPanel>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="150" />
+                  <ColumnDefinition Width="12" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="12" />
+                  <ColumnDefinition Width="1.2*" />
+                  <ColumnDefinition Width="12" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                  <TextBlock Text="Warehouse Code *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Text="{Binding NewWhCode, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                           IsEnabled="{Binding IsCodeEditable}"
+                           ToolTip="Short unique code (Ex: BR-1, GODOWN-A). Default MAIN code cannot be changed." />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="Warehouse Name *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Text="{Binding NewWhName, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                           ToolTip="Friendly name (Ex: Branch Store West)" />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                  <TextBlock Text="Address / Location" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Text="{Binding NewWhAddress, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                           ToolTip="Optional street address or building reference" />
+                </StackPanel>
+                <Button Grid.Column="6" Content="Save Warehouse" Style="{StaticResource PrimaryButtonStyle}"
+                        Command="{Binding SaveWarehouseCommand}" VerticalAlignment="Bottom" MinWidth="128" />
+              </Grid>
+              <TextBlock Text="Rule: Codes are uppercased and must be unique. The default MAIN warehouse is protected and cannot be deactivated."
+                         Style="{StaticResource CaptionTextStyle}" Margin="0,8,0,0" />
             </StackPanel>
           </Border>
+
           <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="12" />
-              <ColumnDefinition Width="1.4*" />
-            </Grid.ColumnDefinitions>
-            <DataGrid Grid.Column="0" ItemsSource="{Binding Warehouses}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid ItemsSource="{Binding Warehouses}" Style="{StaticResource AxionDataGridStyle}"
+                      ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
+                      RowStyle="{StaticResource AxionDataGridRowStyle}"
+                      CellStyle="{StaticResource AxionDataGridCellStyle}">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="80" />
-                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
-                <DataGridTextColumn Header="Active" Binding="{Binding IsActive}" Width="60" />
-                <DataGridTemplateColumn Header="Action" Width="95">
+                <DataGridTextColumn Header="Code" Binding="{Binding Code}" Width="95" />
+                <DataGridTextColumn Header="Role" Binding="{Binding RoleLabel}" Width="75" />
+                <DataGridTextColumn Header="Warehouse Name" Binding="{Binding Name}" Width="1.4*" />
+                <DataGridTextColumn Header="Address" Binding="{Binding AddressDisplay}" Width="1.4*" />
+                <DataGridTextColumn Header="Products" Binding="{Binding ProductCount}" Width="80" />
+                <DataGridTextColumn Header="Total Qty" Binding="{Binding TotalQuantityDisplay}" Width="90" />
+                <DataGridTextColumn Header="Status" Binding="{Binding StatusLabel}" Width="80" />
+                <DataGridTemplateColumn Header="Actions" Width="165">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                      <Button Content="Toggle" Style="{StaticResource SecondaryButtonStyle}" Padding="8,2"
-                              Click="OnToggleWarehouseActiveClick" CommandParameter="{Binding}" />
+                      <StackPanel Orientation="Horizontal">
+                        <Button Content="Edit" Style="{StaticResource SecondaryButtonStyle}" Padding="8,2" Margin="0,0,6,0"
+                                Click="OnEditWarehouseClick" CommandParameter="{Binding}" />
+                        <Button Content="{Binding ToggleButtonLabel}" Style="{StaticResource SecondaryButtonStyle}" Padding="8,2"
+                                IsEnabled="{Binding CanToggleActive}"
+                                Click="OnToggleWarehouseActiveClick" CommandParameter="{Binding}" />
+                      </StackPanel>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
               </DataGrid.Columns>
             </DataGrid>
-            <DataGrid Grid.Column="2" ItemsSource="{Binding WarehouseStock}" Style="{StaticResource AxionDataGridStyle}">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="Warehouse" Binding="{Binding WarehouseCode}" Width="95" />
-                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="100" />
-                <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" />
-                <DataGridTextColumn Header="Qty" Binding="{Binding QuantityDisplay}" Width="85" />
-                <DataGridTextColumn Header="Bin" Binding="{Binding LocationBin}" Width="80" />
-              </DataGrid.Columns>
-            </DataGrid>
+            <TextBlock Text="No warehouses configured yet. Use the form above to add your first warehouse."
+                       VerticalAlignment="Center" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       Visibility="{Binding HasNoWarehouses, Converter={StaticResource BooleanToVisibilityConverter}}" />
           </Grid>
         </DockPanel>
       </TabItem>
 
-      <!-- 2. Transfers -->
-      <TabItem Header="Transfers">
+      <!-- TAB 2: STOCK ALLOCATION -->
+      <TabItem Header="2. Stock Allocation">
         <DockPanel Margin="0,12,0,0">
-          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,12" Padding="14">
             <StackPanel>
-              <WrapPanel>
-                <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding ActiveWarehouses}" SelectedItem="{Binding FromWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="From Warehouse (source) — Ex: MAIN" />
-                <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding ActiveWarehouses}" SelectedItem="{Binding ToWarehouse}" DisplayMemberPath="DisplayLabel" ToolTip="To Warehouse (destination) — Ex: BR-1" />
-                <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" DisplayMemberPath="Name" ToolTip="Select product to allocate or transfer" />
-                <TextBox Width="85" Margin="0,0,8,4" Text="{Binding TransferQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity — Ex: 10 or 2.5000" />
-                <TextBox Width="85" Margin="0,0,8,4" Text="{Binding TransferBin, UpdateSourceTrigger=PropertyChanged}" ToolTip="Bin / Shelf (optional) — Ex: A-01" />
-                <Button Content="Allocate" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Command="{Binding AllocateStockCommand}" />
-                <Button Content="Transfer Stock" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding TransferStockCommand}" />
-              </WrapPanel>
-              <TextBlock Text="Tip — Qty (Ex: 10 or 2.5000)  |  Bin (optional, Ex: A-01, RACK-3)  |  Allocate sets stock in From-Warehouse; Transfer moves From → To"
-                         Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,0" />
+              <TextBlock Text="Assign Stock to a Warehouse &amp; Bin" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,10" />
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="1.1*" />
+                  <ColumnDefinition Width="10" />
+                  <ColumnDefinition Width="1.4*" />
+                  <ColumnDefinition Width="10" />
+                  <ColumnDefinition Width="120" />
+                  <ColumnDefinition Width="10" />
+                  <ColumnDefinition Width="115" />
+                  <ColumnDefinition Width="10" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                  <TextBlock Text="Warehouse *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox ItemsSource="{Binding ActiveWarehouses}" SelectedItem="{Binding AllocWarehouse}" DisplayMemberPath="DisplayLabel"
+                            Style="{StaticResource AxionComboBoxStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="Product *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox ItemsSource="{Binding Products}" SelectedItem="{Binding AllocProduct}" DisplayMemberPath="Name"
+                            Style="{StaticResource AxionComboBoxStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                  <TextBlock Text="Allocated Qty *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Text="{Binding AllocQtyText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                           ToolTip="Quantity to assign to this warehouse (Ex: 50 or 2.5)" />
+                </StackPanel>
+                <StackPanel Grid.Column="6">
+                  <TextBlock Text="Bin / Shelf" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Text="{Binding AllocBin, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                           ToolTip="Optional bin or rack label (Ex: A-01)" />
+                </StackPanel>
+                <Button Grid.Column="8" Content="Save Allocation" Style="{StaticResource PrimaryButtonStyle}"
+                        Command="{Binding AllocateStockCommand}" VerticalAlignment="Bottom" MinWidth="128" />
+              </Grid>
+              <DockPanel Margin="0,10,0,0">
+                <TextBlock Text="Guardrail: Total allocated across all warehouses cannot exceed available global stock."
+                           Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center" />
+                <TextBox DockPanel.Dock="Right" Width="250" Style="{StaticResource AxionTextBoxStyle}"
+                         Text="{Binding AllocationSearch, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Filter table by SKU, product name, warehouse, or bin"
+                         HorizontalAlignment="Right" />
+              </DockPanel>
             </StackPanel>
           </Border>
-          <DataGrid ItemsSource="{Binding Transfers}" Style="{StaticResource AxionDataGridStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="Doc #" Binding="{Binding DocNumber}" Width="110" />
-              <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="140" />
-              <DataGridTextColumn Header="From" Binding="{Binding FromWarehouseCode}" Width="90" />
-              <DataGridTextColumn Header="To" Binding="{Binding ToWarehouseCode}" Width="90" />
-              <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" />
-              <DataGridTextColumn Header="Qty" Binding="{Binding QuantityDisplay}" Width="90" />
-              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95" />
-            </DataGrid.Columns>
-          </DataGrid>
+
+          <Grid>
+            <DataGrid ItemsSource="{Binding WarehouseStock}" Style="{StaticResource AxionDataGridStyle}"
+                      ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
+                      RowStyle="{StaticResource AxionDataGridRowStyle}"
+                      CellStyle="{StaticResource AxionDataGridCellStyle}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Warehouse" Binding="{Binding WarehouseCode}" Width="95" />
+                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="110" />
+                <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="1.6*" />
+                <DataGridTextColumn Header="Global Stock" Binding="{Binding GlobalOnHandDisplay}" Width="105" />
+                <DataGridTextColumn Header="Allocated Here" Binding="{Binding QuantityDisplay}" Width="110" />
+                <DataGridTextColumn Header="Unallocated" Binding="{Binding UnallocatedDisplay}" Width="100" />
+                <DataGridTextColumn Header="Bin / Shelf" Binding="{Binding BinDisplay}" Width="95" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Text="No stock allocations found. Select a warehouse and product above to assign stock."
+                       VerticalAlignment="Center" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       Visibility="{Binding HasNoAllocations, Converter={StaticResource BooleanToVisibilityConverter}}" />
+          </Grid>
         </DockPanel>
       </TabItem>
 
-      <!-- 3. Stock Verification -->
-      <TabItem Header="Stock Verification">
+      <!-- TAB 3: STOCK TRANSFERS -->
+      <TabItem Header="3. Stock Transfers">
         <DockPanel Margin="0,12,0,0">
-          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,12" Padding="14">
             <StackPanel>
-              <WrapPanel>
-                <TextBox Width="180" Margin="0,0,8,4" Text="{Binding NewVerificationNotes, UpdateSourceTrigger=PropertyChanged}" ToolTip="Session Notes — Ex: Monthly physical count" />
-                <Button Content="New Count Session" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,14,4" Command="{Binding CreateVerificationCommand}" />
-                <ComboBox Width="180" Margin="0,0,8,4" ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}" DisplayMemberPath="Name" ToolTip="Select counted product" />
-                <TextBox Width="85" Margin="0,0,8,4" Text="{Binding CountedQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Actual physical count — Ex: 9.5000" />
-                <Button Content="Record Count" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,4" Command="{Binding RecordCountCommand}" />
-                <Button Content="Post Adjustments" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding PostVerificationCommand}" />
-              </WrapPanel>
-              <TextBlock Text="Tip — Step 1: New Count Session (Ex: Dec Audit) → Step 2: Enter physical Counted Qty (Ex: 9) → Step 3: Post Adjustments to ledger"
-                         Style="{StaticResource CaptionTextStyle}" Margin="0,4,0,0" />
+              <DockPanel Margin="0,0,0,10">
+                <TextBlock Text="Transfer Stock Between Warehouses" Style="{StaticResource SectionTitleStyle}" />
+                <TextBlock DockPanel.Dock="Right" Text="Atomic transaction — updates both locations together"
+                           Style="{StaticResource CaptionTextStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+              </DockPanel>
+              <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="1.1*" />
+                  <ColumnDefinition Width="10" />
+                  <ColumnDefinition Width="1.1*" />
+                  <ColumnDefinition Width="10" />
+                  <ColumnDefinition Width="1.4*" />
+                  <ColumnDefinition Width="10" />
+                  <ColumnDefinition Width="125" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                  <TextBlock Text="1. From Warehouse *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox ItemsSource="{Binding ActiveWarehouses}" SelectedItem="{Binding FromWarehouse}" DisplayMemberPath="DisplayLabel"
+                            Style="{StaticResource AxionComboBoxStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="2. To Warehouse *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox ItemsSource="{Binding ActiveWarehouses}" SelectedItem="{Binding ToWarehouse}" DisplayMemberPath="DisplayLabel"
+                            Style="{StaticResource AxionComboBoxStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="4">
+                  <TextBlock Text="3. Product *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox ItemsSource="{Binding Products}" SelectedItem="{Binding TransferProduct}" DisplayMemberPath="Name"
+                            Style="{StaticResource AxionComboBoxStyle}" />
+                </StackPanel>
+                <StackPanel Grid.Column="6">
+                  <TextBlock Text="4. Quantity *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Text="{Binding TransferQtyText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                           ToolTip="Positive transfer quantity (Ex: 15)" />
+                </StackPanel>
+              </Grid>
+              <StackPanel Margin="0,0,0,10">
+                <TextBlock Text="Transfer Notes (optional)" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Text="{Binding TransferNotes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                         ToolTip="Optional note (Ex: Weekly branch replenishment)" />
+              </StackPanel>
+              <DockPanel>
+                <TextBlock Text="{Binding TransferPreviewText}" Style="{StaticResource CaptionTextStyle}"
+                           VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="650" />
+                <Button DockPanel.Dock="Right" Content="Review &amp; Confirm Transfer" Style="{StaticResource PrimaryButtonStyle}"
+                        Command="{Binding TransferStockCommand}" HorizontalAlignment="Right" MinWidth="185" />
+              </DockPanel>
             </StackPanel>
           </Border>
+
+          <Grid>
+            <DataGrid ItemsSource="{Binding Transfers}" Style="{StaticResource AxionDataGridStyle}"
+                      ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
+                      RowStyle="{StaticResource AxionDataGridRowStyle}"
+                      CellStyle="{StaticResource AxionDataGridCellStyle}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Doc #" Binding="{Binding DocNumber}" Width="115" />
+                <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="140" />
+                <DataGridTextColumn Header="From" Binding="{Binding FromWarehouseCode}" Width="90" />
+                <DataGridTextColumn Header="To" Binding="{Binding ToWarehouseCode}" Width="90" />
+                <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" />
+                <DataGridTextColumn Header="Qty" Binding="{Binding QuantityDisplay}" Width="95" />
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="105" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Text="No transfers recorded yet. Complete the form above to move stock between warehouses."
+                       VerticalAlignment="Center" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource TextMutedBrush}"
+                       Visibility="{Binding HasNoTransfers, Converter={StaticResource BooleanToVisibilityConverter}}" />
+          </Grid>
+        </DockPanel>
+      </TabItem>
+
+      <!-- TAB 4: STOCK VERIFICATION -->
+      <TabItem Header="4. Stock Verification">
+        <DockPanel Margin="0,12,0,0">
+          <!-- Guided 3-Step Bar -->
+          <UniformGrid DockPanel.Dock="Top" Columns="3" Margin="0,0,0,12">
+            <!-- Step 1 -->
+            <Border Style="{StaticResource CardStyle}" Padding="14" Margin="0,0,10,0">
+              <StackPanel>
+                <TextBlock Text="STEP 1 · START SESSION" Style="{StaticResource KpiLabelStyle}" Margin="0,0,0,8" />
+                <TextBlock Text="Warehouse *" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox ItemsSource="{Binding ActiveWarehouses}" SelectedItem="{Binding VerificationWarehouse}" DisplayMemberPath="DisplayLabel"
+                          Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,0,8" />
+                <TextBlock Text="Session Notes" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Text="{Binding NewVerificationNotes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                         Margin="0,0,0,10" ToolTip="Ex: Monthly Audit Dec 2026" />
+                <Button Content="+ Start Count Session" Style="{StaticResource SecondaryButtonStyle}"
+                        Command="{Binding CreateVerificationCommand}" />
+              </StackPanel>
+            </Border>
+
+            <!-- Step 2 -->
+            <Border Style="{StaticResource CardStyle}" Padding="14" Margin="0,0,10,0">
+              <StackPanel>
+                <TextBlock Text="STEP 2 · RECORD COUNT" Style="{StaticResource KpiLabelStyle}" Margin="0,0,0,8" />
+                <TextBlock Text="Product *" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox ItemsSource="{Binding Products}" SelectedItem="{Binding CountProduct}" DisplayMemberPath="Name"
+                          Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,0,8" />
+                <TextBlock Text="Physical Counted Qty *" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Text="{Binding CountedQtyText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                         Margin="0,0,0,10" ToolTip="Actual quantity counted on shelf (Ex: 78)" />
+                <Button Content="Save Product Count" Style="{StaticResource SecondaryButtonStyle}"
+                        Command="{Binding RecordCountCommand}" />
+              </StackPanel>
+            </Border>
+
+            <!-- Step 3 -->
+            <Border Style="{StaticResource CardStyle}" Padding="14">
+              <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Bottom">
+                  <Button Content="Confirm &amp; Post Adjustments" Style="{StaticResource PrimaryButtonStyle}"
+                          Command="{Binding PostVerificationCommand}"
+                          IsEnabled="{Binding CanPostOrCancelVerification}" Margin="0,0,0,6" />
+                  <Button Content="Cancel Session (No Stock Change)" Style="{StaticResource DangerOutlineButtonStyle}"
+                          Command="{Binding CancelVerificationCommand}"
+                          IsEnabled="{Binding CanPostOrCancelVerification}" />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Text="STEP 3 · REVIEW &amp; POST" Style="{StaticResource KpiLabelStyle}" Margin="0,0,0,8" />
+                  <TextBlock Text="{Binding SelectedVerificationSummary}" FontSize="12" FontWeight="SemiBold"
+                             Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                  <TextBlock Text="{Binding SelectedVerificationDiscrepancyText}" FontSize="12"
+                             Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </UniformGrid>
+
+          <!-- Master-Detail Sessions & Discrepancies -->
           <Grid>
             <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="1*" />
               <ColumnDefinition Width="12" />
-              <ColumnDefinition Width="1.3*" />
+              <ColumnDefinition Width="1.35*" />
             </Grid.ColumnDefinitions>
-            <DataGrid Grid.Column="0" ItemsSource="{Binding Verifications}" SelectedItem="{Binding SelectedVerification}" Style="{StaticResource AxionDataGridStyle}">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="Doc #" Binding="{Binding DocNumber}" Width="105" />
-                <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="135" />
-                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="80" />
-                <DataGridTextColumn Header="Items" Binding="{Binding ItemCount}" Width="60" />
-              </DataGrid.Columns>
-            </DataGrid>
-            <DataGrid Grid.Column="2" ItemsSource="{Binding VerificationItems}" Style="{StaticResource AxionDataGridStyle}">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="100" />
-                <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" />
-                <DataGridTextColumn Header="Expected" Binding="{Binding ExpectedDisplay}" Width="85" />
-                <DataGridTextColumn Header="Counted" Binding="{Binding CountedDisplay}" Width="85" />
-                <DataGridTextColumn Header="Variance" Binding="{Binding VarianceDisplay}" Width="85" />
-              </DataGrid.Columns>
-            </DataGrid>
+
+            <Grid Grid.Column="0">
+              <DataGrid ItemsSource="{Binding Verifications}" SelectedItem="{Binding SelectedVerification}"
+                        Style="{StaticResource AxionDataGridStyle}"
+                        ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
+                        RowStyle="{StaticResource AxionDataGridRowStyle}"
+                        CellStyle="{StaticResource AxionDataGridCellStyle}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Doc #" Binding="{Binding DocNumber}" Width="100" />
+                  <DataGridTextColumn Header="Warehouse" Binding="{Binding WarehouseDisplay}" Width="85" />
+                  <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="125" />
+                  <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="85" />
+                  <DataGridTextColumn Header="Items" Binding="{Binding ItemCount}" Width="55" />
+                </DataGrid.Columns>
+              </DataGrid>
+              <TextBlock Text="No count sessions yet. Use Step 1 above to start one."
+                         VerticalAlignment="Center" HorizontalAlignment="Center"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         Visibility="{Binding HasNoVerifications, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </Grid>
+
+            <Grid Grid.Column="2">
+              <DataGrid ItemsSource="{Binding VerificationItems}" Style="{StaticResource AxionDataGridStyle}"
+                        ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
+                        RowStyle="{StaticResource AxionDataGridRowStyle}"
+                        CellStyle="{StaticResource AxionDataGridCellStyle}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="105" />
+                  <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="*" />
+                  <DataGridTextColumn Header="Expected" Binding="{Binding ExpectedDisplay}" Width="85" />
+                  <DataGridTextColumn Header="Counted" Binding="{Binding CountedDisplay}" Width="85" />
+                  <DataGridTextColumn Header="Variance" Binding="{Binding VarianceDisplay}" Width="85" />
+                </DataGrid.Columns>
+              </DataGrid>
+              <TextBlock Text="Select a session and use Step 2 to record physical counts."
+                         VerticalAlignment="Center" HorizontalAlignment="Center"
+                         Foreground="{DynamicResource TextMutedBrush}"
+                         Visibility="{Binding HasNoVerificationItems, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </Grid>
           </Grid>
         </DockPanel>
       </TabItem>

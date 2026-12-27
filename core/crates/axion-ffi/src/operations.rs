@@ -4,10 +4,11 @@ use crate::{STATUS_BAD_REQUEST, err_json, map_storage_err, ok_json};
 use axion_domain::EntityId;
 use axion_storage::{
     Database, StockVerificationItemRecord, StockVerificationSummary, WarehouseRecord,
-    WarehouseStockRow, WarehouseTransferRecord, create_stock_verification, create_warehouse,
-    list_stock_verifications, list_verification_items, list_warehouse_stock,
-    list_warehouse_transfers, list_warehouses, post_stock_verification, record_verification_count,
-    set_warehouse_active, set_warehouse_stock_allocation, transfer_warehouse_stock,
+    WarehouseStockRow, WarehouseTransferRecord, cancel_stock_verification,
+    create_stock_verification, create_warehouse, list_stock_verifications, list_verification_items,
+    list_warehouse_stock, list_warehouse_transfers, list_warehouses, post_stock_verification,
+    record_verification_count, set_warehouse_active, set_warehouse_stock_allocation,
+    transfer_warehouse_stock, update_warehouse,
 };
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +17,12 @@ use serde::{Deserialize, Serialize};
 enum OperationsCommand {
     ListWarehouses,
     CreateWarehouse {
+        code: String,
+        name: String,
+        address: Option<String>,
+    },
+    UpdateWarehouse {
+        warehouse_id: String,
         code: String,
         name: String,
         address: Option<String>,
@@ -55,6 +62,9 @@ enum OperationsCommand {
     PostStockVerification {
         verification_id: String,
     },
+    CancelStockVerification {
+        verification_id: String,
+    },
     ListStockVerifications,
     ListVerificationItems {
         verification_id: String,
@@ -69,6 +79,8 @@ struct WarehouseDto {
     address: Option<String>,
     is_default: bool,
     is_active: bool,
+    product_count: i64,
+    total_quantity_scaled: i64,
 }
 
 impl From<WarehouseRecord> for WarehouseDto {
@@ -80,6 +92,8 @@ impl From<WarehouseRecord> for WarehouseDto {
             address: r.address,
             is_default: r.is_default,
             is_active: r.is_active,
+            product_count: r.product_count,
+            total_quantity_scaled: r.total_quantity_scaled,
         }
     }
 }
@@ -92,6 +106,8 @@ struct WarehouseStockDto {
     sku: String,
     product_name: String,
     quantity_scaled: i64,
+    global_on_hand_scaled: i64,
+    unallocated_scaled: i64,
     location_bin: Option<String>,
 }
 
@@ -104,6 +120,8 @@ impl From<WarehouseStockRow> for WarehouseStockDto {
             sku: r.sku,
             product_name: r.product_name,
             quantity_scaled: r.quantity_scaled,
+            global_on_hand_scaled: r.global_on_hand_scaled,
+            unallocated_scaled: r.unallocated_scaled,
             location_bin: r.location_bin,
         }
     }
@@ -140,6 +158,7 @@ impl From<WarehouseTransferRecord> for WarehouseTransferDto {
 struct StockVerificationDto {
     id: String,
     doc_number: String,
+    warehouse_code: Option<String>,
     status: String,
     notes: Option<String>,
     item_count: i64,
@@ -152,6 +171,7 @@ impl From<StockVerificationSummary> for StockVerificationDto {
         Self {
             id: r.id,
             doc_number: r.doc_number,
+            warehouse_code: r.warehouse_code,
             status: r.status,
             notes: r.notes,
             item_count: r.item_count,
@@ -199,6 +219,7 @@ fn parse_uuid(s: &str, field: &str) -> Result<EntityId, (i32, String)> {
 const OPS_NAMES: &[&str] = &[
     "list_warehouses",
     "create_warehouse",
+    "update_warehouse",
     "set_warehouse_active",
     "set_warehouse_stock",
     "list_warehouse_stock",
@@ -207,6 +228,7 @@ const OPS_NAMES: &[&str] = &[
     "create_stock_verification",
     "record_verification_count",
     "post_stock_verification",
+    "cancel_stock_verification",
     "list_stock_verifications",
     "list_verification_items",
 ];
@@ -247,6 +269,21 @@ pub(crate) fn try_dispatch_operations(
             Ok(v) => ok_json(WarehouseDto::from(v)),
             Err(e) => map_storage_err(e),
         },
+        OperationsCommand::UpdateWarehouse {
+            warehouse_id,
+            code,
+            name,
+            address,
+        } => {
+            let wid = match parse_uuid(&warehouse_id, "warehouse_id") {
+                Ok(x) => x,
+                Err(e) => return Some(e),
+            };
+            match update_warehouse(db, bid, wid, &code, &name, address.as_deref()) {
+                Ok(v) => ok_json(WarehouseDto::from(v)),
+                Err(e) => map_storage_err(e),
+            }
+        }
         OperationsCommand::SetWarehouseActive {
             warehouse_id,
             is_active,
@@ -387,6 +424,16 @@ pub(crate) fn try_dispatch_operations(
             };
             match post_stock_verification(db, bid, vid) {
                 Ok(count) => ok_json(count),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        OperationsCommand::CancelStockVerification { verification_id } => {
+            let vid = match parse_uuid(&verification_id, "verification_id") {
+                Ok(x) => x,
+                Err(e) => return Some(e),
+            };
+            match cancel_stock_verification(db, bid, vid) {
+                Ok(()) => ok_json(true),
                 Err(e) => map_storage_err(e),
             }
         }
