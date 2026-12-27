@@ -153,11 +153,34 @@ fn part4_sales_order_detail_payments_overpayment_guard_and_analytics() {
     assert_eq!(kpis.unpaid_invoice_count, 0);
     assert_eq!(kpis.total_orders_count, 1);
 
-    // 8. Batch 03 Sales Invoice document snapshot returns real line items & customer metadata.
+    // 8. Batch 03: issue_sales_invoice stores its OWN immutable snapshot rows in `sales_invoice_items`.
+    let snap_count: i64 = db
+        .connection()
+        .query_row(
+            "SELECT COUNT(*) FROM sales_invoice_items WHERE invoice_id = ?1",
+            [inv.id.as_bytes().as_slice()],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(snap_count, 2);
+
     let inv_doc = axion_storage::get_sales_invoice_document(&db, biz.id, inv.id).unwrap();
     assert_eq!(inv_doc.doc_number, inv.doc_number);
     assert_eq!(inv_doc.items.len(), 2);
     assert_eq!(inv_doc.total_minor, 4_000);
     assert_eq!(inv_doc.paid_minor, 4_000);
     assert_eq!(inv_doc.customer_name.as_deref(), Some("Retail Buyer"));
+    let orig_name = inv_doc.items[0].product_name.clone();
+    let orig_price = inv_doc.items[0].unit_price_minor;
+
+    // 9. Mutating the source sales_order_items / product name AFTER issuance MUST NOT alter the invoice snapshot.
+    db.with_write_tx(|tx| {
+        tx.execute("UPDATE products SET name = 'MUTATED PRODUCT NAME'", [])?;
+        tx.execute("UPDATE sales_order_items SET unit_price_minor = 999999", [])?;
+        Ok(())
+    })
+    .unwrap();
+    let reprinted = axion_storage::get_sales_invoice_document(&db, biz.id, inv.id).unwrap();
+    assert_eq!(reprinted.items[0].product_name, orig_name);
+    assert_eq!(reprinted.items[0].unit_price_minor, orig_price);
 }
