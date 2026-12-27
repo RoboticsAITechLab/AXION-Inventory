@@ -186,6 +186,8 @@ public sealed record PurchaseInvoiceDto(
     [property: JsonPropertyName("paid_minor")] long PaidMinor)
 {
     public string FormattedTotal => $"{CurrencyCode} {TotalMinor / 100.0m:F2}";
+    public string FormattedPaid => $"{CurrencyCode} {PaidMinor / 100.0m:F2}";
+    public string FormattedDue => $"{CurrencyCode} {Math.Max(0, TotalMinor - PaidMinor) / 100.0m:F2}";
 }
 
 public sealed record ReturnableFulfilmentLineDto(

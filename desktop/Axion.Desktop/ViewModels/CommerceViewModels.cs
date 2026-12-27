@@ -356,6 +356,20 @@ public sealed partial class SuppliersViewModel : ObservableObject
     private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     [RelayCommand]
+    private async Task ResetSearchAsync()
+    {
+        SearchText = string.Empty;
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task ResetCatalogueSearchAsync()
+    {
+        CatalogueSearchText = string.Empty;
+        await RefreshCatalogueAsync();
+    }
+
+    [RelayCommand]
     private async Task ArchiveSelectedAsync()
     {
         if (SelectedSupplier is null)
@@ -489,6 +503,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
     [ObservableProperty] private string? _selectedProductId;
     [ObservableProperty] private string _orderQtyText = "1";
     [ObservableProperty] private string _unitCostText = "0.00";
+    [ObservableProperty] private string _discountPercentText = "0";
     [ObservableProperty] private string _taxPercentText = "0";
     [ObservableProperty] private PurchaseOrderDto? _selectedOrder;
     [ObservableProperty] private string _reqQtyText = "1";
@@ -499,6 +514,92 @@ public sealed partial class PurchasesViewModel : ObservableObject
     [ObservableProperty] private string _returnReason = string.Empty;
     [ObservableProperty] private string _supInvNo = string.Empty;
     [ObservableProperty] private string _supInvTotalText = "0.00";
+
+    // Batch 06 search/filter & summary KPIs (strictly additive)
+    [ObservableProperty] private string _poSearchText = string.Empty;
+    [ObservableProperty] private string _grnSearchText = string.Empty;
+    [ObservableProperty] private string _pinvoiceSearchText = string.Empty;
+    [ObservableProperty] private int _totalOrdersCount;
+    [ObservableProperty] private int _pendingOrdersCount;
+    [ObservableProperty] private string _totalPoValueDisplay = "0.00";
+    [ObservableProperty] private string _outstandingInvDisplay = "0.00";
+
+    private readonly List<PurchaseOrderDto> _allOrders = [];
+    private readonly List<GrnItemDto> _allGrnItems = [];
+    private readonly List<PurchaseInvoiceDto> _allPurchaseInvoices = [];
+
+    partial void OnPoSearchTextChanged(string value) => ApplyPoFilter();
+    partial void OnGrnSearchTextChanged(string value) => ApplyGrnFilter();
+    partial void OnPinvoiceSearchTextChanged(string value) => ApplyPinvoiceFilter();
+
+    private void ApplyPoFilter()
+    {
+        var q = PoSearchText.Trim();
+        Orders.Clear();
+        foreach (var po in _allOrders)
+        {
+            if (q.Length == 0 ||
+                po.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                po.SupplierName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                po.Status.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                Orders.Add(po);
+            }
+        }
+    }
+
+    private void ApplyGrnFilter()
+    {
+        var q = GrnSearchText.Trim();
+        GrnItems.Clear();
+        foreach (var g in _allGrnItems)
+        {
+            if (q.Length == 0 ||
+                g.GrnNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                g.ProductName.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                GrnItems.Add(g);
+            }
+        }
+    }
+
+    private void ApplyPinvoiceFilter()
+    {
+        var q = PinvoiceSearchText.Trim();
+        PurchaseInvoices.Clear();
+        foreach (var p in _allPurchaseInvoices)
+        {
+            if (q.Length == 0 ||
+                p.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.SupplierInvoiceNo.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.SupplierName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.MatchStatus.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                PurchaseInvoices.Add(p);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ResetPoSearch()
+    {
+        PoSearchText = string.Empty;
+        ApplyPoFilter();
+    }
+
+    [RelayCommand]
+    private void ResetGrnSearch()
+    {
+        GrnSearchText = string.Empty;
+        ApplyGrnFilter();
+    }
+
+    [RelayCommand]
+    private void ResetPinvoiceSearch()
+    {
+        PinvoiceSearchText = string.Empty;
+        ApplyPinvoiceFilter();
+    }
 
     public ObservableCollection<PurchaseOrderDto> Orders { get; } = [];
     public ObservableCollection<RequisitionDto> Requisitions { get; } = [];
@@ -567,16 +668,24 @@ public sealed partial class PurchasesViewModel : ObservableObject
         }
 
         var res = await _commerce.ListPurchaseOrdersAsync();
-        Orders.Clear();
+        _allOrders.Clear();
         if (!res.IsSuccess || res.Data is null)
         {
             ErrorMessage = res.Error?.Message;
+            ApplyPoFilter();
             return;
         }
-        foreach (var po in res.Data)
-        {
-            Orders.Add(po);
-        }
+        _allOrders.AddRange(res.Data);
+        ApplyPoFilter();
+        TotalOrdersCount = _allOrders.Count;
+        PendingOrdersCount = _allOrders.Count(p =>
+            !string.Equals(p.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(p.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(p.Status, "RECEIVED", StringComparison.OrdinalIgnoreCase));
+        var poTotalMinor = _allOrders
+            .Where(p => !string.Equals(p.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase))
+            .Sum(p => p.TotalMinor);
+        TotalPoValueDisplay = ActiveCurrencyContext.FormatMinor(poTotalMinor);
 
         var reqRes = await _commerce.ListRequisitionsAsync();
         Requisitions.Clear();
@@ -589,24 +698,22 @@ public sealed partial class PurchasesViewModel : ObservableObject
         }
 
         var grnRes = await _commerce.ListGrnItemsAsync();
-        GrnItems.Clear();
+        _allGrnItems.Clear();
         if (grnRes.IsSuccess && grnRes.Data is not null)
         {
-            foreach (var g in grnRes.Data)
-            {
-                GrnItems.Add(g);
-            }
+            _allGrnItems.AddRange(grnRes.Data);
         }
+        ApplyGrnFilter();
 
         var pinvRes = await _commerce.ListPurchaseInvoicesAsync();
-        PurchaseInvoices.Clear();
+        _allPurchaseInvoices.Clear();
         if (pinvRes.IsSuccess && pinvRes.Data is not null)
         {
-            foreach (var p in pinvRes.Data)
-            {
-                PurchaseInvoices.Add(p);
-            }
+            _allPurchaseInvoices.AddRange(pinvRes.Data);
         }
+        ApplyPinvoiceFilter();
+        var invDueMinor = _allPurchaseInvoices.Sum(p => Math.Max(0, p.TotalMinor - p.PaidMinor));
+        OutstandingInvDisplay = ActiveCurrencyContext.FormatMinor(invDueMinor);
     }
 
     [RelayCommand]
@@ -731,9 +838,10 @@ public sealed partial class PurchasesViewModel : ObservableObject
         }
         if (!decimal.TryParse(OrderQtyText, out var qty) || qty <= 0 ||
             !decimal.TryParse(UnitCostText, out var cost) || cost < 0 ||
-            !decimal.TryParse(TaxPercentText, out var tax))
+            !decimal.TryParse(DiscountPercentText, out var discount) || discount < 0 || discount > 100 ||
+            !decimal.TryParse(TaxPercentText, out var tax) || tax < 0)
         {
-            ErrorMessage = "Enter valid numeric quantity, cost, and tax %.";
+            ErrorMessage = "Enter valid numeric quantity, cost, discount (0–100%), and tax %.";
             return;
         }
 
@@ -745,7 +853,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
             SelectedProductId,
             (long)Math.Round(qty * 10_000m),
             (long)Math.Round(cost * 100m),
-            0,
+            (long)Math.Round(discount * 100m),
             (long)Math.Round(tax * 100m));
         if (!res.IsSuccess || res.Data is null)
         {
@@ -798,27 +906,33 @@ public sealed partial class PurchasesViewModel : ObservableObject
             ErrorMessage = itemsRes.Error?.Message ?? "No items found on selected PO.";
             return;
         }
-        var first = itemsRes.Data[0];
-        if (first.RemainingScaled <= 0)
+        var remainingLines = itemsRes.Data.Where(i => i.RemainingScaled > 0).ToList();
+        if (remainingLines.Count == 0)
         {
             ErrorMessage = "Selected PO is already fully received.";
             return;
         }
-        var grnRes = await _commerce.ReceivePoGoodsAsync(
-            SelectedOrder.Id,
-            first.Id,
-            first.ProductId,
-            first.RemainingScaled,
-            0,
-            first.UnitCostMinor,
-            null,
-            Guid.NewGuid().ToString("N"));
-        if (!grnRes.IsSuccess)
+        var lastGrnRef = string.Empty;
+        foreach (var line in remainingLines)
         {
-            ErrorMessage = grnRes.Error?.Message ?? "Failed to receive goods.";
-            return;
+            var grnRes = await _commerce.ReceivePoGoodsAsync(
+                SelectedOrder.Id,
+                line.Id,
+                line.ProductId,
+                line.RemainingScaled,
+                0,
+                line.UnitCostMinor,
+                null,
+                Guid.NewGuid().ToString("N"));
+            if (!grnRes.IsSuccess)
+            {
+                ErrorMessage = grnRes.Error?.Message ?? $"Failed to receive goods for {line.Sku}.";
+                await RefreshAsync();
+                return;
+            }
+            lastGrnRef = grnRes.Data ?? lastGrnRef;
         }
-        StatusMessage = $"Goods received ({grnRes.Data}); stock ledger updated.";
+        StatusMessage = $"Goods received for {remainingLines.Count} line(s) ({lastGrnRef}); stock ledger updated.";
         await RefreshAsync();
     }
 }

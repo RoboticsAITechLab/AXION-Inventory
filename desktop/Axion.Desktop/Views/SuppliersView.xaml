@@ -111,8 +111,13 @@
                           IsEnabled="{Binding SelectedSupplier, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
                   <Button Content="Archive" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ArchiveSelectedCommand}"
                           IsEnabled="{Binding SelectedSupplier, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
-                  <TextBox Width="180" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search suppliers..." Margin="0,0,6,0" />
-                  <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
+                  <TextBox Width="180" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search suppliers by code, name, or contact (press Enter)" Margin="0,0,6,0">
+                    <TextBox.InputBindings>
+                      <KeyBinding Key="Return" Command="{Binding RefreshCommand}" />
+                    </TextBox.InputBindings>
+                  </TextBox>
+                  <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetSearchCommand}" Margin="0,0,6,0" ToolTip="Clear supplier search filter" />
+                  <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" ToolTip="Reload suppliers list" />
                 </WrapPanel>
               </StackPanel>
             </Border>
@@ -176,8 +181,13 @@
                         IsEnabled="{Binding SelectedSupplierProduct, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
                 <Button Content="Delete Mapping" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding DeleteSupplierProductCommand}"
                         IsEnabled="{Binding SelectedSupplierProduct, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,10,0" />
-                <TextBox Width="185" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding CatalogueSearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search SKU, product, supplier..." Margin="0,0,6,0" />
-                <Button Content="Search" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCatalogueCommand}" />
+                <TextBox Width="185" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding CatalogueSearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search SKU, product, or supplier (press Enter)" Margin="0,0,6,0">
+                  <TextBox.InputBindings>
+                    <KeyBinding Key="Return" Command="{Binding RefreshCatalogueCommand}" />
+                  </TextBox.InputBindings>
+                </TextBox>
+                <Button Content="Search" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCatalogueCommand}" Margin="0,0,6,0" ToolTip="Run supplier catalogue search" />
+                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetCatalogueSearchCommand}" ToolTip="Clear catalogue search filter" />
               </WrapPanel>
             </StackPanel>
           </Border>

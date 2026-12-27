@@ -16,33 +16,98 @@
               Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
         <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" />
       </Border>
+      <UniformGrid Columns="4" Margin="0,0,0,12">
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="TOTAL PURCHASE ORDERS" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding TotalOrdersCount, FallbackValue=0}" Style="{StaticResource KpiValueStyle}" FontSize="18" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="OPEN / PENDING POS" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding PendingOrdersCount, FallbackValue=0}" Style="{StaticResource KpiValueStyle}" FontSize="18" Foreground="{DynamicResource WarningBrush}" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="PO VALUE (NON-CANCELLED)" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding TotalPoValueDisplay, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Padding="10">
+          <StackPanel>
+            <TextBlock Text="SUPPLIER INVOICES DUE" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding OutstandingInvDisplay, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" Foreground="{DynamicResource DangerBrush}" />
+          </StackPanel>
+        </Border>
+      </UniformGrid>
     </StackPanel>
 
     <TabControl Style="{StaticResource AxionTabControlStyle}" ItemContainerStyle="{StaticResource AxionTabItemStyle}">
       <TabItem Header="Purchase Orders">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-            <WrapPanel VerticalAlignment="Center">
-              <ComboBox Width="155" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
-                        ItemsSource="{Binding SupplierOptions}" SelectedValue="{Binding SelectedSupplierId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-              <ComboBox Width="195" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
-                        ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-              <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding OrderQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Qty" />
-              <TextBox Width="85" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding UnitCostText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Unit Cost" />
-              <TextBox Width="60" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Tax %" />
-              <Button Content="+ Create PO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,0" />
-              <Button Content="Receive GRN" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReceiveFullSelectedOrderCommand}"
-                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
-              <Button Content="Mark Sent" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding MarkPoSentCommand}"
-                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
-              <Button Content="Complete PO" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CompletePoCommand}"
-                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
-              <Button Content="Cancel PO" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding CancelPoCommand}"
-                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
-              <Button Content="Print PO" Style="{StaticResource SecondaryButtonStyle}" Click="OnPrintPoClick"
-                      IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,0" />
-              <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Supplier *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="155" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding SupplierOptions}" SelectedValue="{Binding SelectedSupplierId}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                            ToolTip="Select the supplier for this purchase order" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Product *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="195" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                            ToolTip="Select the active product to order" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Qty *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding OrderQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to order" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Unit Cost *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="85" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding UnitCostText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Supplier unit cost" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Discount %" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding DiscountPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Line discount percentage (0–100)" />
+                </StackPanel>
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="Tax %" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="60" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Applicable tax rate %" />
+                </StackPanel>
+                <Button Content="+ Create PO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                        ToolTip="Create a new draft Purchase Order" />
+                <Button Content="Receive GRN" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReceiveFullSelectedOrderCommand}"
+                        IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom"
+                        ToolTip="Receive all remaining ordered lines into stock and create FIFO cost layers" />
+                <Button Content="Mark Sent" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding MarkPoSentCommand}"
+                        IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom"
+                        ToolTip="Mark the selected Purchase Order as sent to the supplier" />
+                <Button Content="Complete PO" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CompletePoCommand}"
+                        IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom"
+                        ToolTip="Mark the selected Purchase Order as completed" />
+                <Button Content="Cancel PO" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding CancelPoCommand}"
+                        IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom"
+                        ToolTip="Cancel an eligible unreceived Purchase Order" />
+                <Button Content="Print PO" Style="{StaticResource SecondaryButtonStyle}" Click="OnPrintPoClick"
+                        IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                        ToolTip="Preview, export PDF, or print the selected Purchase Order" />
+                <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom"
+                        ToolTip="Reload purchase orders, requisitions, GRNs, and supplier invoices" />
+              </WrapPanel>
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Search Purchase Orders" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="240" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PoSearchText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Filter by PO number, supplier name, or status" />
+                </StackPanel>
+                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetPoSearchCommand}" VerticalAlignment="Bottom"
+                        ToolTip="Clear purchase order search filter" />
+              </WrapPanel>
+            </StackPanel>
           </Border>
           <DataGrid ItemsSource="{Binding Orders}" SelectedItem="{Binding SelectedOrder}"
                     Style="{StaticResource AxionDataGridStyle}"
@@ -63,16 +128,29 @@
       <TabItem Header="Requisitions">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-            <WrapPanel VerticalAlignment="Center">
-              <ComboBox Width="200" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
-                        ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-              <TextBox Width="75" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReqQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Qty" />
-              <TextBox Width="210" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReqJustification, UpdateSourceTrigger=PropertyChanged}" ToolTip="Justification" />
-              <Button Content="+ Create PR" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateRequisitionCommand}" Margin="0,0,8,0" />
+            <WrapPanel VerticalAlignment="Bottom">
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Product *" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox Width="200" Style="{StaticResource AxionComboBoxStyle}"
+                          ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                          ToolTip="Product requested for purchase" />
+              </StackPanel>
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Qty *" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="75" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReqQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Requested quantity" />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,4">
+                <TextBlock Text="Justification" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="220" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReqJustification, UpdateSourceTrigger=PropertyChanged}" ToolTip="Reason for purchase request" />
+              </StackPanel>
+              <Button Content="+ Create PR" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateRequisitionCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                      ToolTip="Create a new purchase requisition" />
               <Button Content="Approve" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ApproveRequisitionCommand}"
-                      IsEnabled="{Binding SelectedRequisition, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
+                      IsEnabled="{Binding SelectedRequisition, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom"
+                      ToolTip="Approve the selected purchase requisition" />
               <Button Content="Reject" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding RejectRequisitionCommand}"
-                      IsEnabled="{Binding SelectedRequisition, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                      IsEnabled="{Binding SelectedRequisition, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,0,4" VerticalAlignment="Bottom"
+                      ToolTip="Reject the selected purchase requisition" />
             </WrapPanel>
           </Border>
           <DataGrid ItemsSource="{Binding Requisitions}" SelectedItem="{Binding SelectedRequisition}"
@@ -93,12 +171,30 @@
       <TabItem Header="GRNs &amp; Returns">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-            <WrapPanel VerticalAlignment="Center">
-              <TextBox Width="80" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Return Qty" />
-              <TextBox Width="220" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Return reason *" />
-              <Button Content="Return to Supplier" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding CreatePurchaseReturnCommand}"
-                      IsEnabled="{Binding SelectedGrnItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Return Qty *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="85" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReturnQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to return to supplier (cannot exceed Eligible)" />
+                </StackPanel>
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="Return Reason *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="240" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Mandatory reason for returning received stock" />
+                </StackPanel>
+                <Button Content="Return to Supplier" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding CreatePurchaseReturnCommand}"
+                        IsEnabled="{Binding SelectedGrnItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,0,4" VerticalAlignment="Bottom"
+                        ToolTip="Record a purchase return against the selected GRN line and deduct stock" />
+              </WrapPanel>
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Search GRN Lines" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="240" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding GrnSearchText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Filter by GRN number or product name" />
+                </StackPanel>
+                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetGrnSearchCommand}" VerticalAlignment="Bottom"
+                        ToolTip="Clear GRN search filter" />
+              </WrapPanel>
+            </StackPanel>
           </Border>
           <DataGrid ItemsSource="{Binding GrnItems}" SelectedItem="{Binding SelectedGrnItem}"
                     Style="{StaticResource AxionDataGridStyle}"
@@ -119,13 +215,37 @@
       <TabItem Header="Supplier Invoices (3-Way Match)">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-            <WrapPanel VerticalAlignment="Center">
-              <ComboBox Width="160" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,8,0"
-                        ItemsSource="{Binding SupplierOptions}" SelectedValue="{Binding SelectedSupplierId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-              <TextBox Width="150" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding SupInvNo, UpdateSourceTrigger=PropertyChanged}" ToolTip="Supplier Invoice #" />
-              <TextBox Width="110" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding SupInvTotalText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Total Amount" />
-              <Button Content="+ Register Invoice" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreatePurchaseInvoiceCommand}" />
-            </WrapPanel>
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Supplier *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="170" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding SupplierOptions}" SelectedValue="{Binding SelectedSupplierId}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                            ToolTip="Select the supplier who issued this invoice" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Supplier Invoice # *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="160" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SupInvNo, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Unique invoice number from supplier (duplicates rejected)" />
+                </StackPanel>
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="Total Amount *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="115" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SupInvTotalText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Total invoice amount for 3-way PO/GRN matching" />
+                </StackPanel>
+                <Button Content="+ Register Invoice" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreatePurchaseInvoiceCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom"
+                        ToolTip="Register supplier invoice and run automatic 3-way match against selected PO" />
+              </WrapPanel>
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Search Supplier Invoices" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="240" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PinvoiceSearchText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Filter by internal #, supplier invoice #, supplier name, or match status" />
+                </StackPanel>
+                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetPinvoiceSearchCommand}" VerticalAlignment="Bottom"
+                        ToolTip="Clear supplier invoice search filter" />
+              </WrapPanel>
+            </StackPanel>
           </Border>
           <DataGrid ItemsSource="{Binding PurchaseInvoices}"
                     Style="{StaticResource AxionDataGridStyle}"
@@ -133,11 +253,14 @@
                     RowStyle="{StaticResource AxionDataGridRowStyle}"
                     CellStyle="{StaticResource AxionDataGridCellStyle}">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Internal #" Binding="{Binding DocNumber}" Width="120" />
-              <DataGridTextColumn Header="Supplier Inv #" Binding="{Binding SupplierInvoiceNo}" Width="130" />
+              <DataGridTextColumn Header="Internal #" Binding="{Binding DocNumber}" Width="115" />
+              <DataGridTextColumn Header="Supplier Inv #" Binding="{Binding SupplierInvoiceNo}" Width="125" />
               <DataGridTextColumn Header="Supplier" Binding="{Binding SupplierName}" Width="*" />
-              <DataGridTextColumn Header="3-Way Match" Binding="{Binding MatchStatus}" Width="130" />
-              <DataGridTextColumn Header="Total" Binding="{Binding FormattedTotal}" Width="120" />
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95" />
+              <DataGridTextColumn Header="3-Way Match" Binding="{Binding MatchStatus}" Width="125" />
+              <DataGridTextColumn Header="Total" Binding="{Binding FormattedTotal}" Width="110" />
+              <DataGridTextColumn Header="Paid" Binding="{Binding FormattedPaid}" Width="110" />
+              <DataGridTextColumn Header="Due" Binding="{Binding FormattedDue}" Width="110" />
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>
