@@ -9,6 +9,7 @@
 
 mod accounting;
 mod config;
+mod customer_crm;
 mod dataprotection;
 mod operations;
 mod security;
@@ -1507,6 +1508,11 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
     }
     if let Some(result) =
         operations::try_dispatch_operations(&mut state.db, state.business.id, req_json)
+    {
+        return result;
+    }
+    if let Some(result) =
+        customer_crm::try_dispatch_customer_crm(&mut state.db, state.business.id, req_json)
     {
         return result;
     }

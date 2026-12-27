@@ -437,8 +437,49 @@ public sealed partial class CustomersViewModel : ObservableObject
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string? _statusMessage;
 
+    // Batch 07 CRM extended profile & dashboard state (strictly additive)
+    [ObservableProperty] private string? _editingCustomerId;
+    [ObservableProperty] private CustomerDto? _selectedCustomer;
+    [ObservableProperty] private CustomerDashboardDto? _dashboard;
+    [ObservableProperty] private string _email = string.Empty;
+    [ObservableProperty] private string _taxIdentifier = string.Empty;
+    [ObservableProperty] private string _creditLimitText = "0.00";
+    [ObservableProperty] private string? _selectedGroupId;
+    [ObservableProperty] private string _companyName = string.Empty;
+    [ObservableProperty] private string _contactPerson = string.Empty;
+    [ObservableProperty] private string _billingAddress = string.Empty;
+    [ObservableProperty] private string _shippingAddress = string.Empty;
+    [ObservableProperty] private string _paymentTermsText = "0";
+    [ObservableProperty] private string _preferredCurrency = ActiveCurrencyContext.CurrencyCode;
+    [ObservableProperty] private string _discountPercentText = "0";
+    [ObservableProperty] private string _notes = string.Empty;
+
+    // Customer Groups state
+    [ObservableProperty] private string _newGroupName = string.Empty;
+    [ObservableProperty] private string _newGroupDescription = string.Empty;
+    [ObservableProperty] private string _newGroupDiscountText = "0";
+    [ObservableProperty] private CustomerGroupDto? _selectedGroup;
+
+    // CRM Activities state
+    [ObservableProperty] private string? _activityCustomerId;
+    [ObservableProperty] private string _activityType = "FOLLOW_UP";
+    [ObservableProperty] private string _activityPriority = "MEDIUM";
+    [ObservableProperty] private string _activitySubject = string.Empty;
+    [ObservableProperty] private string _activityDescription = string.Empty;
+    [ObservableProperty] private string _activityStatusFilter = "ALL";
+    [ObservableProperty] private CrmActivityDto? _selectedActivity;
+
     public ObservableCollection<CustomerDto> Customers { get; } = [];
+    public ObservableCollection<CustomerGroupDto> CustomerGroups { get; } = [];
+    public ObservableCollection<CustomerTransactionDto> CustomerTransactions { get; } = [];
+    public ObservableCollection<CustomerReceivableDto> CustomerReceivables { get; } = [];
+    public ObservableCollection<CrmActivityDto> CrmActivities { get; } = [];
+    public ObservableCollection<LookupOption> CustomerOptions { get; } = [];
+
     public IReadOnlyList<string> CustomerTypes { get; } = ["INDIVIDUAL", "BUSINESS"];
+    public IReadOnlyList<string> ActivityTypes { get; } = ["NOTE", "CALL", "MEETING", "TASK", "FOLLOW_UP"];
+    public IReadOnlyList<string> ActivityPriorities { get; } = ["LOW", "MEDIUM", "HIGH"];
+    public IReadOnlyList<string> ActivityStatusFilters { get; } = ["ALL", "OPEN", "COMPLETED", "CANCELLED"];
 
     public CustomersViewModel(CommerceService commerce) => _commerce = commerce;
 
@@ -452,12 +493,85 @@ public sealed partial class CustomersViewModel : ObservableObject
         await RefreshAsync();
     }
 
+    partial void OnSelectedCustomerChanged(CustomerDto? value)
+    {
+        CustomerTransactions.Clear();
+        if (value is null)
+        {
+            return;
+        }
+        ActivityCustomerId = value.Id;
+        _ = LoadCustomerDetailAsync(value.Id);
+    }
+
+    partial void OnActivityStatusFilterChanged(string value) => _ = RefreshActivitiesAsync();
+
+    private async Task LoadCustomerDetailAsync(string customerId)
+    {
+        var pRes = await _commerce.GetCustomerProfileAsync(customerId);
+        if (pRes.IsSuccess && pRes.Data is { } p)
+        {
+            EditingCustomerId = p.Id;
+            NewCode = p.CustomerCode ?? string.Empty;
+            NewType = p.CustomerType;
+            NewName = p.Name;
+            NewPhone = p.Phone ?? string.Empty;
+            Email = p.Email ?? string.Empty;
+            TaxIdentifier = p.TaxIdentifier ?? string.Empty;
+            CreditLimitText = (p.CreditLimitMinor / 100.0m).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+            SelectedGroupId = p.GroupId;
+            CompanyName = p.CompanyName ?? string.Empty;
+            ContactPerson = p.ContactPerson ?? string.Empty;
+            BillingAddress = p.BillingAddress ?? string.Empty;
+            ShippingAddress = p.ShippingAddress ?? string.Empty;
+            PaymentTermsText = p.PaymentTermsDays.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            PreferredCurrency = p.PreferredCurrency ?? ActiveCurrencyContext.CurrencyCode;
+            DiscountPercentText = (p.DefaultDiscountBps / 100.0m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            Notes = p.Notes ?? string.Empty;
+        }
+
+        var txRes = await _commerce.ListCustomerTransactionsAsync(customerId);
+        CustomerTransactions.Clear();
+        if (txRes.IsSuccess && txRes.Data is not null)
+        {
+            foreach (var tx in txRes.Data)
+            {
+                CustomerTransactions.Add(tx);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void NewProfile()
+    {
+        EditingCustomerId = null;
+        SelectedCustomer = null;
+        NewCode = NewName = NewPhone = Email = TaxIdentifier = string.Empty;
+        CompanyName = ContactPerson = BillingAddress = ShippingAddress = Notes = string.Empty;
+        NewType = "INDIVIDUAL";
+        CreditLimitText = "0.00";
+        PaymentTermsText = "0";
+        DiscountPercentText = "0";
+        PreferredCurrency = ActiveCurrencyContext.CurrencyCode;
+        SelectedGroupId = null;
+        ErrorMessage = null;
+        StatusMessage = "Ready to create a new customer.";
+    }
+
+    [RelayCommand]
+    private async Task ResetSearchAsync()
+    {
+        SearchText = string.Empty;
+        await RefreshAsync();
+    }
+
     [RelayCommand]
     private async Task RefreshAsync()
     {
         ErrorMessage = null;
         var res = await _commerce.ListCustomersAsync(string.IsNullOrWhiteSpace(SearchText) ? null : SearchText);
         Customers.Clear();
+        CustomerOptions.Clear();
         if (!res.IsSuccess || res.Data is null)
         {
             ErrorMessage = res.Error?.Message;
@@ -466,6 +580,51 @@ public sealed partial class CustomersViewModel : ObservableObject
         foreach (var c in res.Data)
         {
             Customers.Add(c);
+            CustomerOptions.Add(new LookupOption(c.Id, c.Name));
+        }
+        ActivityCustomerId ??= CustomerOptions.FirstOrDefault()?.Id;
+
+        var dashRes = await _commerce.GetCustomerDashboardSummaryAsync();
+        if (dashRes.IsSuccess && dashRes.Data is not null)
+        {
+            Dashboard = dashRes.Data;
+        }
+
+        var grpRes = await _commerce.ListCustomerGroupsAsync();
+        CustomerGroups.Clear();
+        if (grpRes.IsSuccess && grpRes.Data is not null)
+        {
+            foreach (var g in grpRes.Data)
+            {
+                CustomerGroups.Add(g);
+            }
+        }
+
+        var recRes = await _commerce.ListCustomerReceivablesAsync();
+        CustomerReceivables.Clear();
+        if (recRes.IsSuccess && recRes.Data is not null)
+        {
+            foreach (var r in recRes.Data)
+            {
+                CustomerReceivables.Add(r);
+            }
+        }
+
+        await RefreshActivitiesAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshActivitiesAsync()
+    {
+        var filter = ActivityStatusFilter == "ALL" ? null : ActivityStatusFilter;
+        var res = await _commerce.ListCrmActivitiesAsync(null, filter);
+        CrmActivities.Clear();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            foreach (var a in res.Data)
+            {
+                CrmActivities.Add(a);
+            }
         }
     }
 
@@ -473,21 +632,226 @@ public sealed partial class CustomersViewModel : ObservableObject
     private async Task AddCustomerAsync()
     {
         ErrorMessage = null;
-        var res = await _commerce.CreateCustomerAsync(
-            string.IsNullOrWhiteSpace(NewCode) ? null : NewCode,
-            NewType,
-            NewName,
-            string.IsNullOrWhiteSpace(NewPhone) ? null : NewPhone,
-            null,
-            0);
+        StatusMessage = null;
+        if (!decimal.TryParse(CreditLimitText, out var credit) || credit < 0 ||
+            !long.TryParse(PaymentTermsText, out var terms) || terms < 0 ||
+            !decimal.TryParse(DiscountPercentText, out var disc) || disc < 0 || disc > 100)
+        {
+            ErrorMessage = "Enter valid non-negative credit limit, payment terms, and discount (0–100%).";
+            return;
+        }
+        var creditMinor = (long)Math.Round(credit * 100m);
+        var discBps = (long)Math.Round(disc * 100m);
+
+        if (EditingCustomerId is null)
+        {
+            var res = await _commerce.CreateCustomerAsync(
+                string.IsNullOrWhiteSpace(NewCode) ? null : NewCode.Trim(),
+                NewType,
+                NewName,
+                NullIfEmpty(NewPhone),
+                NullIfEmpty(Email),
+                creditMinor);
+            if (!res.IsSuccess || res.Data is null)
+            {
+                ErrorMessage = res.Error?.Message;
+                return;
+            }
+            await _commerce.UpdateCustomerProfileAsync(new
+            {
+                op = "update_customer_profile",
+                customer_id = res.Data.Id,
+                customer_code = NullIfEmpty(NewCode),
+                customer_type = NewType,
+                name = NewName.Trim(),
+                phone = NullIfEmpty(NewPhone),
+                email = NullIfEmpty(Email),
+                tax_identifier = NullIfEmpty(TaxIdentifier),
+                credit_limit_minor = creditMinor,
+                group_id = SelectedGroupId,
+                company_name = NullIfEmpty(CompanyName),
+                contact_person = NullIfEmpty(ContactPerson),
+                billing_address = NullIfEmpty(BillingAddress),
+                shipping_address = NullIfEmpty(ShippingAddress),
+                payment_terms_days = terms,
+                preferred_currency = NullIfEmpty(PreferredCurrency),
+                default_discount_bps = discBps,
+                notes = NullIfEmpty(Notes)
+            });
+            StatusMessage = $"Customer '{res.Data.Name}' created.";
+            NewProfile();
+        }
+        else
+        {
+            var res = await _commerce.UpdateCustomerProfileAsync(new
+            {
+                op = "update_customer_profile",
+                customer_id = EditingCustomerId,
+                customer_code = NullIfEmpty(NewCode),
+                customer_type = NewType,
+                name = NewName.Trim(),
+                phone = NullIfEmpty(NewPhone),
+                email = NullIfEmpty(Email),
+                tax_identifier = NullIfEmpty(TaxIdentifier),
+                credit_limit_minor = creditMinor,
+                group_id = SelectedGroupId,
+                company_name = NullIfEmpty(CompanyName),
+                contact_person = NullIfEmpty(ContactPerson),
+                billing_address = NullIfEmpty(BillingAddress),
+                shipping_address = NullIfEmpty(ShippingAddress),
+                payment_terms_days = terms,
+                preferred_currency = NullIfEmpty(PreferredCurrency),
+                default_discount_bps = discBps,
+                notes = NullIfEmpty(Notes)
+            });
+            if (!res.IsSuccess)
+            {
+                ErrorMessage = res.Error?.Message;
+                return;
+            }
+            StatusMessage = $"Customer '{res.Data?.Name}' updated.";
+        }
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task ArchiveSelectedAsync()
+    {
+        if (SelectedCustomer is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.ArchiveCustomerAsync(SelectedCustomer.Id);
         if (!res.IsSuccess)
         {
             ErrorMessage = res.Error?.Message;
             return;
         }
-        NewCode = NewName = NewPhone = string.Empty;
-        StatusMessage = "Customer added.";
+        StatusMessage = $"Archived '{SelectedCustomer.Name}' (historical records preserved).";
         await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task RestoreSelectedAsync()
+    {
+        if (SelectedCustomer is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.RestoreCustomerAsync(SelectedCustomer.Id);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Restored '{SelectedCustomer.Name}'.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task CreateGroupAsync()
+    {
+        ErrorMessage = null;
+        if (!decimal.TryParse(NewGroupDiscountText, out var disc) || disc < 0 || disc > 100)
+        {
+            ErrorMessage = "Group discount must be between 0 and 100%.";
+            return;
+        }
+        var res = await _commerce.CreateCustomerGroupAsync(
+            NewGroupName,
+            NullIfEmpty(NewGroupDescription),
+            (long)Math.Round(disc * 100m));
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        NewGroupName = NewGroupDescription = string.Empty;
+        NewGroupDiscountText = "0";
+        StatusMessage = $"Created customer group '{res.Data.Name}'.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task CreateActivityAsync()
+    {
+        ErrorMessage = null;
+        if (string.IsNullOrWhiteSpace(ActivityCustomerId))
+        {
+            ErrorMessage = "Select a customer for this CRM activity.";
+            return;
+        }
+        var res = await _commerce.CreateCrmActivityAsync(
+            ActivityCustomerId,
+            ActivityType,
+            ActivitySubject,
+            NullIfEmpty(ActivityDescription),
+            null,
+            ActivityPriority);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        ActivitySubject = ActivityDescription = string.Empty;
+        StatusMessage = "CRM activity recorded.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private Task CompleteActivityAsync() => ChangeActivityStatusAsync("COMPLETED");
+
+    [RelayCommand]
+    private Task CancelActivityAsync() => ChangeActivityStatusAsync("CANCELLED");
+
+    private async Task ChangeActivityStatusAsync(string status)
+    {
+        if (SelectedActivity is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.UpdateCrmActivityStatusAsync(SelectedActivity.Id, status);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Activity marked {status}.";
+        await RefreshAsync();
+    }
+
+    public async Task ExportReceivablesCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Code,Customer,Group,Invoices,Invoiced,Paid,Outstanding,Credit Limit,Available,Utilization,Status");
+            foreach (var r in CustomerReceivables)
+            {
+                sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture,
+                    $"{CsvEsc(r.CodeDisplay)},{CsvEsc(r.CustomerName)},{CsvEsc(r.GroupDisplay)},{r.InvoiceCount},{CsvEsc(r.FormattedInvoiced)},{CsvEsc(r.FormattedPaid)},{CsvEsc(r.FormattedOutstanding)},{CsvEsc(r.FormattedLimit)},{CsvEsc(r.FormattedAvailable)},{CsvEsc(r.UtilizationDisplay)},{r.CreditStatus}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {CustomerReceivables.Count} customer receivable row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ErrorMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    private static string CsvEsc(string value)
+    {
+        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
+        {
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        }
+        return value;
     }
 }
 

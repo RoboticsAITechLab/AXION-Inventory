@@ -479,4 +479,73 @@ public sealed class CommerceService
 
     public Task<CoreResult<List<WarehouseDto>>> ListWarehousesAsync(CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<WarehouseDto>>(new { op = "list_warehouses" }, ct);
+
+    // Batch 07: Customer & CRM Management
+    public Task<CoreResult<CustomerDashboardDto>> GetCustomerDashboardSummaryAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CustomerDashboardDto>(new { op = "get_customer_dashboard_summary" }, ct);
+
+    public Task<CoreResult<List<CustomerGroupDto>>> ListCustomerGroupsAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CustomerGroupDto>>(new { op = "list_customer_groups" }, ct);
+
+    public Task<CoreResult<CustomerGroupDto>> CreateCustomerGroupAsync(
+        string name, string? description, long defaultDiscountBps, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CustomerGroupDto>(new
+        {
+            op = "create_customer_group",
+            name,
+            description,
+            default_discount_bps = defaultDiscountBps
+        }, ct);
+
+    public Task<CoreResult<bool>> UpdateCustomerGroupAsync(
+        string groupId, string name, string? description, long defaultDiscountBps, bool isActive, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new
+        {
+            op = "update_customer_group",
+            group_id = groupId,
+            name,
+            description,
+            default_discount_bps = defaultDiscountBps,
+            is_active = isActive
+        }, ct);
+
+    public Task<CoreResult<CustomerProfileDto>> GetCustomerProfileAsync(string customerId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CustomerProfileDto>(new { op = "get_customer_profile", customer_id = customerId }, ct);
+
+    public Task<CoreResult<CustomerProfileDto>> UpdateCustomerProfileAsync(object payload, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CustomerProfileDto>(payload, ct);
+
+    public Task<CoreResult<bool>> SetCustomerActiveAsync(string customerId, bool isActive, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "set_customer_active", customer_id = customerId, is_active = isActive }, ct);
+
+    public Task<CoreResult<bool>> ArchiveCustomerAsync(string customerId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "archive_customer", customer_id = customerId }, ct);
+
+    public Task<CoreResult<bool>> RestoreCustomerAsync(string customerId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "restore_customer", customer_id = customerId }, ct);
+
+    public Task<CoreResult<List<CustomerTransactionDto>>> ListCustomerTransactionsAsync(string customerId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CustomerTransactionDto>>(new { op = "list_customer_transactions", customer_id = customerId }, ct);
+
+    public Task<CoreResult<List<CustomerReceivableDto>>> ListCustomerReceivablesAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CustomerReceivableDto>>(new { op = "list_customer_receivables" }, ct);
+
+    public Task<CoreResult<List<CrmActivityDto>>> ListCrmActivitiesAsync(string? customerId = null, string? status = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CrmActivityDto>>(new { op = "list_crm_activities", customer_id = customerId, status }, ct);
+
+    public Task<CoreResult<CrmActivityDto>> CreateCrmActivityAsync(
+        string customerId, string activityType, string subject, string? description, long? dueDateMs, string priority, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CrmActivityDto>(new
+        {
+            op = "create_crm_activity",
+            customer_id = customerId,
+            activity_type = activityType,
+            subject,
+            description,
+            due_date_ms = dueDateMs,
+            priority
+        }, ct);
+
+    public Task<CoreResult<bool>> UpdateCrmActivityStatusAsync(string activityId, string status, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "update_crm_activity_status", activity_id = activityId, status }, ct);
 }

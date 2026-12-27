@@ -12,6 +12,7 @@ pub mod commerce;
 pub mod commerce_returns;
 pub mod config;
 pub mod connection;
+pub mod customer_crm;
 pub mod dataprotection;
 pub mod error;
 pub mod fifo_reports;
@@ -76,6 +77,14 @@ pub use config::{
     save_business_profile, save_cloud_configuration, save_regional_settings,
 };
 pub use connection::{Database, DatabaseConfig, SynchronousMode};
+pub use customer_crm::{
+    CrmActivityRecord, CustomerDashboardSummary, CustomerGroupRecord, CustomerProfileRecord,
+    CustomerReceivableRow, CustomerTransactionRow, UpdateCustomerProfileInput, archive_customer,
+    create_crm_activity, create_customer_group, get_customer_dashboard_summary,
+    get_customer_profile, list_crm_activities, list_customer_groups, list_customer_receivables,
+    list_customer_transactions, restore_customer, set_customer_active, update_crm_activity_status,
+    update_customer_group, update_customer_profile,
+};
 pub use dataprotection::{
     BackupManifestRecord, BackupScheduleRecord, DatabaseDiagnosticsReport,
     MaintenanceHistoryRecord, RecoveryHistoryRecord, StorageStatusReport, VerificationReport,

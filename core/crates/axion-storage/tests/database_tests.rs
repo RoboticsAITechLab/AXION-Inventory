@@ -67,15 +67,15 @@ fn fresh_migration_creates_all_core_tables_and_reports_version() {
     assert!(!sqlite_ver.is_empty());
 
     let applied = run_migrations(&mut db).unwrap();
-    assert_eq!(applied, 13);
-    assert_eq!(current_schema_version(&db).unwrap(), 13);
+    assert_eq!(applied, 14);
+    assert_eq!(current_schema_version(&db).unwrap(), 14);
 
     // Repeated startup is idempotent.
     let second_run = run_migrations(&mut db).unwrap();
     assert_eq!(second_run, 0);
 
     let list = list_applied_migrations(&db).unwrap();
-    assert_eq!(list.len(), 13);
+    assert_eq!(list.len(), 14);
     assert_eq!(list[0].name, "initial_schema");
     assert_eq!(list[1].name, "product_management");
     assert_eq!(list[2].name, "inventory_management");
@@ -89,6 +89,7 @@ fn fresh_migration_creates_all_core_tables_and_reports_version() {
     assert_eq!(list[10].name, "hardening_returns_warehouse_fifo");
     assert_eq!(list[11].name, "part3_purchase_supplier");
     assert_eq!(list[12].name, "supplier_payments");
+    assert_eq!(list[13].name, "customer_crm");
 
     for table in [
         "businesses",
