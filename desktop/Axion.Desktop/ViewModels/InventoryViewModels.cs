@@ -439,4 +439,76 @@ public sealed partial class InventoryViewModel : ObservableObject
         }
         return new ProductStockDetailsViewModel(res.Data);
     }
+
+    // Batch 04 additive UX helpers: Reset Filters + UTF-8 CSV exports
+    [RelayCommand]
+    private async Task ResetCatalogueFiltersAsync()
+    {
+        SearchText = string.Empty;
+        FilterCategoryId = null;
+        FilterStatus = "all";
+        SortBy = "name";
+        CurrentPage = 1;
+        await SearchCatalogueAsync();
+    }
+
+    [RelayCommand]
+    private async Task ResetHistoryFiltersAsync()
+    {
+        HistorySearchText = string.Empty;
+        HistoryMovementType = string.Empty;
+        HistoryPage = 1;
+        await SearchHistoryAsync();
+    }
+
+    public async Task ExportStockLevelsCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Product,SKU,Barcode,Category,On Hand,Reorder,Status,Last Movement");
+            foreach (var i in Items)
+            {
+                sb.AppendLine(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"{CsvEsc(i.Name)},{CsvEsc(i.Sku)},{CsvEsc(i.Barcode ?? "")},{CsvEsc(i.CategoryName ?? "")},{CsvEsc(i.FormattedOnHand)},{CsvEsc(i.FormattedReorder)},{CsvEsc(i.StatusDisplay)},{CsvEsc(i.LastMovementDisplay)}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {Items.Count} stock level row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ErrorMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportMovementsCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Date/Time,Product,SKU,Type,Change,Resulting,Reason");
+            foreach (var m in Movements)
+            {
+                sb.AppendLine(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"{CsvEsc(m.TimestampDisplay)},{CsvEsc(m.ProductName)},{CsvEsc(m.Sku)},{CsvEsc(m.MovementType)},{CsvEsc(m.FormattedDelta)},{CsvEsc(m.FormattedResulting)},{CsvEsc(m.Reason ?? "")}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {Movements.Count} stock movement row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ErrorMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    private static string CsvEsc(string value)
+    {
+        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
+        {
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        }
+        return value;
+    }
 }

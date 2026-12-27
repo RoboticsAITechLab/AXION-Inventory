@@ -7,17 +7,96 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="Product Details"
-        Width="520"
-        Height="520"
+        Width="560"
+        Height="610"
+        MinWidth="480"
+        MinHeight="500"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource AppBackgroundBrush}">
+        Background="{DynamicResource AppBackgroundBrush}"
+        FontFamily="{StaticResource AppFontFamily}">
   <DockPanel Margin="20">
-    <Button DockPanel.Dock="Bottom" Content="Close" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Right" IsCancel="True" Margin="0,14,0,0" />
+    <!-- Footer Actions -->
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+      <Button DockPanel.Dock="Left"
+              Content="Delete Product"
+              Style="{StaticResource DangerOutlineButtonStyle}"
+              Click="OnDeleteProductClick"
+              IsEnabled="{Binding CanDelete}"
+              ToolTip="Permanently deletes only unused products. Products with stock or transaction history cannot be deleted." />
+      <Button DockPanel.Dock="Right"
+              Content="Close"
+              Style="{StaticResource PrimaryButtonStyle}"
+              HorizontalAlignment="Right"
+              IsCancel="True"
+              MinWidth="90" />
+    </DockPanel>
+
+    <!-- Error Banner -->
+    <Border DockPanel.Dock="Top"
+            Background="{DynamicResource DangerSoftBrush}"
+            BorderBrush="{DynamicResource DangerBrush}"
+            BorderThickness="1"
+            CornerRadius="6"
+            Padding="10,8"
+            Margin="0,0,0,12"
+            Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
+      <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" />
+    </Border>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto">
       <Border Style="{StaticResource CardStyle}">
         <StackPanel>
-          <TextBlock Text="{Binding Product.Name}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock Text="{Binding Product.Sku}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,14" />
+          <!-- Header with Image Preview -->
+          <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="120" />
+              <ColumnDefinition Width="16" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0"
+                    Width="116"
+                    Height="116"
+                    CornerRadius="8"
+                    BorderBrush="{DynamicResource BorderBrushSubtle}"
+                    BorderThickness="1"
+                    Background="{DynamicResource AppBackgroundBrush}"
+                    ClipToBounds="True">
+              <Grid>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Visibility="{Binding ShowPlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}">
+                  <TextBlock Text="No Image" FontSize="12" FontWeight="Medium"
+                             Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" />
+                </StackPanel>
+                <Image Source="{Binding ImagePath, Converter={StaticResource SafeImageSourceConverter}}"
+                       Stretch="UniformToFill"
+                       Visibility="{Binding HasImage, Converter={StaticResource BooleanToVisibilityConverter}}" />
+              </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Product.Name}" FontSize="20" FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Product.Sku}" FontSize="12"
+                         Foreground="{DynamicResource TextMutedBrush}" Margin="0,3,0,0" />
+              <Border Background="{DynamicResource AppBackgroundBrush}"
+                      BorderBrush="{DynamicResource BorderBrushSubtle}"
+                      BorderThickness="1"
+                      CornerRadius="4"
+                      Padding="8,2"
+                      HorizontalAlignment="Left"
+                      Margin="0,8,0,0">
+                <TextBlock Text="{Binding Product.StatusLabel}" FontSize="11" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+              </Border>
+              <TextBlock Text="{Binding ImageMissingMessage}"
+                         Foreground="{DynamicResource DangerBrush}"
+                         FontSize="11"
+                         TextWrapping="Wrap"
+                         Margin="0,6,0,0"
+                         Visibility="{Binding ImageMissingMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}" />
+            </StackPanel>
+          </Grid>
 
           <Grid>
             <Grid.ColumnDefinitions>
@@ -62,8 +141,8 @@
             <TextBlock Grid.Row="7" Grid.Column="0" Text="Reorder Threshold:" Foreground="{DynamicResource TextSecondaryBrush}" />
             <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding Product.FormattedReorder}" Foreground="{DynamicResource TextPrimaryBrush}" />
 
-            <TextBlock Grid.Row="8" Grid.Column="0" Text="Status:" Foreground="{DynamicResource TextSecondaryBrush}" />
-            <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding Product.StatusLabel}" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Grid.Row="8" Grid.Column="0" Text="Created:" Foreground="{DynamicResource TextSecondaryBrush}" />
+            <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding CreatedAtText}" Foreground="{DynamicResource TextPrimaryBrush}" />
 
             <TextBlock Grid.Row="9" Grid.Column="0" Text="Last Updated:" Foreground="{DynamicResource TextSecondaryBrush}" />
             <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding UpdatedAtText}" Foreground="{DynamicResource TextPrimaryBrush}" />

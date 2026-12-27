@@ -16,40 +16,329 @@
               Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
         <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" />
       </Border>
-      <Border Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-        <WrapPanel VerticalAlignment="Bottom">
-          <StackPanel Margin="0,0,8,4">
-            <TextBlock Text="Code" Style="{StaticResource FieldLabelStyle}" />
-            <TextBox Width="105" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Optional customer code" />
+      <UniformGrid Columns="5" Margin="0,0,0,12">
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="TOTAL CUSTOMERS" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding Dashboard.TotalCustomers, FallbackValue=0}" Style="{StaticResource KpiValueStyle}" FontSize="18" />
           </StackPanel>
-          <StackPanel Margin="0,0,8,4">
-            <TextBlock Text="Type" Style="{StaticResource FieldLabelStyle}" />
-            <ComboBox Width="130" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding CustomerTypes}" SelectedItem="{Binding NewType}" />
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="ACTIVE" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding Dashboard.ActiveCustomers, FallbackValue=0}" Style="{StaticResource KpiValueStyle}" FontSize="18" Foreground="{DynamicResource SuccessBrush}" />
           </StackPanel>
-          <StackPanel Margin="0,0,8,4">
-            <TextBlock Text="Customer Name *" Style="{StaticResource FieldLabelStyle}" />
-            <TextBox Width="220" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Customer full or business name" />
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="TOTAL RECEIVABLES" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding Dashboard.FormattedReceivables, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" Foreground="{DynamicResource WarningBrush}" />
           </StackPanel>
-          <StackPanel Margin="0,0,10,4">
-            <TextBlock Text="Phone" Style="{StaticResource FieldLabelStyle}" />
-            <TextBox Width="145" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewPhone, UpdateSourceTrigger=PropertyChanged}" ToolTip="Contact phone number" />
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="OPEN ACTIVITIES" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding Dashboard.OpenActivities, FallbackValue=0}" Style="{StaticResource KpiValueStyle}" FontSize="18" />
           </StackPanel>
-          <Button Content="+ Add Customer" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddCustomerCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
-          <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
-        </WrapPanel>
-      </Border>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Padding="10">
+          <StackPanel>
+            <TextBlock Text="OVERDUE" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock Text="{Binding Dashboard.OverdueActivities, FallbackValue=0}" Style="{StaticResource KpiValueStyle}" FontSize="18" Foreground="{DynamicResource DangerBrush}" />
+          </StackPanel>
+        </Border>
+      </UniformGrid>
     </StackPanel>
 
-    <DataGrid ItemsSource="{Binding Customers}"
-              Style="{StaticResource AxionDataGridStyle}">
-      <DataGrid.Columns>
-        <DataGridTextColumn Header="Code" Binding="{Binding CustomerCode}" Width="110" />
-        <DataGridTextColumn Header="Type" Binding="{Binding CustomerType}" Width="105" />
-        <DataGridTextColumn Header="Customer Name" Binding="{Binding Name}" Width="1.6*" />
-        <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="130" />
-        <DataGridTextColumn Header="Credit Limit" Binding="{Binding FormattedCreditLimit}" Width="115" />
-        <DataGridTextColumn Header="Outstanding" Binding="{Binding FormattedOutstanding}" Width="115" />
-      </DataGrid.Columns>
-    </DataGrid>
+    <TabControl Style="{StaticResource AxionTabControlStyle}" ItemContainerStyle="{StaticResource AxionTabItemStyle}">
+      <TabItem Header="Directory &amp; Profile">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+          <StackPanel>
+            <Border Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+              <StackPanel>
+                <WrapPanel Margin="0,0,0,8">
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Code" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="95" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Optional customer code" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Type" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox Width="115" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding CustomerTypes}" SelectedItem="{Binding NewType}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Customer Name *" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="190" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Customer display name" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Company Name" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="170" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding CompanyName, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Contact Person" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="140" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ContactPerson, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Phone" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="125" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewPhone, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Email" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="165" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Tax ID / GSTIN" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="130" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxIdentifier, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Customer Group" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox Width="165" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding CustomerGroups}" SelectedValue="{Binding SelectedGroupId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Credit Limit" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="95" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding CreditLimitText, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Terms (days)" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="75" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PaymentTermsText, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Currency" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PreferredCurrency, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Discount %" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding DiscountPercentText, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Billing Address" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="195" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding BillingAddress, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Shipping Address" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="195" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ShippingAddress, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Notes" Style="{StaticResource FieldLabelStyle}" />
+                    <TextBox Width="200" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" />
+                  </StackPanel>
+                </WrapPanel>
+                <WrapPanel VerticalAlignment="Center">
+                  <Button Content="New Customer" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding NewProfileCommand}" Margin="0,0,8,0" ToolTip="Clear form to create a new customer" />
+                  <Button Content="Save Customer" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddCustomerCommand}" Margin="0,0,8,0" ToolTip="Create new customer or update selected profile" />
+                  <Button Content="Archive" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ArchiveSelectedCommand}"
+                          IsEnabled="{Binding SelectedCustomer, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" ToolTip="Safely archive customer while preserving historical records" />
+                  <Button Content="Restore" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RestoreSelectedCommand}"
+                          IsEnabled="{Binding SelectedCustomer, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,10,0" ToolTip="Restore an archived customer" />
+                  <TextBox Width="180" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search customers (press Enter)" Margin="0,0,6,0">
+                    <TextBox.InputBindings>
+                      <KeyBinding Key="Return" Command="{Binding RefreshCommand}" />
+                    </TextBox.InputBindings>
+                  </TextBox>
+                  <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetSearchCommand}" Margin="0,0,6,0" />
+                  <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+
+            <DataGrid ItemsSource="{Binding Customers}" SelectedItem="{Binding SelectedCustomer}"
+                      Style="{StaticResource AxionDataGridStyle}" MinHeight="220">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Code" Binding="{Binding CustomerCode}" Width="105" />
+                <DataGridTextColumn Header="Type" Binding="{Binding CustomerType}" Width="95" />
+                <DataGridTextColumn Header="Customer Name" Binding="{Binding Name}" Width="1.6*" />
+                <DataGridTextColumn Header="Phone" Binding="{Binding Phone}" Width="125" />
+                <DataGridTextColumn Header="Email" Binding="{Binding Email}" Width="165" />
+                <DataGridTextColumn Header="Credit Limit" Binding="{Binding FormattedCreditLimit}" Width="110" />
+                <DataGridTextColumn Header="Outstanding" Binding="{Binding FormattedOutstanding}" Width="110" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Customer Groups">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <WrapPanel VerticalAlignment="Bottom">
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Group Name *" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="185" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewGroupName, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Description" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="240" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewGroupDescription, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,4">
+                <TextBlock Text="Default Discount %" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="90" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewGroupDiscountText, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <Button Content="+ Create Group" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateGroupCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
+            </WrapPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding CustomerGroups}" SelectedItem="{Binding SelectedGroup}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Group Name" Binding="{Binding Name}" Width="1.3*" />
+              <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="1.8*" />
+              <DataGridTextColumn Header="Default Discount" Binding="{Binding DiscountDisplay}" Width="120" />
+              <DataGridTextColumn Header="Members" Binding="{Binding MemberCount}" Width="85" />
+              <DataGridTextColumn Header="Status" Binding="{Binding StatusDisplay}" Width="90" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="Transaction History">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <TextBlock Text="Select a customer in 'Directory &amp; Profile' to view their unified Sales Orders, Sales Invoices, and Payment timeline."
+                       FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+          </Border>
+          <DataGrid ItemsSource="{Binding CustomerTransactions}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Type" Binding="{Binding DocType}" Width="125" />
+              <DataGridTextColumn Header="Doc #" Binding="{Binding DocNumber}" Width="130" />
+              <DataGridTextColumn Header="Status / Method" Binding="{Binding Status}" Width="140" />
+              <DataGridTextColumn Header="Amount" Binding="{Binding FormattedAmount}" Width="130" />
+              <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="CRM Activities">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Customer *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="175" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding CustomerOptions}" SelectedValue="{Binding ActivityCustomerId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Type" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="115" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding ActivityTypes}" SelectedItem="{Binding ActivityType}" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Priority" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="95" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding ActivityPriorities}" SelectedItem="{Binding ActivityPriority}" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Subject *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="210" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ActivitySubject, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="Details" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="200" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ActivityDescription, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <Button Content="+ Add Activity" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateActivityCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
+              </WrapPanel>
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Status Filter" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="120" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding ActivityStatusFilters}" SelectedItem="{Binding ActivityStatusFilter}" />
+                </StackPanel>
+                <Button Content="Mark Completed" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CompleteActivityCommand}"
+                        IsEnabled="{Binding SelectedActivity, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" VerticalAlignment="Bottom" />
+                <Button Content="Cancel Activity" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding CancelActivityCommand}"
+                        IsEnabled="{Binding SelectedActivity, Converter={StaticResource ObjectNotNullToBoolConverter}}" VerticalAlignment="Bottom" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding CrmActivities}" SelectedItem="{Binding SelectedActivity}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Customer" Binding="{Binding CustomerName}" Width="1.2*" />
+              <DataGridTextColumn Header="Type" Binding="{Binding ActivityType}" Width="95" />
+              <DataGridTextColumn Header="Priority" Binding="{Binding Priority}" Width="80" />
+              <DataGridTextColumn Header="Subject" Binding="{Binding Subject}" Width="1.5*" />
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95" />
+              <DataGridTextColumn Header="Due" Binding="{Binding DueDisplay}" Width="105" />
+              <DataGridTextColumn Header="Created" Binding="{Binding CreatedDisplay}" Width="135" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="Credit &amp; Receivables">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <DockPanel>
+              <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button Content="Export CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportReceivablesCsvClick" Margin="0,0,6,0" />
+                <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
+              </StackPanel>
+              <TextBlock Text="Authoritative customer receivables, credit limits, utilization %, and status (OK / WARNING / EXCEEDED / NO_LIMIT)."
+                         VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+            </DockPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding CustomerReceivables}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Code" Binding="{Binding CodeDisplay}" Width="95" />
+              <DataGridTextColumn Header="Customer" Binding="{Binding CustomerName}" Width="1.5*" />
+              <DataGridTextColumn Header="Group" Binding="{Binding GroupDisplay}" Width="120" />
+              <DataGridTextColumn Header="Inv" Binding="{Binding InvoiceCount}" Width="55" />
+              <DataGridTextColumn Header="Invoiced" Binding="{Binding FormattedInvoiced}" Width="110" />
+              <DataGridTextColumn Header="Paid" Binding="{Binding FormattedPaid}" Width="110" />
+              <DataGridTextColumn Header="Outstanding" Binding="{Binding FormattedOutstanding}" Width="110" />
+              <DataGridTextColumn Header="Credit Limit" Binding="{Binding FormattedLimit}" Width="110" />
+              <DataGridTextColumn Header="Available" Binding="{Binding FormattedAvailable}" Width="110" />
+              <DataGridTextColumn Header="Util %" Binding="{Binding UtilizationDisplay}" Width="75" />
+              <DataGridTextColumn Header="Status" Binding="{Binding CreditStatus}" Width="95" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="Customer Pricing">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Customer *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="180" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding CustomerOptions}" SelectedValue="{Binding PriceCustomerId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Product / SKU *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="220" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding PriceProductId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Pricing Type" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="155" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding PricingTypes}" SelectedItem="{Binding PricingType}" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Fixed Price" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="95" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PriceFixedText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Override unit price (for FIXED_PRICE)" />
+                </StackPanel>
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="Discount %" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="80" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PriceDiscountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Discount % off standard price (for DISCOUNT_PERCENT)" />
+                </StackPanel>
+                <Button Content="+ Save Rule" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateSkuPriceCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom" />
+              </WrapPanel>
+              <WrapPanel VerticalAlignment="Center">
+                <Button Content="Activate" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ActivateSkuPriceCommand}"
+                        IsEnabled="{Binding SelectedSkuPrice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
+                <Button Content="Deactivate" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding DeactivateSkuPriceCommand}"
+                        IsEnabled="{Binding SelectedSkuPrice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,12,0" />
+                <TextBlock Text="Precedence: Explicit SO Price → Active Customer SKU Rule → Active Group Discount → Customer Default Discount → Standard Product Price."
+                           VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding SkuPrices}" SelectedItem="{Binding SelectedSkuPrice}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Customer" Binding="{Binding CustomerName}" Width="1.3*" />
+              <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="105" />
+              <DataGridTextColumn Header="Product" Binding="{Binding ProductName}" Width="1.3*" />
+              <DataGridTextColumn Header="Rule Type" Binding="{Binding PricingType}" Width="135" />
+              <DataGridTextColumn Header="Value" Binding="{Binding ValueDisplay}" Width="115" />
+              <DataGridTextColumn Header="From" Binding="{Binding FromDisplay}" Width="95" />
+              <DataGridTextColumn Header="To" Binding="{Binding ToDisplay}" Width="95" />
+              <DataGridTextColumn Header="Status" Binding="{Binding StatusDisplay}" Width="85" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
   </DockPanel>
 </UserControl>

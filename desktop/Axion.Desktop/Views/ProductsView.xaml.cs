@@ -53,7 +53,7 @@ public partial class ProductsView : UserControl
         }
     }
 
-    private void OnViewDetailsClick(object sender, RoutedEventArgs e)
+    private async void OnViewDetailsClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is not ProductsViewModel vm || vm.SelectedProduct is null)
         {
@@ -63,6 +63,10 @@ public partial class ProductsView : UserControl
         {
             Owner = Window.GetWindow(this)
         };
-        dialog.ShowDialog();
+        if (dialog.ShowDialog() == true && dialog.WasDeleted)
+        {
+            vm.StatusMessage = $"Deleted product {vm.SelectedProduct.Sku}.";
+            await vm.SearchCommand.ExecuteAsync(null);
+        }
     }
 }

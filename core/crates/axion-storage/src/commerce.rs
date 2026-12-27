@@ -499,6 +499,118 @@ pub fn create_purchase_order(
     })
 }
 
+/// Replaces line items on an editable (unreceived DRAFT or APPROVED) Purchase Order
+/// and recalculates exact integer document totals atomically in Rust.
+pub fn update_draft_purchase_order_lines(
+    db: &mut Database,
+    business_id: EntityId,
+    po_id: EntityId,
+    shipping_minor: i64,
+    notes: Option<&str>,
+    lines: &[PoLineInput],
+) -> Result<i64, StorageError> {
+    if lines.is_empty() {
+        return Err(StorageError::Conflict(
+            "Purchase order requires at least one line.".to_owned(),
+        ));
+    }
+    if shipping_minor < 0 {
+        return Err(StorageError::Conflict(
+            "Shipping charge cannot be negative.".to_owned(),
+        ));
+    }
+    for l in lines {
+        if l.ordered_scaled <= 0 {
+            return Err(StorageError::Conflict(
+                "Line ordered quantity must be greater than zero.".to_owned(),
+            ));
+        }
+        if l.unit_cost_minor < 0 {
+            return Err(StorageError::Conflict(
+                "Line unit cost cannot be negative.".to_owned(),
+            ));
+        }
+    }
+
+    db.with_write_tx(|tx| {
+        let row: Option<(String, String, i64)> = tx
+            .query_row(
+                "SELECT po.status, po.currency_code,
+                        COALESCE((SELECT SUM(received_scaled) FROM purchase_order_items WHERE po_id = po.id), 0)
+                 FROM purchase_orders po
+                 WHERE po.id = ?1 AND po.business_id = ?2",
+                params![po_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+        let Some((status, currency_code, received_sum)) = row else {
+            return Err(StorageError::NotFound("Purchase order not found.".to_owned()));
+        };
+        if !matches!(status.as_str(), "DRAFT" | "APPROVED") || received_sum > 0 {
+            return Err(StorageError::Conflict(format!(
+                "Cannot edit purchase order in status '{status}' (received qty: {received_sum})."
+            )));
+        }
+
+        let currency = Currency::from_code(&currency_code)?;
+        let mut line_totals = Vec::with_capacity(lines.len());
+        for l in lines {
+            line_totals.push(calculate_line_totals(
+                l.ordered_scaled,
+                l.unit_cost_minor,
+                l.discount_bps,
+                l.tax_rate_bps,
+                currency,
+                RoundingMode::HalfEven,
+            )?);
+        }
+        let doc_totals = calculate_document_totals(&line_totals, shipping_minor)?;
+        let now = UtcTimestamp::now().epoch_millis();
+
+        tx.execute(
+            "DELETE FROM purchase_order_items WHERE po_id = ?1",
+            [po_id.as_bytes().as_slice()],
+        )?;
+        for (l, t) in lines.iter().zip(line_totals.iter()) {
+            tx.execute(
+                "INSERT INTO purchase_order_items (
+                    id, po_id, product_id, ordered_scaled, received_scaled,
+                    unit_cost_minor, discount_bps, tax_rate_bps, line_tax_minor, line_total_minor
+                 ) VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7, ?8, ?9)",
+                params![
+                    EntityId::new_v7().as_bytes().as_slice(),
+                    po_id.as_bytes().as_slice(),
+                    l.product_id.as_bytes().as_slice(),
+                    l.ordered_scaled,
+                    l.unit_cost_minor,
+                    l.discount_bps,
+                    l.tax_rate_bps,
+                    t.tax_minor,
+                    t.total_minor,
+                ],
+            )?;
+        }
+        tx.execute(
+            "UPDATE purchase_orders
+             SET subtotal_minor = ?1, discount_minor = ?2, tax_minor = ?3,
+                 shipping_minor = ?4, total_minor = ?5,
+                 notes = COALESCE(?6, notes), updated_at = ?7
+             WHERE id = ?8",
+            params![
+                doc_totals.subtotal_minor,
+                doc_totals.discount_minor,
+                doc_totals.tax_minor,
+                doc_totals.shipping_minor,
+                doc_totals.total_minor,
+                notes,
+                now,
+                po_id.as_bytes().as_slice(),
+            ],
+        )?;
+        Ok(doc_totals.total_minor)
+    })
+}
+
 /// Line item summary for a Purchase Order (used for GRN receiving).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PoItemSummary {
@@ -756,11 +868,38 @@ pub fn receive_po_goods_to_warehouse(
             default_warehouse_id_tx(tx, business_id)?
         };
 
-        let supplier_id: Vec<u8> = tx.query_row(
-            "SELECT supplier_id FROM purchase_orders WHERE id = ?1 AND business_id = ?2",
+        if rejected_scaled < 0 {
+            return Err(StorageError::Conflict(
+                "Rejected quantity cannot be negative.".to_owned(),
+            ));
+        }
+
+        let (supplier_id, po_status): (Vec<u8>, String) = tx.query_row(
+            "SELECT supplier_id, status FROM purchase_orders WHERE id = ?1 AND business_id = ?2",
             params![po_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
+        if po_status == "CANCELLED" {
+            return Err(StorageError::Conflict(
+                "Cannot receive goods against a cancelled purchase order.".to_owned(),
+            ));
+        }
+
+        let (ordered_scaled, already_received): (i64, i64) = tx.query_row(
+            "SELECT ordered_scaled, received_scaled FROM purchase_order_items
+             WHERE id = ?1 AND po_id = ?2",
+            params![
+                po_item_id.as_bytes().as_slice(),
+                po_id.as_bytes().as_slice()
+            ],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let remaining_scaled = ordered_scaled.saturating_sub(already_received);
+        if accepted_scaled > remaining_scaled {
+            return Err(StorageError::Conflict(format!(
+                "Cannot receive {accepted_scaled} units: only {remaining_scaled} remaining on this PO line."
+            )));
+        }
         let grn_id = EntityId::new_v7();
         let doc_no = next_doc_number(tx, business_id, "GRN", "GRN")?;
         let now = UtcTimestamp::now().epoch_millis();
@@ -1224,7 +1363,9 @@ pub fn fulfil_sales_order_line_from_warehouse(
     })
 }
 
-/// Issues a sales invoice referencing a sales order (immutable once issued).
+/// Issues a sales invoice referencing a sales order and snapshots its line items
+/// into `sales_invoice_items` atomically so future catalogue or order edits cannot
+/// alter the issued invoice.
 pub fn issue_sales_invoice(
     db: &mut Database,
     business_id: EntityId,
@@ -1235,8 +1376,47 @@ pub fn issue_sales_invoice(
     tax_minor: i64,
 ) -> Result<(EntityId, String), StorageError> {
     let currency = Currency::from_code(currency_code)?;
-    let subtotal = total_minor.saturating_sub(tax_minor).max(0);
+    let fallback_subtotal = total_minor.saturating_sub(tax_minor).max(0);
     db.with_write_tx(|tx| {
+        let (so_customer_id, subtotal, discount, tax, shipping, total) = if let Some(sid) = so_id {
+            tx.query_row(
+                "SELECT customer_id, subtotal_minor, discount_minor, tax_minor, shipping_minor, total_minor
+                 FROM sales_orders WHERE id = ?1 AND business_id = ?2",
+                params![sid.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                |r| {
+                    let cust_bytes: Option<[u8; 16]> = r.get(0)?;
+                    let cust_id = cust_bytes.map(EntityId::from_bytes);
+                    Ok((
+                        cust_id,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, i64>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, i64>(4)?,
+                        r.get::<_, i64>(5)?,
+                    ))
+                },
+            )
+            .optional()?
+            .unwrap_or((
+                None,
+                fallback_subtotal,
+                0,
+                tax_minor.max(0),
+                0,
+                total_minor.max(0),
+            ))
+        } else {
+            (
+                None,
+                fallback_subtotal,
+                0,
+                tax_minor.max(0),
+                0,
+                total_minor.max(0),
+            )
+        };
+        let resolved_customer_id = customer_id.or(so_customer_id);
+
         let id = EntityId::new_v7();
         let doc_no = next_doc_number(tx, business_id, "INV", "INV")?;
         let now = UtcTimestamp::now().epoch_millis();
@@ -1245,20 +1425,83 @@ pub fn issue_sales_invoice(
                 id, business_id, customer_id, so_id, doc_number, status, currency_code,
                 subtotal_minor, discount_minor, tax_minor, shipping_minor, total_minor, paid_minor,
                 invoice_date_ms, created_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, 'ISSUED', ?6, ?7, 0, ?8, 0, ?9, 0, ?10, ?10)",
+             ) VALUES (?1, ?2, ?3, ?4, ?5, 'ISSUED', ?6, ?7, ?8, ?9, ?10, ?11, 0, ?12, ?12)",
             params![
                 id.as_bytes().as_slice(),
                 business_id.as_bytes().as_slice(),
-                customer_id.map(|c| *c.as_bytes()),
+                resolved_customer_id.map(|c| *c.as_bytes()),
                 so_id.map(|s| *s.as_bytes()),
                 doc_no,
                 currency.code(),
                 subtotal,
-                tax_minor.max(0),
-                total_minor.max(0),
+                discount,
+                tax,
+                shipping,
+                total,
                 now,
             ],
         )?;
+
+        if let Some(sid) = so_id {
+            let mut stmt = tx.prepare(
+                "SELECT soi.product_id, p.name, soi.ordered_scaled, soi.unit_price_minor,
+                        soi.discount_bps, soi.tax_rate_bps, soi.line_tax_minor, soi.line_total_minor
+                 FROM sales_order_items soi
+                 INNER JOIN products p ON p.id = soi.product_id
+                 WHERE soi.so_id = ?1
+                 ORDER BY soi.rowid ASC",
+            )?;
+            type SnapshotLine = (Vec<u8>, String, i64, i64, i64, i64, i64, i64);
+            let lines: Vec<SnapshotLine> = stmt
+                .query_map([sid.as_bytes().as_slice()], |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                        r.get(6)?,
+                        r.get(7)?,
+                    ))
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            drop(stmt);
+
+            for (
+                prod_bytes,
+                desc_snap,
+                qty_scaled,
+                unit_price,
+                disc_bps,
+                tax_bps,
+                line_tax,
+                line_total,
+            ) in lines
+            {
+                let item_id = EntityId::new_v7();
+                tx.execute(
+                    "INSERT INTO sales_invoice_items (
+                        id, invoice_id, product_id, description_snap,
+                        quantity_scaled, unit_price_minor, discount_bps,
+                        tax_rate_bps, line_tax_minor, line_total_minor
+                     ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                    params![
+                        item_id.as_bytes().as_slice(),
+                        id.as_bytes().as_slice(),
+                        prod_bytes.as_slice(),
+                        desc_snap,
+                        qty_scaled,
+                        unit_price,
+                        disc_bps,
+                        tax_bps,
+                        line_tax,
+                        line_total,
+                    ],
+                )?;
+            }
+        }
+
         Ok((id, doc_no))
     })
 }

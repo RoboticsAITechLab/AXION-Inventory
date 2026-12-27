@@ -413,8 +413,9 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "create_brand"
         | "create_product"
         | "record_opening_stock" => Some("inventory.create"),
-        "update_category" | "archive_category" | "update_brand" | "archive_brand"
-        | "update_product" | "archive_product" => Some("inventory.edit"),
+        "update_category" | "archive_category" | "restore_category" | "update_brand"
+        | "archive_brand" | "update_product" | "archive_product" | "restore_product"
+        | "delete_product" => Some("inventory.edit"),
         "record_stock_in"
         | "record_stock_out"
         | "record_stock_adjustment"
@@ -428,6 +429,18 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "list_grn_items"
         | "list_requisitions"
         | "list_purchase_invoices"
+        | "get_customer_dashboard_summary"
+        | "list_customer_groups"
+        | "get_customer_profile"
+        | "list_customer_transactions"
+        | "list_customer_receivables"
+        | "list_crm_activities"
+        | "list_customer_sku_prices"
+        | "resolve_customer_product_price"
+        | "get_gst_summary"
+        | "list_supplier_payments"
+        | "list_supplier_payment_allocations"
+        | "list_supplier_payables"
         | "get_supplier_directory_report"
         | "get_purchase_order_summary_report"
         | "get_goods_receipt_history_report"
@@ -444,6 +457,25 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "set_supplier_active"
         | "create_purchase_order"
         | "receive_po_goods"
+        | "receive_po_goods_to_warehouse"
+        | "update_draft_purchase_order"
+        | "record_supplier_payment"
+        | "allocate_supplier_payment"
+        | "reverse_supplier_payment"
+        | "create_customer_group"
+        | "update_customer_group"
+        | "update_customer_profile"
+        | "set_customer_active"
+        | "archive_customer"
+        | "restore_customer"
+        | "create_crm_activity"
+        | "update_crm_activity_status"
+        | "create_customer_sku_price"
+        | "set_customer_sku_price_active"
+        | "post_sales_invoice_to_gl"
+        | "post_sales_payment_to_gl"
+        | "post_purchase_invoice_to_gl"
+        | "post_supplier_payment_to_gl"
         | "create_requisition"
         | "create_purchase_return"
         | "create_purchase_invoice" => Some("procurement.create"),
@@ -459,7 +491,12 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "get_sales_analytics_summary"
         | "list_sales_invoice_payments"
         | "get_sales_order_detail"
+        | "get_sales_invoice_document"
+        | "get_enterprise_sales_insights"
+        | "get_sales_by_product_report"
+        | "get_sales_by_customer_report"
         | "list_sales_returns" => Some("sales.view"),
+        "get_purchase_order_document" => Some("procurement.view"),
         "create_customer"
         | "create_sales_order"
         | "fulfil_sales_order_line"
@@ -527,11 +564,13 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "list_stock_verifications"
         | "list_verification_items" => Some("inventory.view"),
         "create_warehouse"
+        | "update_warehouse"
         | "set_warehouse_active"
         | "set_warehouse_stock"
         | "transfer_warehouse_stock"
         | "create_stock_verification"
-        | "record_verification_count" => Some("inventory.adjust"),
+        | "record_verification_count"
+        | "cancel_stock_verification" => Some("inventory.adjust"),
         "post_stock_verification" => Some("inventory.approve"),
 
         // Part 1 International Business Config

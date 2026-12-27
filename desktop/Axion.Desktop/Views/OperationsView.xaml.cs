@@ -5,6 +5,9 @@ using Axion.Services;
 
 namespace Axion.Desktop.Views;
 
+/// <summary>
+/// Redesigned Warehouse &amp; Operations view with persistent labels, confirmation dialogs, and empty states.
+/// </summary>
 public partial class OperationsView : UserControl
 {
     public OperationsView()
@@ -12,22 +15,37 @@ public partial class OperationsView : UserControl
         InitializeComponent();
     }
 
+    private void OnEditWarehouseClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { CommandParameter: WarehouseDto wh } && DataContext is OperationsViewModel vm)
+        {
+            vm.LoadWarehouseForEdit(wh);
+        }
+    }
+
     private async void OnToggleWarehouseActiveClick(object sender, RoutedEventArgs e)
     {
-        if (DataContext is not OperationsViewModel vm || sender is not Button { CommandParameter: WarehouseDto wh })
+        if (sender is not Button { CommandParameter: WarehouseDto wh } || DataContext is not OperationsViewModel vm)
         {
             return;
         }
-        if (wh.IsActive && wh.IsDefault)
+
+        if (wh.IsDefault)
         {
-            MessageBox.Show("The default MAIN warehouse cannot be deactivated.", "Protected Warehouse", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                "The default MAIN warehouse is protected and cannot be deactivated.",
+                "Protected Warehouse",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
+
         if (wh.IsActive)
         {
             var confirm = MessageBox.Show(
-                $"Deactivate warehouse '{wh.Code} — {wh.Name}'? Historical records remain intact, but it cannot be selected for new transfers.",
-                "Confirm Deactivation",
+                $"Deactivate warehouse '{wh.Code}' ({wh.Name})?\n\n" +
+                "Historical transfers and stock balances remain safe. Inactive warehouses cannot be selected for new allocations, transfers, or counts.",
+                "Confirm Deactivate Warehouse",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
             if (confirm != MessageBoxResult.Yes)
@@ -35,6 +53,7 @@ public partial class OperationsView : UserControl
                 return;
             }
         }
+
         await vm.ToggleWarehouseActiveAsync(wh);
     }
 }

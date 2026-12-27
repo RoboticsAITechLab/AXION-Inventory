@@ -164,7 +164,65 @@
         </Border>
       </TabItem>
 
-      <!-- 5. Appearance & Runtime -->
+      <!-- 5. Documents & Print -->
+      <TabItem Header="Documents &amp; Print">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+          <Border Style="{StaticResource CardStyle}" MaxWidth="760" HorizontalAlignment="Left">
+            <StackPanel>
+              <TextBlock Text="Document &amp; Print Settings" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4" />
+              <TextBlock Text="Business name, address, phone, email, and tax registration ID are configured on the Business Profile tab."
+                         Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,14" />
+
+              <TextBlock Text="Business Logo (PNG / JPG / WebP)" Style="{StaticResource FieldLabelStyle}" />
+              <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="92" />
+                  <ColumnDefinition Width="12" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Width="88" Height="64" CornerRadius="6"
+                        BorderBrush="{DynamicResource BorderBrushSubtle}" BorderThickness="1"
+                        Background="{DynamicResource AppBackgroundBrush}" ClipToBounds="True">
+                  <Image Source="{Binding DocumentLogoPath, Converter={StaticResource SafeImageSourceConverter}}" Stretch="Uniform" Margin="4" />
+                </Border>
+                <TextBox Grid.Column="2" Text="{Binding DocumentLogoPath, UpdateSourceTrigger=PropertyChanged}"
+                         Style="{StaticResource AxionTextBoxStyle}" VerticalAlignment="Center"
+                         ToolTip="Local file path to your company logo image" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                  <Button Content="Browse..." Style="{StaticResource SecondaryButtonStyle}" Click="OnBrowseLogoClick" Margin="0,0,6,0" />
+                  <Button Content="Clear" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ClearDocumentLogoCommand}" />
+                </StackPanel>
+              </Grid>
+
+              <TextBlock Text="Default Page Format" Style="{StaticResource FieldLabelStyle}" />
+              <ComboBox Width="180" HorizontalAlignment="Left" ItemsSource="{Binding DocumentPageFormats}"
+                        SelectedItem="{Binding DocumentPageFormat}" Style="{StaticResource AxionComboBoxStyle}" Margin="0,0,0,12" />
+
+              <TextBlock Text="Invoice / PO Footer Text" Style="{StaticResource FieldLabelStyle}" />
+              <TextBox Text="{Binding DocumentFooter, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                       Margin="0,0,0,12" ToolTip="Ex: Thank you for your business!" />
+
+              <TextBlock Text="Default Notes" Style="{StaticResource FieldLabelStyle}" />
+              <TextBox Text="{Binding DocumentDefaultNotes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                       AcceptsReturn="True" Height="56" VerticalContentAlignment="Top" Padding="8" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+              <TextBlock Text="Bank / Payment Details (Invoices)" Style="{StaticResource FieldLabelStyle}" />
+              <TextBox Text="{Binding DocumentBankDetails, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                       AcceptsReturn="True" Height="62" VerticalContentAlignment="Top" Padding="8" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+              <TextBlock Text="Terms &amp; Conditions" Style="{StaticResource FieldLabelStyle}" />
+              <TextBox Text="{Binding DocumentTermsAndConditions, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}"
+                       AcceptsReturn="True" Height="68" VerticalContentAlignment="Top" Padding="8" TextWrapping="Wrap" Margin="0,0,0,14" />
+
+              <Button Content="Save Document Settings" Style="{StaticResource PrimaryButtonStyle}"
+                      Command="{Binding SaveDocumentSettingsCommand}" HorizontalAlignment="Left" />
+            </StackPanel>
+          </Border>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- 6. Appearance & Runtime -->
       <TabItem Header="Appearance &amp; Runtime">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
           <StackPanel MaxWidth="760" HorizontalAlignment="Left">

@@ -173,4 +173,16 @@ public sealed class AccountingService
             expense_date_ms = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
             idempotency_key = idempotencyKey
         }, ct);
+
+    public Task<CoreResult<GstSummaryDto>> GetGstSummaryAsync(long? fromMs = null, long? toMs = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<GstSummaryDto>(new { op = "get_gst_summary", from_ms = fromMs, to_ms = toMs }, ct);
+
+    public Task<CoreResult<JournalEntryDto>> PostSalesInvoiceToGlAsync(string invoiceId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<JournalEntryDto>(new { op = "post_sales_invoice_to_gl", invoice_id = invoiceId }, ct);
+
+    public Task<CoreResult<JournalEntryDto>> PostPurchaseInvoiceToGlAsync(string purchaseInvoiceId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<JournalEntryDto>(new { op = "post_purchase_invoice_to_gl", purchase_invoice_id = purchaseInvoiceId }, ct);
+
+    public Task<CoreResult<CashFlowStatementDto>> GetCashFlowAsync(long? fromMs = null, long? toMs = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CashFlowStatementDto>(new { op = "get_cash_flow_statement", from_ms = fromMs, to_ms = toMs }, ct);
 }

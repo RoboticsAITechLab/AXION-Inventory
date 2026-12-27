@@ -78,6 +78,26 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "part3_purchase_supplier",
         sql: include_str!("../migrations/0012_part3_purchase_supplier.sql"),
     },
+    Migration {
+        version: 13,
+        name: "supplier_payments",
+        sql: include_str!("../migrations/0013_supplier_payments.sql"),
+    },
+    Migration {
+        version: 14,
+        name: "customer_crm",
+        sql: include_str!("../migrations/0014_customer_crm.sql"),
+    },
+    Migration {
+        version: 15,
+        name: "customer_sku_pricing",
+        sql: include_str!("../migrations/0015_customer_sku_pricing.sql"),
+    },
+    Migration {
+        version: 16,
+        name: "hsn_sac_codes",
+        sql: include_str!("../migrations/0016_hsn_sac_codes.sql"),
+    },
 ];
 
 /// Metadata describing an applied migration row.

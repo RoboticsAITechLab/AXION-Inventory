@@ -28,7 +28,10 @@ public sealed record CategoryDto(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("is_active")] bool IsActive,
     [property: JsonPropertyName("version")] long Version,
-    [property: JsonPropertyName("deleted_at")] long? DeletedAt);
+    [property: JsonPropertyName("deleted_at")] long? DeletedAt)
+{
+    public string StatusLabel => DeletedAt is null && IsActive ? "Active" : "Archived";
+}
 
 /// <summary>
 /// Product brand DTO.

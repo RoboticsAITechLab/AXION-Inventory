@@ -15,9 +15,11 @@ public sealed partial class AccountingViewModel : ObservableObject
     private readonly AccountingService _service;
 
     public ObservableCollection<AccountDto> Accounts { get; } = [];
+    public ObservableCollection<AccountDto> FilteredAccounts { get; } = [];
     public ObservableCollection<AccountDto> ExpenseAccounts { get; } = [];
     public ObservableCollection<AccountingPeriodDto> Periods { get; } = [];
     public ObservableCollection<JournalEntryDto> JournalEntries { get; } = [];
+    public ObservableCollection<JournalEntryDto> FilteredJournalEntries { get; } = [];
     public ObservableCollection<GeneralLedgerRowDto> LedgerRows { get; } = [];
     public ObservableCollection<TrialBalanceRowDto> TrialBalanceRows { get; } = [];
     public ObservableCollection<StatementLineDto> RevenueLines { get; } = [];
@@ -37,9 +39,309 @@ public sealed partial class AccountingViewModel : ObservableObject
 
     [ObservableProperty] private string _valuationSearchText = "";
     [ObservableProperty] private ProductValuationDto? _selectedValuationProduct;
+    [ObservableProperty] private string _accountSearchText = "";
+    [ObservableProperty] private string _journalSearchText = "";
+    [ObservableProperty] private GstSummaryDto? _gstSummary;
+
+    [RelayCommand]
+    private async Task RefreshGstAsync()
+    {
+        var res = await _service.GetGstSummaryAsync();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            GstSummary = res.Data;
+            StatusMessage = $"GST summary loaded — {res.Data.ReconciliationDisplay}.";
+        }
+        else
+        {
+            StatusMessage = res.Error?.Message ?? "Failed to load GST summary.";
+        }
+    }
+
+    public async Task ExportTrialBalancePdfAsync(string path)
+    {
+        try
+        {
+            var isBalanced = string.Equals(TrialBalanceStatus, "BALANCED", StringComparison.OrdinalIgnoreCase);
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateTrialBalancePdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                isBalanced,
+                TrialBalanceTotals,
+                TrialBalanceTotals,
+                TrialBalanceRows.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported Trial Balance PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportGstPdfAsync(string path)
+    {
+        if (GstSummary is null)
+        {
+            await RefreshGstAsync();
+        }
+        if (GstSummary is null)
+        {
+            return;
+        }
+        try
+        {
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateGstSummaryPdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                GstSummary);
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported GST Summary PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportProfitAndLossPdfAsync(string path)
+    {
+        try
+        {
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateProfitAndLossPdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                PnlRevenueDisplay,
+                PnlExpenseDisplay,
+                PnlNetDisplay,
+                RevenueLines.ToList(),
+                ExpenseLines.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported Profit & Loss PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportBalanceSheetPdfAsync(string path)
+    {
+        try
+        {
+            var isBalanced = string.Equals(BalanceSheetStatus, "BALANCED", StringComparison.OrdinalIgnoreCase);
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateBalanceSheetPdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                isBalanced,
+                BsAssetsDisplay,
+                BsLiabilitiesEquityDisplay,
+                AssetLines.ToList(),
+                LiabilityLines.ToList(),
+                EquityLines.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported Balance Sheet PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportArAgingPdfAsync(string path)
+    {
+        try
+        {
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateAgingReportPdf(
+                "AXION Inventory Business",
+                "Accounts Receivable Ageing",
+                ActiveCurrencyContext.CurrencyCode,
+                ArAgingRows.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported AR Ageing PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportApAgingPdfAsync(string path)
+    {
+        try
+        {
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateAgingReportPdf(
+                "AXION Inventory Business",
+                "Accounts Payable Ageing",
+                ActiveCurrencyContext.CurrencyCode,
+                ApAgingRows.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported AP Ageing PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportExpensesPdfAsync(string path)
+    {
+        try
+        {
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateExpensesPdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                Expenses.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported Expenses PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportCashFlowPdfAsync(string path)
+    {
+        try
+        {
+            var cfRes = await _service.GetCashFlowAsync();
+            var inflows = cfRes.IsSuccess && cfRes.Data is not null ? AccountingFormat.Money(cfRes.Data.TotalInflowMinor) : AccountingFormat.Money(0);
+            var outflows = cfRes.IsSuccess && cfRes.Data is not null ? AccountingFormat.Money(cfRes.Data.TotalOutflowMinor) : AccountingFormat.Money(0);
+            var net = cfRes.IsSuccess && cfRes.Data is not null ? AccountingFormat.Money(cfRes.Data.NetCashMovementMinor) : AccountingFormat.Money(0);
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateCashFlowPdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                inflows,
+                outflows,
+                net);
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported Cash Flow PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportGeneralLedgerPdfAsync(string path)
+    {
+        try
+        {
+            var label = SelectedLedgerAccount?.DisplayLabel ?? "Selected Account";
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateGeneralLedgerPdf(
+                "AXION Inventory Business",
+                label,
+                ActiveCurrencyContext.CurrencyCode,
+                LedgerClosingDisplay,
+                LedgerRows.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported General Ledger PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
 
     partial void OnValuationSearchTextChanged(string value) => ApplyValuationFilter();
     partial void OnSelectedValuationProductChanged(ProductValuationDto? value) => ApplyValuationFilter();
+    partial void OnAccountSearchTextChanged(string value) => ApplyAccountFilter();
+    partial void OnJournalSearchTextChanged(string value) => ApplyJournalFilter();
+
+    private void ApplyAccountFilter()
+    {
+        var q = AccountSearchText.Trim();
+        FilteredAccounts.Clear();
+        foreach (var a in Accounts)
+        {
+            if (string.IsNullOrEmpty(q) ||
+                a.Code.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                a.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                a.AccountType.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                FilteredAccounts.Add(a);
+            }
+        }
+    }
+
+    private void ApplyJournalFilter()
+    {
+        var q = JournalSearchText.Trim();
+        FilteredJournalEntries.Clear();
+        foreach (var j in JournalEntries)
+        {
+            if (string.IsNullOrEmpty(q) ||
+                j.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                j.SourceType.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                j.Status.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                (j.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) == true))
+            {
+                FilteredJournalEntries.Add(j);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ResetAccountSearch()
+    {
+        AccountSearchText = "";
+        ApplyAccountFilter();
+    }
+
+    [RelayCommand]
+    private void ResetJournalSearch()
+    {
+        JournalSearchText = "";
+        ApplyJournalFilter();
+    }
+
+    public async Task ExportTrialBalanceCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Code,Account,Type,Debit,Credit");
+            foreach (var r in TrialBalanceRows)
+            {
+                sb.AppendLine(CultureInfo.InvariantCulture, $"{CsvEsc(r.AccountCode)},{CsvEsc(r.AccountName)},{CsvEsc(r.AccountType)},{CsvEsc(r.DebitDisplay)},{CsvEsc(r.CreditDisplay)}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {TrialBalanceRows.Count} trial balance row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportExpensesCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Doc #,Date,Expense Account,Paid Via,Description,Total");
+            foreach (var e in Expenses)
+            {
+                sb.AppendLine(CultureInfo.InvariantCulture, $"{CsvEsc(e.DocNumber)},{CsvEsc(e.DateDisplay)},{CsvEsc(e.ExpenseAccountName)},{CsvEsc(e.PaymentAccountName)},{CsvEsc(e.Description ?? "")},{CsvEsc(e.TotalDisplay)}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {Expenses.Count} expense row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    private static string CsvEsc(string value)
+    {
+        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
+        {
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        }
+        return value;
+    }
 
     private void ApplyValuationFilter()
     {
@@ -195,6 +497,7 @@ public sealed partial class AccountingViewModel : ObservableObject
                 SelectedExpenseAccount ??= ExpenseAccounts.FirstOrDefault();
                 SelectedExpensePaymentAccount ??= Accounts.FirstOrDefault(a => a.Code == "1000");
                 SelectedLedgerAccount = Accounts.FirstOrDefault(a => a.Id == prevLedger) ?? Accounts.FirstOrDefault(a => a.Code == "1000");
+                ApplyAccountFilter();
             }
 
             var jeRes = await jeTask;
@@ -205,6 +508,7 @@ public sealed partial class AccountingViewModel : ObservableObject
                 {
                     JournalEntries.Add(j);
                 }
+                ApplyJournalFilter();
             }
 
             var tbRes = await tbTask;

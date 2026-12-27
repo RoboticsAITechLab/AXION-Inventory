@@ -6,12 +6,15 @@
 //! WAL-aware verified backup/restore primitives.
 
 pub mod accounting;
+pub mod accounting_integration;
 pub mod backup;
 pub mod catalog;
 pub mod commerce;
 pub mod commerce_returns;
 pub mod config;
 pub mod connection;
+pub mod customer_crm;
+pub mod customer_pricing;
 pub mod dataprotection;
 pub mod error;
 pub mod fifo_reports;
@@ -22,6 +25,7 @@ pub mod operations;
 pub mod purchase_reports;
 pub mod sales_analytics;
 pub mod security;
+pub mod supplier_payments;
 pub mod supplier_profile;
 
 pub use accounting::{
@@ -40,6 +44,10 @@ pub use accounting::{
     record_cash_bank_transfer, reverse_journal_entry, seed_default_accounts,
     set_accounting_period_status,
 };
+pub use accounting_integration::{
+    GstSummaryReport, get_gst_summary, post_purchase_invoice_to_gl, post_sales_invoice_to_gl,
+    post_sales_payment_to_gl, post_supplier_payment_to_gl,
+};
 pub use backup::{
     BackupReport, create_verified_backup, restore_verified_backup, verify_backup_file,
 };
@@ -47,9 +55,9 @@ pub use catalog::{
     BrandRecord, BusinessContext, CategoryRecord, CreateProductInput, DEFAULT_UNITS, ProductPage,
     ProductQuery, ProductRecord, ProductSortField, ProductStatusFilter, SortDirection, UnitRecord,
     UpdateProductInput, archive_brand, archive_category, archive_product, create_brand,
-    create_category, create_product, create_unit, ensure_default_business, get_product,
-    list_brands, list_categories, list_products, list_units, update_brand, update_category,
-    update_product,
+    create_category, create_product, create_unit, delete_product, ensure_default_business,
+    get_product, list_brands, list_categories, list_products, list_units, restore_category,
+    restore_product, update_brand, update_category, update_product,
 };
 pub use commerce::{
     CustomerRecord, GrnItemSummary, PoItemSummary, PoLineInput, PurchaseInvoiceSummary,
@@ -60,7 +68,7 @@ pub use commerce::{
     issue_sales_invoice, list_customers, list_grn_items, list_po_items, list_purchase_invoices,
     list_purchase_orders, list_requisitions, list_sales_invoices, list_sales_orders, list_so_items,
     list_suppliers, receive_po_goods, receive_po_goods_to_warehouse, record_sales_invoice_payment,
-    update_requisition_status,
+    update_draft_purchase_order_lines, update_requisition_status,
 };
 pub use commerce_returns::{
     ReturnLineInput, ReturnableFulfilmentLine, SalesReturnDetail, SalesReturnDetailLine,
@@ -75,6 +83,18 @@ pub use config::{
     save_business_profile, save_cloud_configuration, save_regional_settings,
 };
 pub use connection::{Database, DatabaseConfig, SynchronousMode};
+pub use customer_crm::{
+    CrmActivityRecord, CustomerDashboardSummary, CustomerGroupRecord, CustomerProfileRecord,
+    CustomerReceivableRow, CustomerTransactionRow, UpdateCustomerProfileInput, archive_customer,
+    create_crm_activity, create_customer_group, get_customer_dashboard_summary,
+    get_customer_profile, list_crm_activities, list_customer_groups, list_customer_receivables,
+    list_customer_transactions, restore_customer, set_customer_active, update_crm_activity_status,
+    update_customer_group, update_customer_profile,
+};
+pub use customer_pricing::{
+    CustomerSkuPriceRecord, ResolvedCustomerPrice, create_customer_sku_price,
+    list_customer_sku_prices, resolve_customer_product_price, set_customer_sku_price_active,
+};
 pub use dataprotection::{
     BackupManifestRecord, BackupScheduleRecord, DatabaseDiagnosticsReport,
     MaintenanceHistoryRecord, RecoveryHistoryRecord, StorageStatusReport, VerificationReport,
@@ -103,10 +123,11 @@ pub use migrations::{
 };
 pub use operations::{
     StockVerificationItemRecord, StockVerificationSummary, WarehouseRecord, WarehouseStockRow,
-    WarehouseTransferRecord, create_stock_verification, create_warehouse, ensure_default_warehouse,
-    list_stock_verifications, list_verification_items, list_warehouse_stock,
-    list_warehouse_transfers, list_warehouses, post_stock_verification, record_verification_count,
-    set_warehouse_active, set_warehouse_stock_allocation, transfer_warehouse_stock,
+    WarehouseTransferRecord, cancel_stock_verification, create_stock_verification,
+    create_warehouse, ensure_default_warehouse, list_stock_verifications, list_verification_items,
+    list_warehouse_stock, list_warehouse_transfers, list_warehouses, post_stock_verification,
+    record_verification_count, set_warehouse_active, set_warehouse_stock_allocation,
+    transfer_warehouse_stock, update_warehouse,
 };
 pub use purchase_reports::{
     GoodsReceiptReportRow, PurchaseOrderReportRow, PurchasePriceHistoryRow,
@@ -115,8 +136,12 @@ pub use purchase_reports::{
     get_supplier_directory_report, set_supplier_active, transition_purchase_order_status,
 };
 pub use sales_analytics::{
-    SalesAnalyticsSummary, SalesInvoicePaymentRow, SalesOrderDetail, SalesOrderDetailLine,
-    get_sales_analytics_summary, get_sales_order_detail, list_sales_invoice_payments,
+    DocumentLineItemRecord, EnterpriseSalesInsights, PaymentMethodBreakdownRow,
+    PurchaseOrderDocumentRecord, SalesAnalyticsSummary, SalesCustomerReportRow,
+    SalesInvoiceDocumentRecord, SalesInvoicePaymentRow, SalesOrderDetail, SalesOrderDetailLine,
+    SalesProductReportRow, get_enterprise_sales_insights, get_purchase_order_document,
+    get_sales_analytics_summary, get_sales_by_customer_report, get_sales_by_product_report,
+    get_sales_invoice_document, get_sales_order_detail, list_sales_invoice_payments,
 };
 pub use security::{
     ApprovalRequestRecord, LoginSessionResult, PermissionRecord, SecurityEventRecord,
@@ -126,6 +151,12 @@ pub use security::{
     list_approval_requests, list_permissions, list_roles, list_security_events, list_sessions,
     list_users, revoke_session, seed_default_security, set_role_permissions, set_user_active,
     setup_initial_owner, submit_approval_request, validate_session_token, verify_password,
+};
+pub use supplier_payments::{
+    SupplierAllocationInput, SupplierPayableSummary, SupplierPaymentAllocationSummary,
+    SupplierPaymentSummary, allocate_supplier_payment, list_supplier_payables,
+    list_supplier_payment_allocations, list_supplier_payments, record_supplier_payment,
+    reverse_supplier_payment,
 };
 pub use supplier_profile::{
     SupplierProductInput, SupplierProductRecord, SupplierProfile, SupplierProfileInput,

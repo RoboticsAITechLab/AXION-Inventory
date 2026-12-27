@@ -126,7 +126,9 @@
         <!-- Pricing & Inventory -->
         <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14">
           <StackPanel>
-            <TextBlock Text="Pricing &amp; Reorder Threshold" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,12" />
+            <TextBlock Text="Pricing &amp; Reorder Threshold" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,4" />
+            <TextBlock Text="Negative prices are rejected. Enter 0.00 only for free, sample, or promotional products."
+                       Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,12" />
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -159,17 +161,51 @@
 
         <!-- Optional Product Image -->
         <Border Style="{StaticResource CardStyle}">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <Button Content="Select Image..." Style="{StaticResource SecondaryButtonStyle}" Click="OnBrowseImageClick" Margin="0,0,8,0" />
-              <Button Content="Remove" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding RemoveImageCommand}" />
-            </StackPanel>
-            <StackPanel VerticalAlignment="Center">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="108" />
+              <ColumnDefinition Width="16" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0"
+                    Width="104"
+                    Height="104"
+                    CornerRadius="8"
+                    BorderBrush="{DynamicResource BorderBrushSubtle}"
+                    BorderThickness="1"
+                    Background="{DynamicResource AppBackgroundBrush}"
+                    ClipToBounds="True">
+              <Grid>
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Visibility="{Binding ShowImagePlaceholder, Converter={StaticResource BooleanToVisibilityConverter}}">
+                  <TextBlock Text="No Image" FontSize="12" FontWeight="Medium"
+                             Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" />
+                  <TextBlock Text="PNG / JPG / WebP" FontSize="10"
+                             Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                </StackPanel>
+                <Image Source="{Binding ImagePreviewPath, Converter={StaticResource SafeImageSourceConverter}}"
+                       Stretch="UniformToFill"
+                       Visibility="{Binding HasImagePreview, Converter={StaticResource BooleanToVisibilityConverter}}" />
+              </Grid>
+            </Border>
+
+            <StackPanel Grid.Column="2" VerticalAlignment="Center">
               <TextBlock Text="Product Image (Optional)" Style="{StaticResource SectionTitleStyle}" />
               <TextBlock Text="{Binding ImageRef, TargetNullValue='No image selected. Supported: PNG, JPG, WebP (max 2 MB).'}"
-                         Style="{StaticResource CaptionTextStyle}" Margin="0,3,0,0" />
+                         Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,4,0,0" />
+              <TextBlock Text="{Binding ImageMissingWarning}"
+                         Foreground="{DynamicResource DangerBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"
+                         Visibility="{Binding ImageMissingWarning, Converter={StaticResource StringNotEmptyToVisibilityConverter}}" />
             </StackPanel>
-          </DockPanel>
+
+            <StackPanel Grid.Column="3" Orientation="Vertical" VerticalAlignment="Center" Margin="12,0,0,0">
+              <Button Content="Select / Replace..." Style="{StaticResource SecondaryButtonStyle}" Click="OnBrowseImageClick" Margin="0,0,0,8" MinWidth="128" />
+              <Button Content="Remove Image" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding RemoveImageCommand}" MinWidth="128"
+                      Visibility="{Binding ImageRef, Converter={StaticResource StringNotEmptyToVisibilityConverter}}" />
+            </StackPanel>
+          </Grid>
         </Border>
       </StackPanel>
     </ScrollViewer>

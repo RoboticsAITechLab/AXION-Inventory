@@ -30,6 +30,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     public string[] MeasurementSystems { get; } = ["IMPERIAL", "METRIC"];
     public string[] TaxRegions { get; } = ["US", "CA", "EU", "IN", "CUSTOM"];
     public string[] OperatingModes { get; } = ["DESKTOP_ONLY", "CLOUD_READY"];
+    public string[] DocumentPageFormats { get; } = ["A4", "Letter"];
+
+    // Document & Print Settings (persisted via UiSettingsService)
+    [ObservableProperty] private string _documentPageFormat = "A4";
+    [ObservableProperty] private string _documentLogoPath = "";
+    [ObservableProperty] private string _documentFooter = "";
+    [ObservableProperty] private string _documentDefaultNotes = "";
+    [ObservableProperty] private string _documentBankDetails = "";
+    [ObservableProperty] private string _documentTermsAndConditions = "";
 
     [ObservableProperty] private string _selectedTheme;
     [ObservableProperty] private CoreRuntimeStatus _runtimeStatus;
@@ -82,7 +91,40 @@ public sealed partial class SettingsViewModel : ObservableObject
         _config = config;
         _selectedTheme = ThemeManager.CurrentTheme;
         _runtimeStatus = CoreRuntimeInfo.CheckRuntime();
+        LoadDocumentSettings();
         _ = LoadConfigurationAsync();
+    }
+
+    private void LoadDocumentSettings()
+    {
+        var ui = UiSettingsService.Load();
+        DocumentPageFormat = string.Equals(ui.DocumentPageFormat, "Letter", StringComparison.OrdinalIgnoreCase) ? "Letter" : "A4";
+        DocumentLogoPath = ui.DocumentLogoPath ?? "";
+        DocumentFooter = ui.DocumentFooter ?? "";
+        DocumentDefaultNotes = ui.DocumentDefaultNotes ?? "";
+        DocumentBankDetails = ui.DocumentBankDetails ?? "";
+        DocumentTermsAndConditions = ui.DocumentTermsAndConditions ?? "";
+    }
+
+    [RelayCommand]
+    private void SaveDocumentSettings()
+    {
+        var ui = UiSettingsService.Load();
+        ui.DocumentPageFormat = string.Equals(DocumentPageFormat, "Letter", StringComparison.OrdinalIgnoreCase) ? "Letter" : "A4";
+        ui.DocumentLogoPath = NullIfEmpty(DocumentLogoPath);
+        ui.DocumentFooter = NullIfEmpty(DocumentFooter);
+        ui.DocumentDefaultNotes = NullIfEmpty(DocumentDefaultNotes);
+        ui.DocumentBankDetails = NullIfEmpty(DocumentBankDetails);
+        ui.DocumentTermsAndConditions = NullIfEmpty(DocumentTermsAndConditions);
+        UiSettingsService.Save(ui);
+        ConfigStatus = $"Document & print settings saved ({ui.DocumentPageFormat}).";
+    }
+
+    [RelayCommand]
+    private void ClearDocumentLogo()
+    {
+        DocumentLogoPath = "";
+        ConfigStatus = "Logo cleared. Click 'Save Document Settings' to persist.";
     }
 
     partial void OnSelectedThemeChanged(string value)

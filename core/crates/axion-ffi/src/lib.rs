@@ -8,10 +8,13 @@
 //! - Every `unsafe` block/attribute is minimal and carries a `# Safety` justification.
 
 mod accounting;
+mod accounting_integration;
 mod config;
+mod customer_crm;
 mod dataprotection;
 mod operations;
 mod security;
+mod supplier_payments;
 
 use axion_domain::EntityId;
 use axion_storage::{
@@ -27,15 +30,16 @@ use axion_storage::{
     create_customer, create_multiline_sales_return, create_product, create_purchase_invoice,
     create_purchase_order, create_purchase_return, create_requisition, create_sales_order,
     create_sales_return_for_fulfilment, create_supplier, create_unit, create_verified_backup,
-    ensure_default_business, fulfil_sales_order_line, get_inventory_overview, get_product,
-    get_product_stock_detail, get_sales_return_detail, issue_sales_invoice, list_brands,
-    list_categories, list_customers, list_grn_items, list_inventory, list_po_items, list_products,
-    list_purchase_invoices, list_purchase_orders, list_requisitions, list_returnable_fulfilments,
-    list_sales_invoices, list_sales_orders, list_sales_returns, list_so_items,
-    list_stock_movements, list_suppliers, list_units, receive_po_goods, reconcile_inventory,
-    record_damaged_goods, record_expired_goods, record_opening_stock, record_sales_invoice_payment,
-    record_stock_adjustment, record_stock_in, record_stock_out, run_migrations, update_brand,
-    update_category, update_product, update_requisition_status, verify_backup_file,
+    delete_product, ensure_default_business, fulfil_sales_order_line, get_inventory_overview,
+    get_product, get_product_stock_detail, get_sales_return_detail, issue_sales_invoice,
+    list_brands, list_categories, list_customers, list_grn_items, list_inventory, list_po_items,
+    list_products, list_purchase_invoices, list_purchase_orders, list_requisitions,
+    list_returnable_fulfilments, list_sales_invoices, list_sales_orders, list_sales_returns,
+    list_so_items, list_stock_movements, list_suppliers, list_units, receive_po_goods,
+    reconcile_inventory, record_damaged_goods, record_expired_goods, record_opening_stock,
+    record_sales_invoice_payment, record_stock_adjustment, record_stock_in, record_stock_out,
+    restore_category, restore_product, run_migrations, update_brand, update_category,
+    update_product, update_requisition_status, verify_backup_file,
 };
 use serde::{Deserialize, Serialize};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -103,6 +107,9 @@ enum Command {
     ArchiveCategory {
         id: String,
     },
+    RestoreCategory {
+        id: String,
+    },
     ListBrands {
         #[serde(default)]
         include_archived: bool,
@@ -167,6 +174,12 @@ enum Command {
         reorder_level_scaled: i64,
     },
     ArchiveProduct {
+        id: String,
+    },
+    RestoreProduct {
+        id: String,
+    },
+    DeleteProduct {
         id: String,
     },
     GetInventoryOverview,
@@ -516,6 +529,24 @@ enum Command {
     },
     GetSalesOrderDetail {
         so_id: String,
+    },
+    GetSalesInvoiceDocument {
+        invoice_id: String,
+    },
+    GetPurchaseOrderDocument {
+        po_id: String,
+    },
+    GetEnterpriseSalesInsights {
+        from_ms: i64,
+        to_ms: i64,
+    },
+    GetSalesByProductReport {
+        from_ms: i64,
+        to_ms: i64,
+    },
+    GetSalesByCustomerReport {
+        from_ms: i64,
+        to_ms: i64,
     },
     CreateSalesReturn {
         product_id: String,
@@ -1481,6 +1512,25 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
     {
         return result;
     }
+    if let Some(result) =
+        customer_crm::try_dispatch_customer_crm(&mut state.db, state.business.id, req_json)
+    {
+        return result;
+    }
+    if let Some(result) = supplier_payments::try_dispatch_supplier_payments(
+        &mut state.db,
+        state.business.id,
+        req_json,
+    ) {
+        return result;
+    }
+    if let Some(result) = accounting_integration::try_dispatch_accounting_integration(
+        &mut state.db,
+        state.business.id,
+        req_json,
+    ) {
+        return result;
+    }
     if let Some(result) = accounting::try_dispatch_accounting(
         &mut state.db,
         state.business.id,
@@ -1547,6 +1597,16 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 Err(e) => return e,
             };
             match archive_category(&mut state.db, bid, cid) {
+                Ok(()) => ok_json(true),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::RestoreCategory { id } => {
+            let cid = match parse_id(&id, "id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match restore_category(&mut state.db, bid, cid) {
                 Ok(()) => ok_json(true),
                 Err(e) => map_storage_err(e),
             }
@@ -1749,6 +1809,26 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 Err(e) => return e,
             };
             match archive_product(&mut state.db, bid, pid) {
+                Ok(()) => ok_json(true),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::RestoreProduct { id } => {
+            let pid = match parse_id(&id, "id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match restore_product(&mut state.db, bid, pid) {
+                Ok(p) => ok_json(ProductDto::from(p)),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::DeleteProduct { id } => {
+            let pid = match parse_id(&id, "id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match delete_product(&mut state.db, bid, pid) {
                 Ok(()) => ok_json(true),
                 Err(e) => map_storage_err(e),
             }
@@ -2866,6 +2946,296 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                             amount_minor: r.amount_minor,
                             external_ref: r.external_ref,
                             created_at_ms: r.created_at_ms,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetSalesInvoiceDocument { invoice_id } => {
+            #[derive(Serialize)]
+            struct DocLineDto {
+                product_name: String,
+                sku: String,
+                unit_code: String,
+                quantity_scaled: i64,
+                unit_price_minor: i64,
+                discount_bps: i64,
+                tax_rate_bps: i64,
+                line_tax_minor: i64,
+                line_total_minor: i64,
+            }
+            #[derive(Serialize)]
+            struct InvDocDto {
+                id: String,
+                doc_number: String,
+                status: String,
+                currency_code: String,
+                subtotal_minor: i64,
+                discount_minor: i64,
+                tax_minor: i64,
+                shipping_minor: i64,
+                total_minor: i64,
+                paid_minor: i64,
+                invoice_date_ms: i64,
+                due_date_ms: Option<i64>,
+                customer_name: Option<String>,
+                customer_address: Option<String>,
+                customer_phone: Option<String>,
+                customer_email: Option<String>,
+                customer_tax_id: Option<String>,
+                notes: Option<String>,
+                items: Vec<DocLineDto>,
+            }
+            let iid = match parse_id(&invoice_id, "invoice_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match axion_storage::get_sales_invoice_document(&state.db, bid, iid) {
+                Ok(d) => ok_json(InvDocDto {
+                    id: d.id,
+                    doc_number: d.doc_number,
+                    status: d.status,
+                    currency_code: d.currency_code,
+                    subtotal_minor: d.subtotal_minor,
+                    discount_minor: d.discount_minor,
+                    tax_minor: d.tax_minor,
+                    shipping_minor: d.shipping_minor,
+                    total_minor: d.total_minor,
+                    paid_minor: d.paid_minor,
+                    invoice_date_ms: d.invoice_date_ms,
+                    due_date_ms: d.due_date_ms,
+                    customer_name: d.customer_name,
+                    customer_address: d.customer_address,
+                    customer_phone: d.customer_phone,
+                    customer_email: d.customer_email,
+                    customer_tax_id: d.customer_tax_id,
+                    notes: d.notes,
+                    items: d
+                        .items
+                        .into_iter()
+                        .map(|l| DocLineDto {
+                            product_name: l.product_name,
+                            sku: l.sku,
+                            unit_code: l.unit_code,
+                            quantity_scaled: l.quantity_scaled,
+                            unit_price_minor: l.unit_price_minor,
+                            discount_bps: l.discount_bps,
+                            tax_rate_bps: l.tax_rate_bps,
+                            line_tax_minor: l.line_tax_minor,
+                            line_total_minor: l.line_total_minor,
+                        })
+                        .collect(),
+                }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetPurchaseOrderDocument { po_id } => {
+            #[derive(Serialize)]
+            struct DocLineDto {
+                product_name: String,
+                sku: String,
+                unit_code: String,
+                quantity_scaled: i64,
+                unit_price_minor: i64,
+                discount_bps: i64,
+                tax_rate_bps: i64,
+                line_tax_minor: i64,
+                line_total_minor: i64,
+            }
+            #[derive(Serialize)]
+            struct PoDocDto {
+                id: String,
+                doc_number: String,
+                status: String,
+                currency_code: String,
+                subtotal_minor: i64,
+                discount_minor: i64,
+                tax_minor: i64,
+                shipping_minor: i64,
+                total_minor: i64,
+                order_date_ms: i64,
+                expected_date_ms: Option<i64>,
+                supplier_name: String,
+                supplier_address: Option<String>,
+                supplier_phone: Option<String>,
+                supplier_email: Option<String>,
+                supplier_tax_id: Option<String>,
+                notes: Option<String>,
+                items: Vec<DocLineDto>,
+            }
+            let pid = match parse_id(&po_id, "po_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match axion_storage::get_purchase_order_document(&state.db, bid, pid) {
+                Ok(d) => ok_json(PoDocDto {
+                    id: d.id,
+                    doc_number: d.doc_number,
+                    status: d.status,
+                    currency_code: d.currency_code,
+                    subtotal_minor: d.subtotal_minor,
+                    discount_minor: d.discount_minor,
+                    tax_minor: d.tax_minor,
+                    shipping_minor: d.shipping_minor,
+                    total_minor: d.total_minor,
+                    order_date_ms: d.order_date_ms,
+                    expected_date_ms: d.expected_date_ms,
+                    supplier_name: d.supplier_name,
+                    supplier_address: d.supplier_address,
+                    supplier_phone: d.supplier_phone,
+                    supplier_email: d.supplier_email,
+                    supplier_tax_id: d.supplier_tax_id,
+                    notes: d.notes,
+                    items: d
+                        .items
+                        .into_iter()
+                        .map(|l| DocLineDto {
+                            product_name: l.product_name,
+                            sku: l.sku,
+                            unit_code: l.unit_code,
+                            quantity_scaled: l.quantity_scaled,
+                            unit_price_minor: l.unit_price_minor,
+                            discount_bps: l.discount_bps,
+                            tax_rate_bps: l.tax_rate_bps,
+                            line_tax_minor: l.line_tax_minor,
+                            line_total_minor: l.line_total_minor,
+                        })
+                        .collect(),
+                }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetEnterpriseSalesInsights { from_ms, to_ms } => {
+            #[derive(Serialize)]
+            struct ProdRowDto {
+                sku: String,
+                product_name: String,
+                qty_sold_scaled: i64,
+                revenue_minor: i64,
+                tax_minor: i64,
+                invoice_count: i64,
+            }
+            #[derive(Serialize)]
+            struct CustRowDto {
+                customer_name: String,
+                invoice_count: i64,
+                total_invoiced_minor: i64,
+                total_paid_minor: i64,
+                outstanding_minor: i64,
+            }
+            #[derive(Serialize)]
+            struct PmRowDto {
+                method: String,
+                payment_count: i64,
+                total_minor: i64,
+            }
+            #[derive(Serialize)]
+            struct InsightsDto {
+                gross_sales_minor: i64,
+                total_discount_minor: i64,
+                total_tax_minor: i64,
+                total_shipping_minor: i64,
+                total_invoiced_minor: i64,
+                total_refunded_minor: i64,
+                net_sales_minor: i64,
+                invoice_count: i64,
+                average_order_value_minor: i64,
+                top_products: Vec<ProdRowDto>,
+                top_customers: Vec<CustRowDto>,
+                payment_methods: Vec<PmRowDto>,
+            }
+            match axion_storage::get_enterprise_sales_insights(&state.db, bid, from_ms, to_ms) {
+                Ok(d) => ok_json(InsightsDto {
+                    gross_sales_minor: d.gross_sales_minor,
+                    total_discount_minor: d.total_discount_minor,
+                    total_tax_minor: d.total_tax_minor,
+                    total_shipping_minor: d.total_shipping_minor,
+                    total_invoiced_minor: d.total_invoiced_minor,
+                    total_refunded_minor: d.total_refunded_minor,
+                    net_sales_minor: d.net_sales_minor,
+                    invoice_count: d.invoice_count,
+                    average_order_value_minor: d.average_order_value_minor,
+                    top_products: d
+                        .top_products
+                        .into_iter()
+                        .map(|p| ProdRowDto {
+                            sku: p.sku,
+                            product_name: p.product_name,
+                            qty_sold_scaled: p.qty_sold_scaled,
+                            revenue_minor: p.revenue_minor,
+                            tax_minor: p.tax_minor,
+                            invoice_count: p.invoice_count,
+                        })
+                        .collect(),
+                    top_customers: d
+                        .top_customers
+                        .into_iter()
+                        .map(|c| CustRowDto {
+                            customer_name: c.customer_name,
+                            invoice_count: c.invoice_count,
+                            total_invoiced_minor: c.total_invoiced_minor,
+                            total_paid_minor: c.total_paid_minor,
+                            outstanding_minor: c.outstanding_minor,
+                        })
+                        .collect(),
+                    payment_methods: d
+                        .payment_methods
+                        .into_iter()
+                        .map(|m| PmRowDto {
+                            method: m.method,
+                            payment_count: m.payment_count,
+                            total_minor: m.total_minor,
+                        })
+                        .collect(),
+                }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetSalesByProductReport { from_ms, to_ms } => {
+            #[derive(Serialize)]
+            struct ProdRowDto {
+                sku: String,
+                product_name: String,
+                qty_sold_scaled: i64,
+                revenue_minor: i64,
+                tax_minor: i64,
+                invoice_count: i64,
+            }
+            match axion_storage::get_sales_by_product_report(&state.db, bid, from_ms, to_ms) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|p| ProdRowDto {
+                            sku: p.sku,
+                            product_name: p.product_name,
+                            qty_sold_scaled: p.qty_sold_scaled,
+                            revenue_minor: p.revenue_minor,
+                            tax_minor: p.tax_minor,
+                            invoice_count: p.invoice_count,
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetSalesByCustomerReport { from_ms, to_ms } => {
+            #[derive(Serialize)]
+            struct CustRowDto {
+                customer_name: String,
+                invoice_count: i64,
+                total_invoiced_minor: i64,
+                total_paid_minor: i64,
+                outstanding_minor: i64,
+            }
+            match axion_storage::get_sales_by_customer_report(&state.db, bid, from_ms, to_ms) {
+                Ok(v) => ok_json(
+                    v.into_iter()
+                        .map(|c| CustRowDto {
+                            customer_name: c.customer_name,
+                            invoice_count: c.invoice_count,
+                            total_invoiced_minor: c.total_invoiced_minor,
+                            total_paid_minor: c.total_paid_minor,
+                            outstanding_minor: c.outstanding_minor,
                         })
                         .collect::<Vec<_>>(),
                 ),

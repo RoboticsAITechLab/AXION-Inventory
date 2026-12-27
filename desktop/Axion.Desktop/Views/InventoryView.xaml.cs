@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Axion.Desktop.ViewModels;
+using Microsoft.Win32;
 
 namespace Axion.Desktop.Views;
 
@@ -57,4 +58,34 @@ public partial class InventoryView : UserControl
     private void OnAdjustClick(object sender, RoutedEventArgs e) => OpenMovement(StockMovementAction.Adjustment);
     private void OnDamagedClick(object sender, RoutedEventArgs e) => OpenMovement(StockMovementAction.Damaged);
     private void OnExpiredClick(object sender, RoutedEventArgs e) => OpenMovement(StockMovementAction.Expired);
+
+    private async void OnExportStockCsvClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not InventoryViewModel vm) { return; }
+        var dlg = new SaveFileDialog
+        {
+            Title = "Export Stock Levels CSV",
+            Filter = "CSV File (*.csv)|*.csv",
+            FileName = $"stock-levels-{DateTime.Now:yyyyMMdd}.csv"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            await vm.ExportStockLevelsCsvAsync(dlg.FileName);
+        }
+    }
+
+    private async void OnExportMovementsCsvClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not InventoryViewModel vm) { return; }
+        var dlg = new SaveFileDialog
+        {
+            Title = "Export Stock Movements CSV",
+            Filter = "CSV File (*.csv)|*.csv",
+            FileName = $"stock-movements-{DateTime.Now:yyyyMMdd}.csv"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            await vm.ExportMovementsCsvAsync(dlg.FileName);
+        }
+    }
 }

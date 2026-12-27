@@ -356,6 +356,20 @@ public sealed partial class SuppliersViewModel : ObservableObject
     private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     [RelayCommand]
+    private async Task ResetSearchAsync()
+    {
+        SearchText = string.Empty;
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task ResetCatalogueSearchAsync()
+    {
+        CatalogueSearchText = string.Empty;
+        await RefreshCatalogueAsync();
+    }
+
+    [RelayCommand]
     private async Task ArchiveSelectedAsync()
     {
         if (SelectedSupplier is null)
@@ -423,8 +437,60 @@ public sealed partial class CustomersViewModel : ObservableObject
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string? _statusMessage;
 
+    // Batch 07 CRM extended profile & dashboard state (strictly additive)
+    [ObservableProperty] private string? _editingCustomerId;
+    [ObservableProperty] private CustomerDto? _selectedCustomer;
+    [ObservableProperty] private CustomerDashboardDto? _dashboard;
+    [ObservableProperty] private string _email = string.Empty;
+    [ObservableProperty] private string _taxIdentifier = string.Empty;
+    [ObservableProperty] private string _creditLimitText = "0.00";
+    [ObservableProperty] private string? _selectedGroupId;
+    [ObservableProperty] private string _companyName = string.Empty;
+    [ObservableProperty] private string _contactPerson = string.Empty;
+    [ObservableProperty] private string _billingAddress = string.Empty;
+    [ObservableProperty] private string _shippingAddress = string.Empty;
+    [ObservableProperty] private string _paymentTermsText = "0";
+    [ObservableProperty] private string _preferredCurrency = ActiveCurrencyContext.CurrencyCode;
+    [ObservableProperty] private string _discountPercentText = "0";
+    [ObservableProperty] private string _notes = string.Empty;
+
+    // Customer Groups state
+    [ObservableProperty] private string _newGroupName = string.Empty;
+    [ObservableProperty] private string _newGroupDescription = string.Empty;
+    [ObservableProperty] private string _newGroupDiscountText = "0";
+    [ObservableProperty] private CustomerGroupDto? _selectedGroup;
+
+    // CRM Activities state
+    [ObservableProperty] private string? _activityCustomerId;
+    [ObservableProperty] private string _activityType = "FOLLOW_UP";
+    [ObservableProperty] private string _activityPriority = "MEDIUM";
+    [ObservableProperty] private string _activitySubject = string.Empty;
+    [ObservableProperty] private string _activityDescription = string.Empty;
+    [ObservableProperty] private string _activityStatusFilter = "ALL";
+    [ObservableProperty] private CrmActivityDto? _selectedActivity;
+
+    // Batch 07 Gap Closure: Customer SKU Pricing Matrix state
+    [ObservableProperty] private string? _priceCustomerId;
+    [ObservableProperty] private string? _priceProductId;
+    [ObservableProperty] private string _pricingType = "FIXED_PRICE";
+    [ObservableProperty] private string _priceFixedText = "0.00";
+    [ObservableProperty] private string _priceDiscountText = "0";
+    [ObservableProperty] private CustomerSkuPriceDto? _selectedSkuPrice;
+
     public ObservableCollection<CustomerDto> Customers { get; } = [];
+    public ObservableCollection<CustomerGroupDto> CustomerGroups { get; } = [];
+    public ObservableCollection<CustomerTransactionDto> CustomerTransactions { get; } = [];
+    public ObservableCollection<CustomerReceivableDto> CustomerReceivables { get; } = [];
+    public ObservableCollection<CrmActivityDto> CrmActivities { get; } = [];
+    public ObservableCollection<CustomerSkuPriceDto> SkuPrices { get; } = [];
+    public ObservableCollection<LookupOption> CustomerOptions { get; } = [];
+    public ObservableCollection<LookupOption> ProductOptions { get; } = [];
+
     public IReadOnlyList<string> CustomerTypes { get; } = ["INDIVIDUAL", "BUSINESS"];
+    public IReadOnlyList<string> PricingTypes { get; } = ["FIXED_PRICE", "DISCOUNT_PERCENT"];
+    public IReadOnlyList<string> ActivityTypes { get; } = ["NOTE", "CALL", "MEETING", "TASK", "FOLLOW_UP"];
+    public IReadOnlyList<string> ActivityPriorities { get; } = ["LOW", "MEDIUM", "HIGH"];
+    public IReadOnlyList<string> ActivityStatusFilters { get; } = ["ALL", "OPEN", "COMPLETED", "CANCELLED"];
 
     public CustomersViewModel(CommerceService commerce) => _commerce = commerce;
 
@@ -438,12 +504,85 @@ public sealed partial class CustomersViewModel : ObservableObject
         await RefreshAsync();
     }
 
+    partial void OnSelectedCustomerChanged(CustomerDto? value)
+    {
+        CustomerTransactions.Clear();
+        if (value is null)
+        {
+            return;
+        }
+        ActivityCustomerId = value.Id;
+        _ = LoadCustomerDetailAsync(value.Id);
+    }
+
+    partial void OnActivityStatusFilterChanged(string value) => _ = RefreshActivitiesAsync();
+
+    private async Task LoadCustomerDetailAsync(string customerId)
+    {
+        var pRes = await _commerce.GetCustomerProfileAsync(customerId);
+        if (pRes.IsSuccess && pRes.Data is { } p)
+        {
+            EditingCustomerId = p.Id;
+            NewCode = p.CustomerCode ?? string.Empty;
+            NewType = p.CustomerType;
+            NewName = p.Name;
+            NewPhone = p.Phone ?? string.Empty;
+            Email = p.Email ?? string.Empty;
+            TaxIdentifier = p.TaxIdentifier ?? string.Empty;
+            CreditLimitText = (p.CreditLimitMinor / 100.0m).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+            SelectedGroupId = p.GroupId;
+            CompanyName = p.CompanyName ?? string.Empty;
+            ContactPerson = p.ContactPerson ?? string.Empty;
+            BillingAddress = p.BillingAddress ?? string.Empty;
+            ShippingAddress = p.ShippingAddress ?? string.Empty;
+            PaymentTermsText = p.PaymentTermsDays.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            PreferredCurrency = p.PreferredCurrency ?? ActiveCurrencyContext.CurrencyCode;
+            DiscountPercentText = (p.DefaultDiscountBps / 100.0m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            Notes = p.Notes ?? string.Empty;
+        }
+
+        var txRes = await _commerce.ListCustomerTransactionsAsync(customerId);
+        CustomerTransactions.Clear();
+        if (txRes.IsSuccess && txRes.Data is not null)
+        {
+            foreach (var tx in txRes.Data)
+            {
+                CustomerTransactions.Add(tx);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void NewProfile()
+    {
+        EditingCustomerId = null;
+        SelectedCustomer = null;
+        NewCode = NewName = NewPhone = Email = TaxIdentifier = string.Empty;
+        CompanyName = ContactPerson = BillingAddress = ShippingAddress = Notes = string.Empty;
+        NewType = "INDIVIDUAL";
+        CreditLimitText = "0.00";
+        PaymentTermsText = "0";
+        DiscountPercentText = "0";
+        PreferredCurrency = ActiveCurrencyContext.CurrencyCode;
+        SelectedGroupId = null;
+        ErrorMessage = null;
+        StatusMessage = "Ready to create a new customer.";
+    }
+
+    [RelayCommand]
+    private async Task ResetSearchAsync()
+    {
+        SearchText = string.Empty;
+        await RefreshAsync();
+    }
+
     [RelayCommand]
     private async Task RefreshAsync()
     {
         ErrorMessage = null;
         var res = await _commerce.ListCustomersAsync(string.IsNullOrWhiteSpace(SearchText) ? null : SearchText);
         Customers.Clear();
+        CustomerOptions.Clear();
         if (!res.IsSuccess || res.Data is null)
         {
             ErrorMessage = res.Error?.Message;
@@ -452,6 +591,73 @@ public sealed partial class CustomersViewModel : ObservableObject
         foreach (var c in res.Data)
         {
             Customers.Add(c);
+            CustomerOptions.Add(new LookupOption(c.Id, c.Name));
+        }
+        ActivityCustomerId ??= CustomerOptions.FirstOrDefault()?.Id;
+        PriceCustomerId ??= CustomerOptions.FirstOrDefault()?.Id;
+
+        var prodRes = await _commerce.ListActiveProductsPageAsync();
+        ProductOptions.Clear();
+        if (prodRes.IsSuccess && prodRes.Data is not null)
+        {
+            foreach (var p in prodRes.Data.Items)
+            {
+                ProductOptions.Add(new LookupOption(p.Id, $"{p.Sku} — {p.Name}"));
+            }
+            PriceProductId ??= ProductOptions.FirstOrDefault()?.Id;
+        }
+
+        var priceRes = await _commerce.ListCustomerSkuPricesAsync(null, true);
+        SkuPrices.Clear();
+        if (priceRes.IsSuccess && priceRes.Data is not null)
+        {
+            foreach (var sp in priceRes.Data)
+            {
+                SkuPrices.Add(sp);
+            }
+        }
+
+        var dashRes = await _commerce.GetCustomerDashboardSummaryAsync();
+        if (dashRes.IsSuccess && dashRes.Data is not null)
+        {
+            Dashboard = dashRes.Data;
+        }
+
+        var grpRes = await _commerce.ListCustomerGroupsAsync();
+        CustomerGroups.Clear();
+        if (grpRes.IsSuccess && grpRes.Data is not null)
+        {
+            foreach (var g in grpRes.Data)
+            {
+                CustomerGroups.Add(g);
+            }
+        }
+
+        var recRes = await _commerce.ListCustomerReceivablesAsync();
+        CustomerReceivables.Clear();
+        if (recRes.IsSuccess && recRes.Data is not null)
+        {
+            foreach (var r in recRes.Data)
+            {
+                CustomerReceivables.Add(r);
+            }
+        }
+
+        await RefreshActivitiesAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshActivitiesAsync()
+    {
+        var filter = ActivityStatusFilter == "ALL" ? null : ActivityStatusFilter;
+        var res = await _commerce.ListCrmActivitiesAsync(null, filter);
+        CrmActivities.Clear();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            foreach (var a in res.Data)
+            {
+                CrmActivities.Add(a);
+            }
         }
     }
 
@@ -459,21 +665,296 @@ public sealed partial class CustomersViewModel : ObservableObject
     private async Task AddCustomerAsync()
     {
         ErrorMessage = null;
-        var res = await _commerce.CreateCustomerAsync(
-            string.IsNullOrWhiteSpace(NewCode) ? null : NewCode,
-            NewType,
-            NewName,
-            string.IsNullOrWhiteSpace(NewPhone) ? null : NewPhone,
-            null,
-            0);
+        StatusMessage = null;
+        if (!decimal.TryParse(CreditLimitText, out var credit) || credit < 0 ||
+            !long.TryParse(PaymentTermsText, out var terms) || terms < 0 ||
+            !decimal.TryParse(DiscountPercentText, out var disc) || disc < 0 || disc > 100)
+        {
+            ErrorMessage = "Enter valid non-negative credit limit, payment terms, and discount (0–100%).";
+            return;
+        }
+        var creditMinor = (long)Math.Round(credit * 100m);
+        var discBps = (long)Math.Round(disc * 100m);
+
+        if (EditingCustomerId is null)
+        {
+            var res = await _commerce.CreateCustomerAsync(
+                string.IsNullOrWhiteSpace(NewCode) ? null : NewCode.Trim(),
+                NewType,
+                NewName,
+                NullIfEmpty(NewPhone),
+                NullIfEmpty(Email),
+                creditMinor);
+            if (!res.IsSuccess || res.Data is null)
+            {
+                ErrorMessage = res.Error?.Message;
+                return;
+            }
+            await _commerce.UpdateCustomerProfileAsync(new
+            {
+                op = "update_customer_profile",
+                customer_id = res.Data.Id,
+                customer_code = NullIfEmpty(NewCode),
+                customer_type = NewType,
+                name = NewName.Trim(),
+                phone = NullIfEmpty(NewPhone),
+                email = NullIfEmpty(Email),
+                tax_identifier = NullIfEmpty(TaxIdentifier),
+                credit_limit_minor = creditMinor,
+                group_id = SelectedGroupId,
+                company_name = NullIfEmpty(CompanyName),
+                contact_person = NullIfEmpty(ContactPerson),
+                billing_address = NullIfEmpty(BillingAddress),
+                shipping_address = NullIfEmpty(ShippingAddress),
+                payment_terms_days = terms,
+                preferred_currency = NullIfEmpty(PreferredCurrency),
+                default_discount_bps = discBps,
+                notes = NullIfEmpty(Notes)
+            });
+            StatusMessage = $"Customer '{res.Data.Name}' created.";
+            NewProfile();
+        }
+        else
+        {
+            var res = await _commerce.UpdateCustomerProfileAsync(new
+            {
+                op = "update_customer_profile",
+                customer_id = EditingCustomerId,
+                customer_code = NullIfEmpty(NewCode),
+                customer_type = NewType,
+                name = NewName.Trim(),
+                phone = NullIfEmpty(NewPhone),
+                email = NullIfEmpty(Email),
+                tax_identifier = NullIfEmpty(TaxIdentifier),
+                credit_limit_minor = creditMinor,
+                group_id = SelectedGroupId,
+                company_name = NullIfEmpty(CompanyName),
+                contact_person = NullIfEmpty(ContactPerson),
+                billing_address = NullIfEmpty(BillingAddress),
+                shipping_address = NullIfEmpty(ShippingAddress),
+                payment_terms_days = terms,
+                preferred_currency = NullIfEmpty(PreferredCurrency),
+                default_discount_bps = discBps,
+                notes = NullIfEmpty(Notes)
+            });
+            if (!res.IsSuccess)
+            {
+                ErrorMessage = res.Error?.Message;
+                return;
+            }
+            StatusMessage = $"Customer '{res.Data?.Name}' updated.";
+        }
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task ArchiveSelectedAsync()
+    {
+        if (SelectedCustomer is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.ArchiveCustomerAsync(SelectedCustomer.Id);
         if (!res.IsSuccess)
         {
             ErrorMessage = res.Error?.Message;
             return;
         }
-        NewCode = NewName = NewPhone = string.Empty;
-        StatusMessage = "Customer added.";
+        StatusMessage = $"Archived '{SelectedCustomer.Name}' (historical records preserved).";
         await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task RestoreSelectedAsync()
+    {
+        if (SelectedCustomer is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.RestoreCustomerAsync(SelectedCustomer.Id);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Restored '{SelectedCustomer.Name}'.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task CreateGroupAsync()
+    {
+        ErrorMessage = null;
+        if (!decimal.TryParse(NewGroupDiscountText, out var disc) || disc < 0 || disc > 100)
+        {
+            ErrorMessage = "Group discount must be between 0 and 100%.";
+            return;
+        }
+        var res = await _commerce.CreateCustomerGroupAsync(
+            NewGroupName,
+            NullIfEmpty(NewGroupDescription),
+            (long)Math.Round(disc * 100m));
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        NewGroupName = NewGroupDescription = string.Empty;
+        NewGroupDiscountText = "0";
+        StatusMessage = $"Created customer group '{res.Data.Name}'.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task CreateActivityAsync()
+    {
+        ErrorMessage = null;
+        if (string.IsNullOrWhiteSpace(ActivityCustomerId))
+        {
+            ErrorMessage = "Select a customer for this CRM activity.";
+            return;
+        }
+        var res = await _commerce.CreateCrmActivityAsync(
+            ActivityCustomerId,
+            ActivityType,
+            ActivitySubject,
+            NullIfEmpty(ActivityDescription),
+            null,
+            ActivityPriority);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        ActivitySubject = ActivityDescription = string.Empty;
+        StatusMessage = "CRM activity recorded.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private Task CompleteActivityAsync() => ChangeActivityStatusAsync("COMPLETED");
+
+    [RelayCommand]
+    private Task CancelActivityAsync() => ChangeActivityStatusAsync("CANCELLED");
+
+    [RelayCommand]
+    private async Task CreateSkuPriceAsync()
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (string.IsNullOrWhiteSpace(PriceCustomerId) || string.IsNullOrWhiteSpace(PriceProductId))
+        {
+            ErrorMessage = "Select both a customer and a product/SKU.";
+            return;
+        }
+        long? fixedMinor = null;
+        long discBps = 0;
+        if (PricingType == "FIXED_PRICE")
+        {
+            if (!decimal.TryParse(PriceFixedText, out var fp) || fp < 0)
+            {
+                ErrorMessage = "Enter a valid non-negative fixed override price.";
+                return;
+            }
+            fixedMinor = (long)Math.Round(fp * 100m);
+        }
+        else
+        {
+            if (!decimal.TryParse(PriceDiscountText, out var dp) || dp < 0 || dp > 100)
+            {
+                ErrorMessage = "Discount percentage must be between 0 and 100%.";
+                return;
+            }
+            discBps = (long)Math.Round(dp * 100m);
+        }
+
+        var res = await _commerce.CreateCustomerSkuPriceAsync(
+            PriceCustomerId,
+            PriceProductId,
+            PricingType,
+            fixedMinor,
+            discBps,
+            ActiveCurrencyContext.CurrencyCode);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Saved pricing rule for {res.Data?.Sku} ({res.Data?.CustomerName}).";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private Task DeactivateSkuPriceAsync() => SetSkuPriceActiveAsync(false);
+
+    [RelayCommand]
+    private Task ActivateSkuPriceAsync() => SetSkuPriceActiveAsync(true);
+
+    private async Task SetSkuPriceActiveAsync(bool isActive)
+    {
+        if (SelectedSkuPrice is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.SetCustomerSkuPriceActiveAsync(SelectedSkuPrice.Id, isActive);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Pricing rule {(isActive ? "activated" : "deactivated")}.";
+        await RefreshAsync();
+    }
+
+    private async Task ChangeActivityStatusAsync(string status)
+    {
+        if (SelectedActivity is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _commerce.UpdateCrmActivityStatusAsync(SelectedActivity.Id, status);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message;
+            return;
+        }
+        StatusMessage = $"Activity marked {status}.";
+        await RefreshAsync();
+    }
+
+    public async Task ExportReceivablesCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Code,Customer,Group,Invoices,Invoiced,Paid,Outstanding,Credit Limit,Available,Utilization,Status");
+            foreach (var r in CustomerReceivables)
+            {
+                sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture,
+                    $"{CsvEsc(r.CodeDisplay)},{CsvEsc(r.CustomerName)},{CsvEsc(r.GroupDisplay)},{r.InvoiceCount},{CsvEsc(r.FormattedInvoiced)},{CsvEsc(r.FormattedPaid)},{CsvEsc(r.FormattedOutstanding)},{CsvEsc(r.FormattedLimit)},{CsvEsc(r.FormattedAvailable)},{CsvEsc(r.UtilizationDisplay)},{r.CreditStatus}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {CustomerReceivables.Count} customer receivable row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ErrorMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    private static string CsvEsc(string value)
+    {
+        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
+        {
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        }
+        return value;
     }
 }
 
@@ -489,6 +970,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
     [ObservableProperty] private string? _selectedProductId;
     [ObservableProperty] private string _orderQtyText = "1";
     [ObservableProperty] private string _unitCostText = "0.00";
+    [ObservableProperty] private string _discountPercentText = "0";
     [ObservableProperty] private string _taxPercentText = "0";
     [ObservableProperty] private PurchaseOrderDto? _selectedOrder;
     [ObservableProperty] private string _reqQtyText = "1";
@@ -500,12 +982,338 @@ public sealed partial class PurchasesViewModel : ObservableObject
     [ObservableProperty] private string _supInvNo = string.Empty;
     [ObservableProperty] private string _supInvTotalText = "0.00";
 
+    // Batch 06 search/filter & summary KPIs (strictly additive)
+    [ObservableProperty] private string _poSearchText = string.Empty;
+    [ObservableProperty] private string _grnSearchText = string.Empty;
+    [ObservableProperty] private string _pinvoiceSearchText = string.Empty;
+    [ObservableProperty] private int _totalOrdersCount;
+    [ObservableProperty] private int _pendingOrdersCount;
+    [ObservableProperty] private string _totalPoValueDisplay = "0.00";
+    [ObservableProperty] private string _outstandingInvDisplay = "0.00";
+
+    private readonly List<PurchaseOrderDto> _allOrders = [];
+    private readonly List<GrnItemDto> _allGrnItems = [];
+    private readonly List<PurchaseInvoiceDto> _allPurchaseInvoices = [];
+
+    partial void OnPoSearchTextChanged(string value) => ApplyPoFilter();
+    partial void OnGrnSearchTextChanged(string value) => ApplyGrnFilter();
+    partial void OnPinvoiceSearchTextChanged(string value) => ApplyPinvoiceFilter();
+
+    private void ApplyPoFilter()
+    {
+        var q = PoSearchText.Trim();
+        Orders.Clear();
+        foreach (var po in _allOrders)
+        {
+            if (q.Length == 0 ||
+                po.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                po.SupplierName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                po.Status.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                Orders.Add(po);
+            }
+        }
+    }
+
+    private void ApplyGrnFilter()
+    {
+        var q = GrnSearchText.Trim();
+        GrnItems.Clear();
+        foreach (var g in _allGrnItems)
+        {
+            if (q.Length == 0 ||
+                g.GrnNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                g.ProductName.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                GrnItems.Add(g);
+            }
+        }
+    }
+
+    private void ApplyPinvoiceFilter()
+    {
+        var q = PinvoiceSearchText.Trim();
+        PurchaseInvoices.Clear();
+        foreach (var p in _allPurchaseInvoices)
+        {
+            if (q.Length == 0 ||
+                p.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.SupplierInvoiceNo.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.SupplierName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.MatchStatus.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                PurchaseInvoices.Add(p);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ResetPoSearch()
+    {
+        PoSearchText = string.Empty;
+        ApplyPoFilter();
+    }
+
+    [RelayCommand]
+    private void ResetGrnSearch()
+    {
+        GrnSearchText = string.Empty;
+        ApplyGrnFilter();
+    }
+
+    [RelayCommand]
+    private void ResetPinvoiceSearch()
+    {
+        PinvoiceSearchText = string.Empty;
+        ApplyPinvoiceFilter();
+    }
+
     public ObservableCollection<PurchaseOrderDto> Orders { get; } = [];
     public ObservableCollection<RequisitionDto> Requisitions { get; } = [];
     public ObservableCollection<GrnItemDto> GrnItems { get; } = [];
     public ObservableCollection<PurchaseInvoiceDto> PurchaseInvoices { get; } = [];
     public ObservableCollection<LookupOption> SupplierOptions { get; } = [];
     public ObservableCollection<LookupOption> ProductOptions { get; } = [];
+
+    // Batch 06 Gap Closure: Supplier Payments, Allocations & Payables
+    [ObservableProperty] private string? _paySupplierId;
+    [ObservableProperty] private string _payAmountText = "0.00";
+    [ObservableProperty] private string _payMethod = "BANK_TRANSFER";
+    [ObservableProperty] private string _payReferenceText = string.Empty;
+    [ObservableProperty] private string _payNotesText = string.Empty;
+    [ObservableProperty] private string? _payInvoiceId;
+    [ObservableProperty] private string _payAllocationAmountText = "0.00";
+    [ObservableProperty] private string _reverseReasonText = string.Empty;
+    [ObservableProperty] private string _paySearchText = string.Empty;
+    [ObservableProperty] private SupplierPaymentDto? _selectedSupplierPayment;
+
+    public ObservableCollection<SupplierPaymentDto> SupplierPayments { get; } = [];
+    public ObservableCollection<SupplierPaymentAllocationDto> SelectedPaymentAllocations { get; } = [];
+    public ObservableCollection<SupplierPayableDto> SupplierPayables { get; } = [];
+    public IReadOnlyList<string> SupplierPaymentMethods { get; } = ["CASH", "BANK_TRANSFER", "CARD", "UPI", "CHEQUE", "OTHER"];
+    private readonly List<SupplierPaymentDto> _allSupplierPayments = [];
+
+    partial void OnPaySearchTextChanged(string value) => ApplyPayFilter();
+
+    private void ApplyPayFilter()
+    {
+        var q = PaySearchText.Trim();
+        SupplierPayments.Clear();
+        foreach (var p in _allSupplierPayments)
+        {
+            if (q.Length == 0 ||
+                p.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.SupplierName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.Method.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.Status.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                (p.ReferenceNo?.Contains(q, StringComparison.OrdinalIgnoreCase) == true))
+            {
+                SupplierPayments.Add(p);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ResetPaySearch()
+    {
+        PaySearchText = string.Empty;
+        ApplyPayFilter();
+    }
+
+    partial void OnSelectedSupplierPaymentChanged(SupplierPaymentDto? value)
+    {
+        SelectedPaymentAllocations.Clear();
+        if (value is null)
+        {
+            return;
+        }
+        PayAllocationAmountText = (value.UnallocatedMinor / 100.0m).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        _ = LoadPaymentAllocationsAsync(value.Id);
+    }
+
+    private async Task LoadPaymentAllocationsAsync(string paymentId)
+    {
+        var res = await _commerce.ListSupplierPaymentAllocationsAsync(paymentId);
+        SelectedPaymentAllocations.Clear();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            foreach (var a in res.Data)
+            {
+                SelectedPaymentAllocations.Add(a);
+            }
+        }
+    }
+
+    public Task<CoreResult<List<PoItemDto>>> LoadPoItemsAsync(string poId) =>
+        _commerce.ListPoItemsAsync(poId);
+
+    public Task<CoreResult<List<WarehouseDto>>> LoadWarehousesAsync() =>
+        _commerce.ListWarehousesAsync();
+
+    public async Task<CoreResult<long>> SaveDraftPoLinesAsync(string poId, IReadOnlyList<PoLineEditDto> lines)
+    {
+        var res = await _commerce.UpdateDraftPurchaseOrderAsync(poId, 0, null, lines);
+        if (res.IsSuccess)
+        {
+            StatusMessage = $"Updated PO lines (New total: {ActiveCurrencyContext.FormatMinor(res.Data)}).";
+            await RefreshAsync();
+        }
+        else
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to update PO lines.";
+        }
+        return res;
+    }
+
+    public async Task<bool> ReceivePartialGrnAsync(
+        string poId,
+        string warehouseId,
+        string? deliveryRef,
+        IReadOnlyList<(string PoItemId, string ProductId, long AcceptedScaled, long RejectedScaled, long UnitCostMinor)> lines)
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        var lastGrn = string.Empty;
+        foreach (var l in lines)
+        {
+            var res = await _commerce.ReceivePoGoodsToWarehouseAsync(
+                poId,
+                l.PoItemId,
+                warehouseId,
+                l.ProductId,
+                l.AcceptedScaled,
+                l.RejectedScaled,
+                l.UnitCostMinor,
+                deliveryRef,
+                Guid.NewGuid().ToString("N"));
+            if (!res.IsSuccess)
+            {
+                ErrorMessage = res.Error?.Message ?? "Partial GRN failed.";
+                await RefreshAsync();
+                return false;
+            }
+            lastGrn = res.Data ?? lastGrn;
+        }
+        StatusMessage = $"Received {lines.Count} line(s) ({lastGrn}); warehouse stock & FIFO layers updated.";
+        await RefreshAsync();
+        return true;
+    }
+
+    [RelayCommand]
+    private async Task RecordSupplierPaymentAsync()
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (string.IsNullOrWhiteSpace(PaySupplierId))
+        {
+            ErrorMessage = "Select a supplier for this payment.";
+            return;
+        }
+        if (!decimal.TryParse(PayAmountText, out var amt) || amt <= 0)
+        {
+            ErrorMessage = "Enter a valid positive payment amount.";
+            return;
+        }
+        var amountMinor = (long)Math.Round(amt * 100m);
+        var allocs = new List<SupplierAllocationInputDto>();
+        if (!string.IsNullOrWhiteSpace(PayInvoiceId))
+        {
+            allocs.Add(new SupplierAllocationInputDto(PayInvoiceId, amountMinor));
+        }
+        var res = await _commerce.RecordSupplierPaymentAsync(
+            PaySupplierId,
+            null,
+            PayMethod,
+            ActiveCurrencyContext.CurrencyCode,
+            amountMinor,
+            string.IsNullOrWhiteSpace(PayReferenceText) ? null : PayReferenceText.Trim(),
+            string.IsNullOrWhiteSpace(PayNotesText) ? null : PayNotesText.Trim(),
+            Guid.NewGuid().ToString("N"),
+            allocs);
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Supplier payment failed.";
+            return;
+        }
+        PayReferenceText = string.Empty;
+        PayNotesText = string.Empty;
+        PayInvoiceId = null;
+        StatusMessage = $"Recorded supplier payment {res.Data.DocNumber}.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task AllocatePaymentToInvoiceAsync()
+    {
+        if (SelectedSupplierPayment is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (string.IsNullOrWhiteSpace(PayInvoiceId))
+        {
+            ErrorMessage = "Select a supplier invoice to allocate to.";
+            return;
+        }
+        if (!decimal.TryParse(PayAllocationAmountText, out var amt) || amt <= 0)
+        {
+            ErrorMessage = "Enter a valid positive allocation amount.";
+            return;
+        }
+        var res = await _commerce.AllocateSupplierPaymentAsync(
+            SelectedSupplierPayment.Id,
+            [new SupplierAllocationInputDto(PayInvoiceId, (long)Math.Round(amt * 100m))]);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message ?? "Allocation failed.";
+            return;
+        }
+        StatusMessage = $"Allocated payment {SelectedSupplierPayment.DocNumber} successfully.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task ReverseSelectedPaymentAsync()
+    {
+        if (SelectedSupplierPayment is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (string.IsNullOrWhiteSpace(ReverseReasonText))
+        {
+            ErrorMessage = "Enter a reversal reason before reversing a payment.";
+            return;
+        }
+        var res = await _commerce.ReverseSupplierPaymentAsync(SelectedSupplierPayment.Id, ReverseReasonText.Trim());
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message ?? "Payment reversal failed.";
+            return;
+        }
+        ReverseReasonText = string.Empty;
+        StatusMessage = $"Reversed payment {res.Data}; invoice balances restored.";
+        await RefreshAsync();
+    }
+
+    public async Task<CoreResult<(Axion.Services.Documents.PurchaseOrderDocument Doc, Axion.Services.Documents.DocumentBusinessInfo Biz, IReadOnlyList<Axion.Services.Documents.DocumentTaxLine> Taxes)>> LoadPoDocumentAsync(string poId)
+    {
+        var poRes = await _commerce.GetPurchaseOrderDocumentAsync(poId);
+        if (!poRes.IsSuccess || poRes.Data is null)
+        {
+            return CoreResult.Failure<(Axion.Services.Documents.PurchaseOrderDocument, Axion.Services.Documents.DocumentBusinessInfo, IReadOnlyList<Axion.Services.Documents.DocumentTaxLine>)>(
+                poRes.Error?.Code ?? "ERROR", poRes.Error?.Message ?? "Could not load purchase order document.");
+        }
+        var cfg = new BusinessConfigService(_catalog);
+        var profile = (await cfg.GetBusinessProfileAsync()).Data;
+        var taxesList = (await cfg.ListTaxProfilesAsync()).Data;
+        var activeTax = taxesList?.FirstOrDefault(t => t.IsDefault) ?? taxesList?.FirstOrDefault(t => t.IsActive);
+        var biz = Axion.Services.Documents.DocumentBusinessInfo.FromProfileAndSettings(profile, UiSettingsService.Load());
+        var taxLines = Axion.Services.Documents.DocumentTaxBreakdownBuilder.Build(poRes.Data.TaxMinor, activeTax);
+        return CoreResult.Success((poRes.Data, biz, taxLines));
+    }
 
     public PurchasesViewModel(CommerceService commerce, CatalogService catalog)
     {
@@ -550,16 +1358,24 @@ public sealed partial class PurchasesViewModel : ObservableObject
         }
 
         var res = await _commerce.ListPurchaseOrdersAsync();
-        Orders.Clear();
+        _allOrders.Clear();
         if (!res.IsSuccess || res.Data is null)
         {
             ErrorMessage = res.Error?.Message;
+            ApplyPoFilter();
             return;
         }
-        foreach (var po in res.Data)
-        {
-            Orders.Add(po);
-        }
+        _allOrders.AddRange(res.Data);
+        ApplyPoFilter();
+        TotalOrdersCount = _allOrders.Count;
+        PendingOrdersCount = _allOrders.Count(p =>
+            !string.Equals(p.Status, "COMPLETED", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(p.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(p.Status, "RECEIVED", StringComparison.OrdinalIgnoreCase));
+        var poTotalMinor = _allOrders
+            .Where(p => !string.Equals(p.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase))
+            .Sum(p => p.TotalMinor);
+        TotalPoValueDisplay = ActiveCurrencyContext.FormatMinor(poTotalMinor);
 
         var reqRes = await _commerce.ListRequisitionsAsync();
         Requisitions.Clear();
@@ -572,22 +1388,39 @@ public sealed partial class PurchasesViewModel : ObservableObject
         }
 
         var grnRes = await _commerce.ListGrnItemsAsync();
-        GrnItems.Clear();
+        _allGrnItems.Clear();
         if (grnRes.IsSuccess && grnRes.Data is not null)
         {
-            foreach (var g in grnRes.Data)
-            {
-                GrnItems.Add(g);
-            }
+            _allGrnItems.AddRange(grnRes.Data);
         }
+        ApplyGrnFilter();
 
         var pinvRes = await _commerce.ListPurchaseInvoicesAsync();
-        PurchaseInvoices.Clear();
+        _allPurchaseInvoices.Clear();
         if (pinvRes.IsSuccess && pinvRes.Data is not null)
         {
-            foreach (var p in pinvRes.Data)
+            _allPurchaseInvoices.AddRange(pinvRes.Data);
+        }
+        ApplyPinvoiceFilter();
+        var invDueMinor = _allPurchaseInvoices.Sum(p => Math.Max(0, p.TotalMinor - p.PaidMinor));
+        OutstandingInvDisplay = ActiveCurrencyContext.FormatMinor(invDueMinor);
+
+        PaySupplierId ??= SupplierOptions.FirstOrDefault()?.Id;
+        var payRes = await _commerce.ListSupplierPaymentsAsync();
+        _allSupplierPayments.Clear();
+        if (payRes.IsSuccess && payRes.Data is not null)
+        {
+            _allSupplierPayments.AddRange(payRes.Data);
+        }
+        ApplyPayFilter();
+
+        var apRes = await _commerce.ListSupplierPayablesAsync();
+        SupplierPayables.Clear();
+        if (apRes.IsSuccess && apRes.Data is not null)
+        {
+            foreach (var ap in apRes.Data)
             {
-                PurchaseInvoices.Add(p);
+                SupplierPayables.Add(ap);
             }
         }
     }
@@ -714,9 +1547,10 @@ public sealed partial class PurchasesViewModel : ObservableObject
         }
         if (!decimal.TryParse(OrderQtyText, out var qty) || qty <= 0 ||
             !decimal.TryParse(UnitCostText, out var cost) || cost < 0 ||
-            !decimal.TryParse(TaxPercentText, out var tax))
+            !decimal.TryParse(DiscountPercentText, out var discount) || discount < 0 || discount > 100 ||
+            !decimal.TryParse(TaxPercentText, out var tax) || tax < 0)
         {
-            ErrorMessage = "Enter valid numeric quantity, cost, and tax %.";
+            ErrorMessage = "Enter valid numeric quantity, cost, discount (0–100%), and tax %.";
             return;
         }
 
@@ -728,7 +1562,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
             SelectedProductId,
             (long)Math.Round(qty * 10_000m),
             (long)Math.Round(cost * 100m),
-            0,
+            (long)Math.Round(discount * 100m),
             (long)Math.Round(tax * 100m));
         if (!res.IsSuccess || res.Data is null)
         {
@@ -781,27 +1615,33 @@ public sealed partial class PurchasesViewModel : ObservableObject
             ErrorMessage = itemsRes.Error?.Message ?? "No items found on selected PO.";
             return;
         }
-        var first = itemsRes.Data[0];
-        if (first.RemainingScaled <= 0)
+        var remainingLines = itemsRes.Data.Where(i => i.RemainingScaled > 0).ToList();
+        if (remainingLines.Count == 0)
         {
             ErrorMessage = "Selected PO is already fully received.";
             return;
         }
-        var grnRes = await _commerce.ReceivePoGoodsAsync(
-            SelectedOrder.Id,
-            first.Id,
-            first.ProductId,
-            first.RemainingScaled,
-            0,
-            first.UnitCostMinor,
-            null,
-            Guid.NewGuid().ToString("N"));
-        if (!grnRes.IsSuccess)
+        var lastGrnRef = string.Empty;
+        foreach (var line in remainingLines)
         {
-            ErrorMessage = grnRes.Error?.Message ?? "Failed to receive goods.";
-            return;
+            var grnRes = await _commerce.ReceivePoGoodsAsync(
+                SelectedOrder.Id,
+                line.Id,
+                line.ProductId,
+                line.RemainingScaled,
+                0,
+                line.UnitCostMinor,
+                null,
+                Guid.NewGuid().ToString("N"));
+            if (!grnRes.IsSuccess)
+            {
+                ErrorMessage = grnRes.Error?.Message ?? $"Failed to receive goods for {line.Sku}.";
+                await RefreshAsync();
+                return;
+            }
+            lastGrnRef = grnRes.Data ?? lastGrnRef;
         }
-        StatusMessage = $"Goods received ({grnRes.Data}); stock ledger updated.";
+        StatusMessage = $"Goods received for {remainingLines.Count} line(s) ({lastGrnRef}); stock ledger updated.";
         await RefreshAsync();
     }
 }
@@ -816,13 +1656,185 @@ public sealed partial class SalesViewModel : ObservableObject
     [ObservableProperty] private string? _statusMessage;
     [ObservableProperty] private string? _selectedCustomerId;
     [ObservableProperty] private string? _selectedProductId;
+
+    partial void OnSelectedCustomerIdChanged(string? value) => _ = TryAutoResolveSalesPriceAsync();
+    partial void OnSelectedProductIdChanged(string? value) => _ = TryAutoResolveSalesPriceAsync();
+
+    private async Task TryAutoResolveSalesPriceAsync()
+    {
+        if (string.IsNullOrWhiteSpace(SelectedProductId))
+        {
+            return;
+        }
+        var res = await _commerce.ResolveCustomerProductPriceAsync(SelectedCustomerId, SelectedProductId);
+        if (!res.IsSuccess || res.Data is not { } resolved)
+        {
+            return;
+        }
+        UnitPriceText = (resolved.UnitPriceMinor / 100.0m).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        DiscountPercentText = (resolved.DiscountBps / 100.0m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        if (resolved.Source != "STANDARD_PRICE")
+        {
+            StatusMessage = $"Applied {resolved.Source}: {resolved.CurrencyCode} {UnitPriceText} ({DiscountPercentText}% off).";
+        }
+    }
     [ObservableProperty] private string _orderQtyText = "1";
     [ObservableProperty] private string _unitPriceText = "0.00";
+    [ObservableProperty] private string _discountPercentText = "0";
     [ObservableProperty] private string _taxPercentText = "0";
     [ObservableProperty] private SalesOrderDto? _selectedOrder;
     [ObservableProperty] private SalesInvoiceDto? _selectedInvoice;
     [ObservableProperty] private SalesAnalyticsSummaryDto? _salesAnalytics;
     [ObservableProperty] private SalesOrderDetailDto? _selectedOrderDetail;
+
+    // Batch 03.1 Enterprise Sales Insights & Reports (strictly additive)
+    [ObservableProperty] private EnterpriseSalesInsightsDto? _enterpriseInsights;
+    [ObservableProperty] private string _insightsPeriodLabel = "All Time";
+    [ObservableProperty] private string _orderSearchText = "";
+    [ObservableProperty] private string _invoiceSearchText = "";
+
+    private readonly List<SalesOrderDto> _allOrders = [];
+    private readonly List<SalesInvoiceDto> _allInvoices = [];
+
+    partial void OnOrderSearchTextChanged(string value) => ApplyOrderFilter();
+    partial void OnInvoiceSearchTextChanged(string value) => ApplyInvoiceFilter();
+
+    private void ApplyOrderFilter()
+    {
+        var q = OrderSearchText.Trim();
+        Orders.Clear();
+        foreach (var so in _allOrders)
+        {
+            if (q.Length == 0 ||
+                so.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                so.CustomerDisplay.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                so.Status.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                Orders.Add(so);
+            }
+        }
+    }
+
+    private void ApplyInvoiceFilter()
+    {
+        var q = InvoiceSearchText.Trim();
+        Invoices.Clear();
+        foreach (var inv in _allInvoices)
+        {
+            if (q.Length == 0 ||
+                inv.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                inv.CustomerDisplay.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                inv.Status.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                Invoices.Add(inv);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ResetOrderSearch()
+    {
+        OrderSearchText = string.Empty;
+        ApplyOrderFilter();
+    }
+
+    [RelayCommand]
+    private void ResetInvoiceSearch()
+    {
+        InvoiceSearchText = string.Empty;
+        ApplyInvoiceFilter();
+    }
+
+    public ObservableCollection<SalesProductReportDto> ProductReportRows { get; } = [];
+    public ObservableCollection<SalesCustomerReportDto> CustomerReportRows { get; } = [];
+
+    private static (long FromMs, long ToMs) ResolvePeriodRange(string period)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var toMs = now.AddDays(1).ToUnixTimeMilliseconds();
+        var fromMs = period switch
+        {
+            "7 Days" => now.AddDays(-7).ToUnixTimeMilliseconds(),
+            "30 Days" => now.AddDays(-30).ToUnixTimeMilliseconds(),
+            _ => 0L
+        };
+        return (fromMs, toMs);
+    }
+
+    [RelayCommand]
+    private async Task LoadInsightsForPeriodAsync(string? period)
+    {
+        var selected = string.IsNullOrWhiteSpace(period) ? InsightsPeriodLabel : period!;
+        InsightsPeriodLabel = selected;
+        var (fromMs, toMs) = ResolvePeriodRange(selected);
+
+        var insRes = await _commerce.GetEnterpriseSalesInsightsAsync(fromMs, toMs);
+        if (insRes.IsSuccess && insRes.Data is not null)
+        {
+            EnterpriseInsights = insRes.Data;
+        }
+
+        var prodRes = await _commerce.GetSalesByProductReportAsync(fromMs, toMs);
+        ProductReportRows.Clear();
+        if (prodRes.IsSuccess && prodRes.Data is not null)
+        {
+            foreach (var r in prodRes.Data) { ProductReportRows.Add(r); }
+        }
+
+        var custRes = await _commerce.GetSalesByCustomerReportAsync(fromMs, toMs);
+        CustomerReportRows.Clear();
+        if (custRes.IsSuccess && custRes.Data is not null)
+        {
+            foreach (var r in custRes.Data) { CustomerReportRows.Add(r); }
+        }
+    }
+
+    public async Task ExportProductSalesCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("SKU,Product,Qty Sold,Revenue,Tax,Invoices");
+            foreach (var r in ProductReportRows)
+            {
+                sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"{CsvEsc(r.Sku)},{CsvEsc(r.ProductName)},{r.QtyDisplay},{CsvEsc(r.RevenueDisplay)},{CsvEsc(r.TaxDisplay)},{r.InvoiceCount}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {ProductReportRows.Count} product sales row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ErrorMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportCustomerSalesCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Customer,Invoices,Invoiced,Paid,Outstanding");
+            foreach (var r in CustomerReportRows)
+            {
+                sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"{CsvEsc(r.CustomerName)},{r.InvoiceCount},{CsvEsc(r.InvoicedDisplay)},{CsvEsc(r.PaidDisplay)},{CsvEsc(r.OutstandingDisplay)}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {CustomerReportRows.Count} customer sales row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            ErrorMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    private static string CsvEsc(string value)
+    {
+        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
+        {
+            return $"\"{value.Replace("\"", "\"\"")}\"";
+        }
+        return value;
+    }
 
     public ObservableCollection<SalesInvoicePaymentDto> SelectedInvoicePayments { get; } = [];
 
@@ -843,6 +1855,8 @@ public sealed partial class SalesViewModel : ObservableObject
         {
             return;
         }
+        var dueMinor = Math.Max(0, value.TotalMinor - value.PaidMinor);
+        PaymentAmountText = (dueMinor / 100.0m).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
         _ = LoadInvoicePaymentsAsync(value.Id);
     }
 
@@ -866,6 +1880,7 @@ public sealed partial class SalesViewModel : ObservableObject
     }
     [ObservableProperty] private string _paymentAmountText = "0.00";
     [ObservableProperty] private string _paymentMethod = "CASH";
+    [ObservableProperty] private string _paymentReferenceText = string.Empty;
     [ObservableProperty] private string _returnQtyText = "1";
     [ObservableProperty] private string _returnRefundText = "0.00";
     [ObservableProperty] private bool _returnRestock = true;
@@ -928,6 +1943,23 @@ public sealed partial class SalesViewModel : ObservableObject
     public ObservableCollection<LookupOption> ProductOptions { get; } = [];
     public IReadOnlyList<string> PaymentMethods { get; } = ["CASH", "WALLET_UPI", "CARD", "BANK_TRANSFER"];
 
+    public async Task<CoreResult<(Axion.Services.Documents.SalesInvoiceDocument Doc, Axion.Services.Documents.DocumentBusinessInfo Biz, IReadOnlyList<Axion.Services.Documents.DocumentTaxLine> Taxes)>> LoadInvoiceDocumentAsync(string invoiceId)
+    {
+        var invRes = await _commerce.GetSalesInvoiceDocumentAsync(invoiceId);
+        if (!invRes.IsSuccess || invRes.Data is null)
+        {
+            return CoreResult.Failure<(Axion.Services.Documents.SalesInvoiceDocument, Axion.Services.Documents.DocumentBusinessInfo, IReadOnlyList<Axion.Services.Documents.DocumentTaxLine>)>(
+                invRes.Error?.Code ?? "ERROR", invRes.Error?.Message ?? "Could not load sales invoice document.");
+        }
+        var cfg = new BusinessConfigService(_catalog);
+        var profile = (await cfg.GetBusinessProfileAsync()).Data;
+        var taxesList = (await cfg.ListTaxProfilesAsync()).Data;
+        var activeTax = taxesList?.FirstOrDefault(t => t.IsDefault) ?? taxesList?.FirstOrDefault(t => t.IsActive);
+        var biz = Axion.Services.Documents.DocumentBusinessInfo.FromProfileAndSettings(profile, UiSettingsService.Load());
+        var taxLines = Axion.Services.Documents.DocumentTaxBreakdownBuilder.Build(invRes.Data.TaxMinor, activeTax);
+        return CoreResult.Success((invRes.Data, biz, taxLines));
+    }
+
     public SalesViewModel(CommerceService commerce, CatalogService catalog)
     {
         _commerce = commerce;
@@ -971,28 +2003,24 @@ public sealed partial class SalesViewModel : ObservableObject
         }
 
         var soRes = await _commerce.ListSalesOrdersAsync();
-        Orders.Clear();
+        _allOrders.Clear();
         if (soRes.IsSuccess && soRes.Data is not null)
         {
-            foreach (var so in soRes.Data)
-            {
-                Orders.Add(so);
-            }
+            _allOrders.AddRange(soRes.Data);
         }
         else
         {
             ErrorMessage = soRes.Error?.Message;
         }
+        ApplyOrderFilter();
 
         var invRes = await _commerce.ListSalesInvoicesAsync();
-        Invoices.Clear();
+        _allInvoices.Clear();
         if (invRes.IsSuccess && invRes.Data is not null)
         {
-            foreach (var inv in invRes.Data)
-            {
-                Invoices.Add(inv);
-            }
+            _allInvoices.AddRange(invRes.Data);
         }
+        ApplyInvoiceFilter();
 
         var fulRes = await _commerce.ListReturnableFulfilmentsAsync();
         ReturnableFulfilments.Clear();
@@ -1121,9 +2149,10 @@ public sealed partial class SalesViewModel : ObservableObject
         }
         if (!decimal.TryParse(OrderQtyText, out var qty) || qty <= 0 ||
             !decimal.TryParse(UnitPriceText, out var price) || price < 0 ||
-            !decimal.TryParse(TaxPercentText, out var tax))
+            !decimal.TryParse(DiscountPercentText, out var discount) || discount < 0 || discount > 100 ||
+            !decimal.TryParse(TaxPercentText, out var tax) || tax < 0)
         {
-            ErrorMessage = "Enter valid numeric quantity, price, and tax %.";
+            ErrorMessage = "Enter valid numeric quantity, price, discount (0–100%), and tax %.";
             return;
         }
 
@@ -1134,7 +2163,7 @@ public sealed partial class SalesViewModel : ObservableObject
             SelectedProductId,
             (long)Math.Round(qty * 10_000m),
             (long)Math.Round(price * 100m),
-            0,
+            (long)Math.Round(discount * 100m),
             (long)Math.Round(tax * 100m));
         if (!res.IsSuccess || res.Data is null)
         {
@@ -1160,24 +2189,30 @@ public sealed partial class SalesViewModel : ObservableObject
             ErrorMessage = itemsRes.Error?.Message ?? "No items on selected SO.";
             return;
         }
-        var first = itemsRes.Data[0];
-        if (first.RemainingScaled <= 0)
+        var remainingLines = itemsRes.Data.Where(i => i.RemainingScaled > 0).ToList();
+        if (remainingLines.Count == 0)
         {
             ErrorMessage = "Order is already fulfilled.";
             return;
         }
-        var fulRes = await _commerce.FulfilSalesOrderLineAsync(
-            SelectedOrder.Id,
-            first.Id,
-            first.ProductId,
-            first.RemainingScaled,
-            Guid.NewGuid().ToString("N"));
-        if (!fulRes.IsSuccess)
+        var lastFulRef = string.Empty;
+        foreach (var line in remainingLines)
         {
-            ErrorMessage = fulRes.Error?.Message ?? "Fulfilment failed.";
-            return;
+            var fulRes = await _commerce.FulfilSalesOrderLineAsync(
+                SelectedOrder.Id,
+                line.Id,
+                line.ProductId,
+                line.RemainingScaled,
+                Guid.NewGuid().ToString("N"));
+            if (!fulRes.IsSuccess)
+            {
+                ErrorMessage = fulRes.Error?.Message ?? $"Fulfilment failed for {line.Sku}.";
+                await RefreshAsync();
+                return;
+            }
+            lastFulRef = fulRes.Data ?? lastFulRef;
         }
-        StatusMessage = $"Fulfilled ({fulRes.Data}); stock deducted via ledger.";
+        StatusMessage = $"Fulfilled {remainingLines.Count} line(s) ({lastFulRef}); stock deducted via ledger.";
         await RefreshAsync();
     }
 
@@ -1217,18 +2252,20 @@ public sealed partial class SalesViewModel : ObservableObject
             ErrorMessage = "Enter a valid positive payment amount.";
             return;
         }
+        var extRef = string.IsNullOrWhiteSpace(PaymentReferenceText) ? null : PaymentReferenceText.Trim();
         var res = await _commerce.RecordSalesInvoicePaymentAsync(
             SelectedInvoice.Id,
             PaymentMethod,
             SelectedInvoice.CurrencyCode,
             (long)Math.Round(amount * 100m),
-            null,
+            extRef,
             Guid.NewGuid().ToString("N"));
         if (!res.IsSuccess)
         {
             ErrorMessage = res.Error?.Message ?? "Payment failed.";
             return;
         }
+        PaymentReferenceText = string.Empty;
         StatusMessage = $"Payment recorded. Invoice status: {res.Data}.";
         await RefreshAsync();
     }

@@ -73,7 +73,8 @@
                     Visibility="{Binding IsAdjustment, Converter={StaticResource BooleanToVisibilityConverter}}" />
 
           <TextBlock Text="Quantity *" Style="{StaticResource FieldLabelStyle}" />
-          <TextBox x:Name="QtyBox" Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,0,12" />
+          <TextBox x:Name="QtyBox" Text="{Binding QuantityText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,0,4" />
+          <TextBlock Text="Positive quantity (up to 4 decimal places). Check Resulting Stock above before confirming." Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,10" />
 
           <TextBlock Text="{Binding ReasonLabel}" Style="{StaticResource FieldLabelStyle}" />
           <TextBox Text="{Binding Reason, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" AcceptsReturn="True" VerticalContentAlignment="Top" Height="70" Padding="10,8" TextWrapping="Wrap" />

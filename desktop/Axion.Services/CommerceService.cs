@@ -376,4 +376,231 @@ public sealed class CommerceService
 
     public Task<CoreResult<BackupReportDto>> VerifyBackupAsync(string path, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<BackupReportDto>(new { op = "verify_backup", path }, ct);
+
+    public Task<CoreResult<Documents.SalesInvoiceDocument>> GetSalesInvoiceDocumentAsync(string invoiceId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<Documents.SalesInvoiceDocument>(new { op = "get_sales_invoice_document", invoice_id = invoiceId }, ct);
+
+    public Task<CoreResult<Documents.PurchaseOrderDocument>> GetPurchaseOrderDocumentAsync(string poId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<Documents.PurchaseOrderDocument>(new { op = "get_purchase_order_document", po_id = poId }, ct);
+
+    public Task<CoreResult<EnterpriseSalesInsightsDto>> GetEnterpriseSalesInsightsAsync(long fromMs, long toMs, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<EnterpriseSalesInsightsDto>(new { op = "get_enterprise_sales_insights", from_ms = fromMs, to_ms = toMs }, ct);
+
+    public Task<CoreResult<List<SalesProductReportDto>>> GetSalesByProductReportAsync(long fromMs, long toMs, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SalesProductReportDto>>(new { op = "get_sales_by_product_report", from_ms = fromMs, to_ms = toMs }, ct);
+
+    public Task<CoreResult<List<SalesCustomerReportDto>>> GetSalesByCustomerReportAsync(long fromMs, long toMs, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SalesCustomerReportDto>>(new { op = "get_sales_by_customer_report", from_ms = fromMs, to_ms = toMs }, ct);
+
+    public Task<CoreResult<long>> UpdateDraftPurchaseOrderAsync(
+        string poId, long shippingMinor, string? notes, IReadOnlyList<PoLineEditDto> lines, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<long>(new
+        {
+            op = "update_draft_purchase_order",
+            po_id = poId,
+            shipping_minor = shippingMinor,
+            notes,
+            lines
+        }, ct);
+
+    public Task<CoreResult<string>> ReceivePoGoodsToWarehouseAsync(
+        string poId, string poItemId, string warehouseId, string productId,
+        long acceptedScaled, long rejectedScaled, long unitCostMinor,
+        string? deliveryRef, string idempotencyKey, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<string>(new
+        {
+            op = "receive_po_goods_to_warehouse",
+            po_id = poId,
+            po_item_id = poItemId,
+            warehouse_id = warehouseId,
+            product_id = productId,
+            accepted_scaled = acceptedScaled,
+            rejected_scaled = rejectedScaled,
+            unit_cost_minor = unitCostMinor,
+            delivery_ref = deliveryRef,
+            idempotency_key = idempotencyKey
+        }, ct);
+
+    public Task<CoreResult<SupplierPaymentCreatedDto>> RecordSupplierPaymentAsync(
+        string supplierId, long? paymentDateMs, string method, string currencyCode, long amountMinor,
+        string? referenceNo, string? notes, string idempotencyKey,
+        IReadOnlyList<SupplierAllocationInputDto> allocations, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<SupplierPaymentCreatedDto>(new
+        {
+            op = "record_supplier_payment",
+            supplier_id = supplierId,
+            payment_date_ms = paymentDateMs,
+            method,
+            currency_code = currencyCode,
+            amount_minor = amountMinor,
+            reference_no = referenceNo,
+            notes,
+            idempotency_key = idempotencyKey,
+            allocations
+        }, ct);
+
+    public Task<CoreResult<long>> AllocateSupplierPaymentAsync(
+        string paymentId, IReadOnlyList<SupplierAllocationInputDto> allocations, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<long>(new
+        {
+            op = "allocate_supplier_payment",
+            payment_id = paymentId,
+            allocations
+        }, ct);
+
+    public Task<CoreResult<string>> ReverseSupplierPaymentAsync(
+        string paymentId, string reason, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<string>(new
+        {
+            op = "reverse_supplier_payment",
+            payment_id = paymentId,
+            reason
+        }, ct);
+
+    public Task<CoreResult<List<SupplierPaymentDto>>> ListSupplierPaymentsAsync(
+        string? supplierId = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SupplierPaymentDto>>(new
+        {
+            op = "list_supplier_payments",
+            supplier_id = supplierId
+        }, ct);
+
+    public Task<CoreResult<List<SupplierPaymentAllocationDto>>> ListSupplierPaymentAllocationsAsync(
+        string? paymentId = null, string? purchaseInvoiceId = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SupplierPaymentAllocationDto>>(new
+        {
+            op = "list_supplier_payment_allocations",
+            payment_id = paymentId,
+            purchase_invoice_id = purchaseInvoiceId
+        }, ct);
+
+    public Task<CoreResult<List<SupplierPayableDto>>> ListSupplierPayablesAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SupplierPayableDto>>(new { op = "list_supplier_payables" }, ct);
+
+    public Task<CoreResult<List<WarehouseDto>>> ListWarehousesAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<WarehouseDto>>(new { op = "list_warehouses" }, ct);
+
+    // Batch 07: Customer & CRM Management
+    public Task<CoreResult<CustomerDashboardDto>> GetCustomerDashboardSummaryAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CustomerDashboardDto>(new { op = "get_customer_dashboard_summary" }, ct);
+
+    public Task<CoreResult<List<CustomerGroupDto>>> ListCustomerGroupsAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CustomerGroupDto>>(new { op = "list_customer_groups" }, ct);
+
+    public Task<CoreResult<CustomerGroupDto>> CreateCustomerGroupAsync(
+        string name, string? description, long defaultDiscountBps, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CustomerGroupDto>(new
+        {
+            op = "create_customer_group",
+            name,
+            description,
+            default_discount_bps = defaultDiscountBps
+        }, ct);
+
+    public Task<CoreResult<bool>> UpdateCustomerGroupAsync(
+        string groupId, string name, string? description, long defaultDiscountBps, bool isActive, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new
+        {
+            op = "update_customer_group",
+            group_id = groupId,
+            name,
+            description,
+            default_discount_bps = defaultDiscountBps,
+            is_active = isActive
+        }, ct);
+
+    public Task<CoreResult<CustomerProfileDto>> GetCustomerProfileAsync(string customerId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CustomerProfileDto>(new { op = "get_customer_profile", customer_id = customerId }, ct);
+
+    public Task<CoreResult<CustomerProfileDto>> UpdateCustomerProfileAsync(object payload, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CustomerProfileDto>(payload, ct);
+
+    public Task<CoreResult<bool>> SetCustomerActiveAsync(string customerId, bool isActive, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "set_customer_active", customer_id = customerId, is_active = isActive }, ct);
+
+    public Task<CoreResult<bool>> ArchiveCustomerAsync(string customerId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "archive_customer", customer_id = customerId }, ct);
+
+    public Task<CoreResult<bool>> RestoreCustomerAsync(string customerId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "restore_customer", customer_id = customerId }, ct);
+
+    public Task<CoreResult<List<CustomerTransactionDto>>> ListCustomerTransactionsAsync(string customerId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CustomerTransactionDto>>(new { op = "list_customer_transactions", customer_id = customerId }, ct);
+
+    public Task<CoreResult<List<CustomerReceivableDto>>> ListCustomerReceivablesAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CustomerReceivableDto>>(new { op = "list_customer_receivables" }, ct);
+
+    public Task<CoreResult<List<CrmActivityDto>>> ListCrmActivitiesAsync(string? customerId = null, string? status = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CrmActivityDto>>(new { op = "list_crm_activities", customer_id = customerId, status }, ct);
+
+    public Task<CoreResult<CrmActivityDto>> CreateCrmActivityAsync(
+        string customerId, string activityType, string subject, string? description, long? dueDateMs, string priority, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CrmActivityDto>(new
+        {
+            op = "create_crm_activity",
+            customer_id = customerId,
+            activity_type = activityType,
+            subject,
+            description,
+            due_date_ms = dueDateMs,
+            priority
+        }, ct);
+
+    public Task<CoreResult<bool>> UpdateCrmActivityStatusAsync(string activityId, string status, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "update_crm_activity_status", activity_id = activityId, status }, ct);
+
+    public Task<CoreResult<List<CustomerSkuPriceDto>>> ListCustomerSkuPricesAsync(
+        string? customerId = null, bool includeInactive = true, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CustomerSkuPriceDto>>(new
+        {
+            op = "list_customer_sku_prices",
+            customer_id = customerId,
+            include_inactive = includeInactive
+        }, ct);
+
+    public Task<CoreResult<CustomerSkuPriceDto>> CreateCustomerSkuPriceAsync(
+        string customerId, string productId, string pricingType, long? fixedPriceMinor,
+        long discountBps, string currencyCode, long? effectiveFromMs = null, long? effectiveToMs = null,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<CustomerSkuPriceDto>(new
+        {
+            op = "create_customer_sku_price",
+            customer_id = customerId,
+            product_id = productId,
+            pricing_type = pricingType,
+            fixed_price_minor = fixedPriceMinor,
+            discount_bps = discountBps,
+            currency_code = currencyCode,
+            effective_from_ms = effectiveFromMs,
+            effective_to_ms = effectiveToMs
+        }, ct);
+
+    public Task<CoreResult<bool>> SetCustomerSkuPriceActiveAsync(string ruleId, bool isActive, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new
+        {
+            op = "set_customer_sku_price_active",
+            rule_id = ruleId,
+            is_active = isActive
+        }, ct);
+
+    public Task<CoreResult<ResolvedCustomerPriceDto>> ResolveCustomerProductPriceAsync(
+        string? customerId, string productId, long? asOfMs = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<ResolvedCustomerPriceDto>(new
+        {
+            op = "resolve_customer_product_price",
+            customer_id = customerId,
+            product_id = productId,
+            as_of_ms = asOfMs
+        }, ct);
+
+    public Task<CoreResult<ProductPageDto>> ListActiveProductsPageAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<ProductPageDto>(new
+        {
+            op = "list_products",
+            status = "active",
+            sort_by = "name",
+            sort_dir = "asc",
+            page = 1,
+            page_size = 200
+        }, ct);
 }

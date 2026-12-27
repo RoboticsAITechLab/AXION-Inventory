@@ -49,4 +49,21 @@ public partial class SettingsView : UserControl
             await vm.VerifyBackupAsync(dlg.FileName);
         }
     }
+
+    private void OnBrowseLogoClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel vm)
+        {
+            return;
+        }
+        var dlg = new OpenFileDialog
+        {
+            Title = "Select Business Logo",
+            Filter = "Images (*.png;*.jpg;*.jpeg;*.webp)|*.png;*.jpg;*.jpeg;*.webp"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            vm.DocumentLogoPath = dlg.FileName;
+        }
+    }
 }

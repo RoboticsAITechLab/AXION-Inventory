@@ -65,20 +65,42 @@
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
             <DockPanel>
-              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReloadAllCommand}" Margin="0,0,6,0" />
-                <Button Content="Reconcile Ledger" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReconcileCommand}" />
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <Button Content="Export CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportStockCsvClick" Margin="0,0,6,0"
+                        ToolTip="Export the currently visible stock level rows to a UTF-8 CSV file" />
+                <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReloadAllCommand}" Margin="0,0,6,0"
+                        ToolTip="Reload stock KPIs, levels, and movement history from SQLite" />
+                <Button Content="Reconcile Ledger" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReconcileCommand}"
+                        ToolTip="Verify that stock balances match the immutable stock movement ledger" />
               </StackPanel>
-              <WrapPanel VerticalAlignment="Center">
-                <TextBox Width="220" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0"
-                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search Name, SKU, or Barcode" />
-                <ComboBox Width="145" Margin="0,0,8,0" Style="{StaticResource AxionComboBoxStyle}"
-                          ItemsSource="{Binding CategoryFilterOptions}" SelectedValue="{Binding FilterCategoryId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-                <ComboBox Width="130" Margin="0,0,8,0" Style="{StaticResource AxionComboBoxStyle}"
-                          ItemsSource="{Binding StatusOptions}" SelectedValue="{Binding FilterStatus}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-                <ComboBox Width="130" Margin="0,0,8,0" Style="{StaticResource AxionComboBoxStyle}"
-                          ItemsSource="{Binding SortOptions}" SelectedValue="{Binding SortBy}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-                <Button Content="Search" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SearchCatalogueCommand}" />
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Search (Enter)" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="210" Style="{StaticResource AxionTextBoxStyle}"
+                           Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Search Name, SKU, or Barcode (press Enter to search)">
+                    <TextBox.InputBindings>
+                      <KeyBinding Key="Return" Command="{Binding SearchCatalogueCommand}" />
+                    </TextBox.InputBindings>
+                  </TextBox>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Category" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="140" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding CategoryFilterOptions}" SelectedValue="{Binding FilterCategoryId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Stock Status" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="125" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding StatusOptions}" SelectedValue="{Binding FilterStatus}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Sort By" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="125" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding SortOptions}" SelectedValue="{Binding SortBy}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+                </StackPanel>
+                <Button Content="Search" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SearchCatalogueCommand}" Margin="0,0,6,0" VerticalAlignment="Bottom" />
+                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetCatalogueFiltersCommand}" VerticalAlignment="Bottom" />
               </WrapPanel>
             </DockPanel>
           </Border>
@@ -93,19 +115,26 @@
               </StackPanel>
               <WrapPanel VerticalAlignment="Center">
                 <Button Content="Stock In" Style="{StaticResource PrimaryButtonStyle}" Click="OnStockInClick" Margin="0,0,6,0"
-                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}"
+                        ToolTip="Add stock received manually (recorded in the immutable stock ledger)" />
                 <Button Content="Stock Out" Style="{StaticResource SecondaryButtonStyle}" Click="OnStockOutClick" Margin="0,0,6,0"
-                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}"
+                        ToolTip="Deduct stock issued manually (prevents negative stock)" />
                 <Button Content="Opening Stock" Style="{StaticResource SecondaryButtonStyle}" Click="OnOpeningStockClick" Margin="0,0,6,0"
-                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}"
+                        ToolTip="Record initial opening balance for this product" />
                 <Button Content="Adjust" Style="{StaticResource SecondaryButtonStyle}" Click="OnAdjustClick" Margin="0,0,6,0"
-                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}"
+                        ToolTip="Increase or decrease stock with a mandatory audit reason" />
                 <Button Content="Damaged" Style="{StaticResource DangerOutlineButtonStyle}" Click="OnDamagedClick" Margin="0,0,6,0"
-                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}"
+                        ToolTip="Write off damaged stock with a mandatory reason" />
                 <Button Content="Expired" Style="{StaticResource DangerOutlineButtonStyle}" Click="OnExpiredClick" Margin="0,0,6,0"
-                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}"
+                        ToolTip="Write off expired stock with a mandatory reason" />
                 <Button Content="Details" Style="{StaticResource SecondaryButtonStyle}" Click="OnDetailsClick"
-                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                        IsEnabled="{Binding SelectedItem, Converter={StaticResource ObjectNotNullToBoolConverter}}"
+                        ToolTip="Inspect detailed stock and movement summary for this product" />
               </WrapPanel>
             </DockPanel>
           </Border>
@@ -133,11 +162,27 @@
       <TabItem Header="Movement History">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-            <StackPanel Orientation="Horizontal">
-              <TextBox Width="250" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding HistorySearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search product, SKU, or reason" />
-              <ComboBox Width="190" Margin="0,0,8,0" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding MovementTypeOptions}" SelectedValue="{Binding HistoryMovementType}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-              <Button Content="Filter" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SearchHistoryCommand}" />
-            </StackPanel>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Export CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportMovementsCsvClick" VerticalAlignment="Bottom"
+                      ToolTip="Export the currently visible movement history rows to a UTF-8 CSV file" />
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Search (Enter)" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="240" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding HistorySearchText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Search product, SKU, or reason (press Enter to filter)">
+                    <TextBox.InputBindings>
+                      <KeyBinding Key="Return" Command="{Binding SearchHistoryCommand}" />
+                    </TextBox.InputBindings>
+                  </TextBox>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0">
+                  <TextBlock Text="Movement Type" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="190" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding MovementTypeOptions}" SelectedValue="{Binding HistoryMovementType}" SelectedValuePath="Id" DisplayMemberPath="Label" />
+                </StackPanel>
+                <Button Content="Filter" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SearchHistoryCommand}" Margin="0,0,6,0" VerticalAlignment="Bottom" />
+                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetHistoryFiltersCommand}" VerticalAlignment="Bottom" />
+              </WrapPanel>
+            </DockPanel>
           </Border>
           <Border DockPanel.Dock="Bottom" Style="{StaticResource ToolbarCardStyle}" Margin="0,12,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

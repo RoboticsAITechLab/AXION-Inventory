@@ -1,0 +1,46 @@
+<Window x:Class="Axion.Desktop.Views.SignatureSetupDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Set Digital Signature for Invoices"
+        Width="480" Height="410"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{DynamicResource BackgroundBrush}">
+  <DockPanel Margin="22">
+    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <TextBlock Text="Authorized Digital Signature" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+      <TextBlock Text="No digital signature is configured yet. Set your signature image and/or authorized signatory name below — it will appear on all generated invoices."
+                 FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Content="Skip for Now" Style="{StaticResource SecondaryButtonStyle}" Width="105" Margin="0,0,8,0" Click="OnSkipClick" />
+        <Button Content="Save &amp; Continue" Style="{StaticResource PrimaryButtonStyle}" Width="135" Click="OnSaveClick" />
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel>
+      <TextBlock Text="Authorized Signatory Name" Style="{StaticResource FieldLabelStyle}" />
+      <TextBox x:Name="SignatoryNameBox" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,0,10" ToolTip="e.g. Rahul Sharma" />
+
+      <TextBlock Text="Designation / Title" Style="{StaticResource FieldLabelStyle}" />
+      <TextBox x:Name="SignatoryTitleBox" Style="{StaticResource AxionTextBoxStyle}" Text="Authorized Signatory" Margin="0,0,0,12" ToolTip="e.g. Proprietor, Director, Manager" />
+
+      <TextBlock Text="Signature Image (PNG / JPG — Optional)" Style="{StaticResource FieldLabelStyle}" />
+      <DockPanel Margin="0,0,0,8">
+        <Button DockPanel.Dock="Right" Content="Browse..." Style="{StaticResource SecondaryButtonStyle}" Width="90" Margin="8,0,0,0" Click="OnBrowseClick" />
+        <TextBox x:Name="SignaturePathBox" Style="{StaticResource AxionTextBoxStyle}" IsReadOnly="True" />
+      </DockPanel>
+
+      <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Height="82" Background="{DynamicResource SurfaceBrush}" Padding="8">
+        <Grid>
+          <TextBlock x:Name="PreviewPlaceholder" Text="Signature preview will appear here" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+          <Image x:Name="SignaturePreview" Stretch="Uniform" Visibility="Collapsed" />
+        </Grid>
+      </Border>
+    </StackPanel>
+  </DockPanel>
+</Window>
