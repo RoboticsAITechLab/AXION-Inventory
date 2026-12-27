@@ -2,15 +2,16 @@
 //! Extensible Tax Configuration, and Cloud-Readiness Configuration.
 
 use crate::{STATUS_BAD_REQUEST, err_json, map_storage_err, ok_json};
-use axion_domain::EntityId;
+use axion_domain::{ComputedTaxComponent, EntityId, TaxCalculationResult};
 use axion_storage::{
     BusinessProfileRecord, BusinessTaxIdentifierInput, BusinessTaxIdentifierRecord,
     CloudConfigRecord, CountryMetadata, CurrencyMetadata, Database, RegionalSettingsRecord,
-    TaxComponentInput, TaxComponentRecord, TaxIdTypeMetadata, TaxProfileRecord, create_tax_profile,
-    delete_business_tax_identifier, find_country, get_business_profile, get_cloud_configuration,
-    get_regional_settings, list_business_tax_identifiers, list_countries, list_currencies,
-    list_tax_profiles, save_business_profile, save_business_tax_identifier,
-    save_cloud_configuration, save_regional_settings,
+    TaxBreakdownLineRecord, TaxComponentInput, TaxComponentRecord, TaxIdTypeMetadata,
+    TaxProfileRecord, calculate_tax_preview, create_tax_profile, delete_business_tax_identifier,
+    find_country, get_business_profile, get_cloud_configuration, get_regional_settings,
+    list_business_tax_identifiers, list_countries, list_currencies,
+    list_tax_breakdown_for_document, list_tax_profiles, save_business_profile,
+    save_business_tax_identifier, save_cloud_configuration, save_regional_settings,
 };
 use serde::{Deserialize, Serialize};
 
@@ -80,6 +81,15 @@ enum ConfigCommand {
     },
     DeleteBusinessTaxIdentifier {
         id: String,
+    },
+    CalculateTaxPreview {
+        tax_profile_id: String,
+        net_amount_minor: i64,
+        currency_code: String,
+    },
+    ListTaxBreakdown {
+        document_type: String,
+        document_id: String,
     },
 }
 
@@ -359,6 +369,99 @@ impl From<BusinessTaxIdentifierRecord> for BusinessTaxIdentifierDto {
     }
 }
 
+#[derive(Serialize)]
+struct ComputedTaxComponentDto {
+    code: String,
+    label: String,
+    jurisdiction: Option<String>,
+    rate_bps: i64,
+    taxable_minor: i64,
+    tax_minor: i64,
+}
+
+impl From<ComputedTaxComponent> for ComputedTaxComponentDto {
+    fn from(c: ComputedTaxComponent) -> Self {
+        Self {
+            code: c.code,
+            label: c.label,
+            jurisdiction: c.jurisdiction,
+            rate_bps: c.rate_bps,
+            taxable_minor: c.taxable_minor,
+            tax_minor: c.tax_minor,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct TaxCalculationResultDto {
+    currency_code: String,
+    is_inclusive: bool,
+    is_exempt: bool,
+    total_rate_bps: i64,
+    taxable_minor: i64,
+    total_tax_minor: i64,
+    total_minor: i64,
+    components: Vec<ComputedTaxComponentDto>,
+}
+
+impl From<TaxCalculationResult> for TaxCalculationResultDto {
+    fn from(r: TaxCalculationResult) -> Self {
+        Self {
+            currency_code: r.currency_code,
+            is_inclusive: r.is_inclusive,
+            is_exempt: r.is_exempt,
+            total_rate_bps: r.total_rate_bps,
+            taxable_minor: r.taxable_minor,
+            total_tax_minor: r.total_tax_minor,
+            total_minor: r.total_minor,
+            components: r
+                .components
+                .into_iter()
+                .map(ComputedTaxComponentDto::from)
+                .collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct TaxBreakdownLineDto {
+    id: String,
+    document_type: String,
+    document_id: String,
+    line_id: String,
+    tax_profile_id: Option<String>,
+    component_code: String,
+    component_label: String,
+    jurisdiction: Option<String>,
+    rate_bps: i64,
+    is_inclusive: bool,
+    taxable_minor: i64,
+    tax_minor: i64,
+    currency_code: String,
+    created_at: i64,
+}
+
+impl From<TaxBreakdownLineRecord> for TaxBreakdownLineDto {
+    fn from(r: TaxBreakdownLineRecord) -> Self {
+        Self {
+            id: r.id,
+            document_type: r.document_type,
+            document_id: r.document_id,
+            line_id: r.line_id,
+            tax_profile_id: r.tax_profile_id,
+            component_code: r.component_code,
+            component_label: r.component_label,
+            jurisdiction: r.jurisdiction,
+            rate_bps: r.rate_bps,
+            is_inclusive: r.is_inclusive,
+            taxable_minor: r.taxable_minor,
+            tax_minor: r.tax_minor,
+            currency_code: r.currency_code,
+            created_at: r.created_at,
+        }
+    }
+}
+
 const CONFIG_OPS: &[&str] = &[
     "get_business_profile",
     "save_business_profile",
@@ -374,6 +477,8 @@ const CONFIG_OPS: &[&str] = &[
     "list_business_tax_identifiers",
     "save_business_tax_identifier",
     "delete_business_tax_identifier",
+    "calculate_tax_preview",
+    "list_tax_breakdown",
 ];
 
 /// Handles Part 1 international configuration FFI commands.
@@ -594,6 +699,41 @@ pub(crate) fn try_dispatch_config(
                 STATUS_BAD_REQUEST,
                 "BAD_REQUEST",
                 format!("Invalid tax identifier id: {e}"),
+            ),
+        },
+        ConfigCommand::CalculateTaxPreview {
+            tax_profile_id,
+            net_amount_minor,
+            currency_code,
+        } => match EntityId::parse_str(&tax_profile_id) {
+            Ok(pid) => {
+                match calculate_tax_preview(db, bid, pid, net_amount_minor, &currency_code) {
+                    Ok(calc) => ok_json(TaxCalculationResultDto::from(calc)),
+                    Err(e) => map_storage_err(e),
+                }
+            }
+            Err(e) => err_json(
+                STATUS_BAD_REQUEST,
+                "BAD_REQUEST",
+                format!("Invalid tax_profile_id: {e}"),
+            ),
+        },
+        ConfigCommand::ListTaxBreakdown {
+            document_type,
+            document_id,
+        } => match EntityId::parse_str(&document_id) {
+            Ok(did) => match list_tax_breakdown_for_document(db, bid, &document_type, did) {
+                Ok(rows) => ok_json(
+                    rows.into_iter()
+                        .map(TaxBreakdownLineDto::from)
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            },
+            Err(e) => err_json(
+                STATUS_BAD_REQUEST,
+                "BAD_REQUEST",
+                format!("Invalid document_id: {e}"),
             ),
         },
     };

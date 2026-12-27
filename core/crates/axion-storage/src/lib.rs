@@ -29,6 +29,7 @@ pub mod sales_analytics;
 pub mod security;
 pub mod supplier_payments;
 pub mod supplier_profile;
+pub mod tax_engine;
 
 pub use accounting::{
     AccountRecord, AccountingPeriodRecord, AgingInvoiceRow, AgingReport, BalanceSheetReport,
@@ -174,4 +175,8 @@ pub use supplier_profile::{
     SupplierProductInput, SupplierProductRecord, SupplierProfile, SupplierProfileInput,
     create_supplier_product, create_supplier_profile, delete_supplier_product,
     get_supplier_profile, list_supplier_products, update_supplier_product, update_supplier_profile,
+};
+pub use tax_engine::{
+    TaxBreakdownLineRecord, calculate_tax_preview, list_tax_breakdown_for_document,
+    snapshot_tax_breakdown_for_line,
 };

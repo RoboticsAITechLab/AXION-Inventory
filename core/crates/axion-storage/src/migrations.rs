@@ -103,6 +103,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "global_country_config",
         sql: include_str!("../migrations/0017_global_country_config.sql"),
     },
+    Migration {
+        version: 18,
+        name: "universal_tax_engine",
+        sql: include_str!("../migrations/0018_universal_tax_engine.sql"),
+    },
 ];
 
 /// Metadata describing an applied migration row.

@@ -395,7 +395,7 @@ fn changing_country_and_currency_preserves_historical_invoices() {
     assert_eq!(invoices[0].currency_code, "USD");
     assert_eq!(invoices[0].total_minor, total);
 
-    assert_eq!(current_schema_version(&db).unwrap(), 17);
+    assert_eq!(current_schema_version(&db).unwrap(), 18);
     let integrity: String = db
         .connection()
         .query_row("PRAGMA integrity_check;", [], |r| r.get(0))

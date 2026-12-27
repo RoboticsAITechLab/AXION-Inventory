@@ -186,3 +186,43 @@ public sealed class BusinessTaxIdentifierDto
 
     public string PrimaryDisplay => IsPrimary ? "Primary" : "";
 }
+
+public sealed class ComputedTaxComponentDto
+{
+    [JsonPropertyName("code")] public string Code { get; set; } = "";
+    [JsonPropertyName("label")] public string Label { get; set; } = "";
+    [JsonPropertyName("jurisdiction")] public string? Jurisdiction { get; set; }
+    [JsonPropertyName("rate_bps")] public long RateBps { get; set; }
+    [JsonPropertyName("taxable_minor")] public long TaxableMinor { get; set; }
+    [JsonPropertyName("tax_minor")] public long TaxMinor { get; set; }
+}
+
+public sealed class TaxCalculationResultDto
+{
+    [JsonPropertyName("currency_code")] public string CurrencyCode { get; set; } = "";
+    [JsonPropertyName("is_inclusive")] public bool IsInclusive { get; set; }
+    [JsonPropertyName("is_exempt")] public bool IsExempt { get; set; }
+    [JsonPropertyName("total_rate_bps")] public long TotalRateBps { get; set; }
+    [JsonPropertyName("taxable_minor")] public long TaxableMinor { get; set; }
+    [JsonPropertyName("total_tax_minor")] public long TotalTaxMinor { get; set; }
+    [JsonPropertyName("total_minor")] public long TotalMinor { get; set; }
+    [JsonPropertyName("components")] public List<ComputedTaxComponentDto> Components { get; set; } = [];
+}
+
+public sealed class TaxBreakdownLineDto
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("document_type")] public string DocumentType { get; set; } = "";
+    [JsonPropertyName("document_id")] public string DocumentId { get; set; } = "";
+    [JsonPropertyName("line_id")] public string LineId { get; set; } = "";
+    [JsonPropertyName("tax_profile_id")] public string? TaxProfileId { get; set; }
+    [JsonPropertyName("component_code")] public string ComponentCode { get; set; } = "";
+    [JsonPropertyName("component_label")] public string ComponentLabel { get; set; } = "";
+    [JsonPropertyName("jurisdiction")] public string? Jurisdiction { get; set; }
+    [JsonPropertyName("rate_bps")] public long RateBps { get; set; }
+    [JsonPropertyName("is_inclusive")] public bool IsInclusive { get; set; }
+    [JsonPropertyName("taxable_minor")] public long TaxableMinor { get; set; }
+    [JsonPropertyName("tax_minor")] public long TaxMinor { get; set; }
+    [JsonPropertyName("currency_code")] public string CurrencyCode { get; set; } = "";
+    [JsonPropertyName("created_at")] public long CreatedAt { get; set; }
+}

@@ -168,4 +168,28 @@ public sealed class BusinessConfigService
 
     public Task<CoreResult<bool>> DeleteTaxIdentifierAsync(string id, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<bool>(new { op = "delete_business_tax_identifier", id }, ct);
+
+    public Task<CoreResult<TaxCalculationResultDto>> CalculateTaxPreviewAsync(
+        string taxProfileId,
+        long netAmountMinor,
+        string currencyCode,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<TaxCalculationResultDto>(new
+        {
+            op = "calculate_tax_preview",
+            tax_profile_id = taxProfileId,
+            net_amount_minor = netAmountMinor,
+            currency_code = currencyCode
+        }, ct);
+
+    public Task<CoreResult<List<TaxBreakdownLineDto>>> ListTaxBreakdownAsync(
+        string documentType,
+        string documentId,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<TaxBreakdownLineDto>>(new
+        {
+            op = "list_tax_breakdown",
+            document_type = documentType,
+            document_id = documentId
+        }, ct);
 }
