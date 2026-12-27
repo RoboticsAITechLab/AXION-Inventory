@@ -18,7 +18,7 @@
         <TextBox Grid.Column="1" VerticalAlignment="Center"
                  Style="{StaticResource AxionTextBoxStyle}"
                  Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                 ToolTip="Search module, field name, or example (e.g. Barcode, SKU, GST, Password)" />
+                 ToolTip="Search module, field name, or example (e.g. Barcode, SKU, Tax, Password)" />
       </Grid>
     </Border>
 

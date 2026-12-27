@@ -115,8 +115,8 @@ public sealed partial class HelpGuideViewModel : ObservableObject
                 new("Product Name", "Customer-facing item name", "Basmati Rice 5kg", "Required; keep clear for invoice printing"),
                 new("SKU", "Unique internal stock code", "RICE-5KG-001", "Auto-uppercased; unique per business"),
                 new("Barcode", "Scanner/EAN/UPC code (optional)", "0089012345678", "Preserves leading zeros; USB scanners work directly"),
-                new("Purchase Cost", "Your buying cost per unit (INR)", "420.00", "Stored as exact integer paise (no floating point)"),
-                new("Selling Price", "Customer sale price per unit (INR)", "550.00", "Cannot be negative"),
+                new("Purchase Cost", "Your buying cost per unit (active currency)", "420.00", "Stored as exact integer minor units (no floating point)"),
+                new("Selling Price", "Customer sale price per unit (active currency)", "550.00", "Cannot be negative"),
                 new("Tax Rate (%)", "Applicable tax percentage", "5 or 18", "Stored in basis points (100 bps = 1%)"),
                 new("Reorder Level", "Alert threshold for low stock", "10 or 2.5000", "Supports up to 4 decimals (kg, ltr, m)")
             ]),
@@ -174,8 +174,8 @@ public sealed partial class HelpGuideViewModel : ObservableObject
                 new("Account Code", "Numeric GL code (1xxx Asset, 2xxx Liability, 3xxx Equity, 4xxx Revenue, 5xxx Expense)", "5500", "Must be unique per business"),
                 new("Account Name", "Descriptive ledger name", "Packaging Material", "Appears on Trial Balance, P&L & GL"),
                 new("Account Type", "Top-level financial category", "EXPENSE", "Determines normal Debit/Credit balance"),
-                new("Journal Amount (INR)", "Exact transaction amount", "2500.50", "Debit and Credit must match exactly"),
-                new("Expense Tax (INR)", "Optional input tax paid (e.g. GST)", "450.00 (or 0)", "Automatically debited to Input Tax Receivable (1400)"),
+                new("Journal Amount", "Exact transaction amount in active currency", "2500.50", "Debit and Credit must match exactly"),
+                new("Expense Tax", "Optional input tax paid (VAT / Sales Tax / GST)", "450.00 (or 0)", "Automatically debited to Input Tax Receivable (1400)"),
                 new("Transfer Note", "Reference for Cash ↔ Bank move", "Cash deposit to HDFC", "Creates a balanced journal entry automatically")
             ]),
         new(

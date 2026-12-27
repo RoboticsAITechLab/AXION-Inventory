@@ -430,14 +430,14 @@
         </ScrollViewer>
       </TabItem>
 
-      <!-- 11. GST Summary & Financial PDF Exports -->
-      <TabItem Header="GST &amp; PDF Reports">
+      <!-- 11. Tax Summary & Financial PDF Exports -->
+      <TabItem Header="Tax &amp; PDF Reports">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
           <StackPanel>
             <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12" Padding="14">
               <WrapPanel VerticalAlignment="Center">
-                <Button Content="Load GST Summary" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RefreshGstCommand}" Margin="0,0,8,4" />
-                <Button Content="GST PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportGstPdfClick" Margin="0,0,6,4" />
+                <Button Content="Load Tax Summary" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RefreshGstCommand}" Margin="0,0,8,4" />
+                <Button Content="Tax PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportGstPdfClick" Margin="0,0,6,4" />
                 <Button Content="Trial Balance PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportTrialBalancePdfClick" Margin="0,0,6,4" />
                 <Button Content="Trial Balance CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportTrialBalanceCsvClick" Margin="0,0,6,4" />
                 <Button Content="P&amp;L PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportPnlPdfClick" Margin="0,0,6,4" />
@@ -458,13 +458,13 @@
               </Border>
               <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="12">
                 <StackPanel>
-                  <TextBlock Text="OUTPUT GST (2100)" Style="{StaticResource KpiLabelStyle}" />
+                  <TextBlock Text="OUTPUT TAX (2100)" Style="{StaticResource KpiLabelStyle}" />
                   <TextBlock Text="{Binding GstSummary.OutputTaxDisplay, FallbackValue=0.00}" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource WarningBrush}" />
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="12">
                 <StackPanel>
-                  <TextBlock Text="INPUT GST CREDIT (1400)" Style="{StaticResource KpiLabelStyle}" />
+                  <TextBlock Text="INPUT TAX CREDIT (1400)" Style="{StaticResource KpiLabelStyle}" />
                   <TextBlock Text="{Binding GstSummary.InputTaxDisplay, FallbackValue=0.00}" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource SuccessBrush}" />
                 </StackPanel>
               </Border>
@@ -477,7 +477,7 @@
             </UniformGrid>
             <Border Style="{StaticResource CardStyle}" Padding="14">
               <StackPanel>
-                <TextBlock Text="{Binding GstSummary.ReconciliationDisplay, FallbackValue=Click Load GST Summary}" FontSize="14" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding GstSummary.ReconciliationDisplay, FallbackValue=Click Load Tax Summary}" FontSize="14" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding GstSummary.BasisNote, FallbackValue=Preparation/reconciliation summary derived from stored invoice tax snapshots and GL accounts 2100/1400.}"
                            Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,6,0,0" />
               </StackPanel>
@@ -486,8 +486,8 @@
         </ScrollViewer>
       </TabItem>
 
-      <!-- 12. HSN / SAC Classification & Outward Tax Summary -->
-      <TabItem Header="HSN / SAC">
+      <!-- 12. Product Tax Classification (HSN / SAC / HS) & Outward Tax Summary -->
+      <TabItem Header="Tax Codes (HSN/HS)">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
             <WrapPanel VerticalAlignment="Bottom">

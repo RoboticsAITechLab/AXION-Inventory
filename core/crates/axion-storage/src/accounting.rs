@@ -531,7 +531,7 @@ const DEFAULT_ACCOUNTS: &[(&str, &str, &str, &str)] = &[
         "1400",
         "Input Tax Receivable",
         "ASSET",
-        "Configurable input tax / GST credit",
+        "Configurable input tax credit",
     ),
     (
         "2000",
@@ -543,7 +543,7 @@ const DEFAULT_ACCOUNTS: &[(&str, &str, &str, &str)] = &[
         "2100",
         "Output Tax Payable",
         "LIABILITY",
-        "Configurable output tax / GST liability",
+        "Configurable output tax liability",
     ),
     (
         "3000",
@@ -669,7 +669,17 @@ pub fn seed_default_accounts(
             )
             .optional()?;
         if let (Some(in_id), Some(out_id)) = (input_tax, output_tax) {
-            for tax_code in ["GST", "CGST", "SGST", "IGST"] {
+            for tax_code in [
+                "SALES_TAX",
+                "VAT",
+                "HST",
+                "PST",
+                "QST",
+                "GST",
+                "CGST",
+                "SGST",
+                "IGST",
+            ] {
                 let tid = EntityId::new_v7();
                 tx.execute(
                     "INSERT OR IGNORE INTO tax_account_mappings (

@@ -470,6 +470,6 @@ pub fn get_gst_summary(
         gl_output_tax_minor,
         gl_input_tax_minor,
         is_reconciled,
-        basis_note: "Preparation/reconciliation summary derived from stored invoice tax snapshots and GL accounts 2100/1400. Not a direct GSTN portal filing.".to_owned(),
+        basis_note: "Preparation/reconciliation summary derived from stored invoice tax snapshots and GL accounts 2100/1400. Not a direct tax authority portal filing.".to_owned(),
     })
 }

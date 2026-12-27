@@ -102,7 +102,7 @@ public static class FinancialPdfGenerator
                 page.Header().Column(col =>
                 {
                     col.Item().Text(businessName).FontSize(16).SemiBold();
-                    col.Item().Text($"GST Preparation & GL Reconciliation Summary ({currencyCode})")
+                    col.Item().Text($"{ActiveCurrencyContext.TaxRegimeName} Preparation & GL Reconciliation Summary ({currencyCode})")
                         .FontSize(11).FontColor(Colors.Grey.Darken2);
                     col.Item().Text($"Generated: {DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}")
                         .FontSize(8).FontColor(Colors.Grey.Medium);
@@ -128,9 +128,9 @@ public static class FinancialPdfGenerator
                         });
 
                         AddRow(table, $"Outward Taxable Sales ({gst.OutwardInvoiceCount} invoice(s))", gst.OutwardTaxableDisplay);
-                        AddRow(table, "Output Tax / GST Collected", gst.OutputTaxDisplay);
+                        AddRow(table, "Output Tax Collected", gst.OutputTaxDisplay);
                         AddRow(table, $"Inward Taxable Purchases ({gst.InwardInvoiceCount} bill(s))", gst.InwardTaxableDisplay);
-                        AddRow(table, "Input Tax / GST Credit", gst.InputTaxDisplay);
+                        AddRow(table, "Input Tax Credit", gst.InputTaxDisplay);
                         AddRow(table, "Net Tax Liability (Output − Input)", gst.NetLiabilityDisplay);
                         AddRow(table, "GL Output Tax Balance (Acct 2100)", gst.GlOutputTaxDisplay);
                         AddRow(table, "GL Input Tax Balance (Acct 1400)", gst.GlInputTaxDisplay);
@@ -492,7 +492,7 @@ public static class FinancialPdfGenerator
                 page.Header().Column(col =>
                 {
                     col.Item().Text(businessName).FontSize(15).SemiBold();
-                    col.Item().Text($"HSN / SAC Outward Tax Summary ({currencyCode})").FontSize(11).FontColor(Colors.Grey.Darken2);
+                    col.Item().Text($"Tax Classification (HSN / SAC / HS) Outward Summary ({currencyCode})").FontSize(11).FontColor(Colors.Grey.Darken2);
                     col.Item().Text($"Generated: {DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}").FontSize(8).FontColor(Colors.Grey.Medium);
                     col.Item().PaddingVertical(5).LineHorizontal(1).LineColor(Colors.Grey.Lighten1);
                 });
@@ -513,7 +513,7 @@ public static class FinancialPdfGenerator
                         });
                         t.Header(h =>
                         {
-                            h.Cell().Text("HSN / SAC").SemiBold();
+                            h.Cell().Text("Tax Code").SemiBold();
                             h.Cell().Text("Description").SemiBold();
                             h.Cell().AlignRight().Text("Qty").SemiBold();
                             h.Cell().AlignRight().Text("Taxable").SemiBold();
