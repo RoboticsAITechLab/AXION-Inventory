@@ -398,6 +398,9 @@ fn map_constraint_error(err: rusqlite::Error, context: &str) -> StorageError {
                 "Another active product already uses this barcode.".to_owned(),
             );
         }
+        if msg.contains("categories.business_id, categories.name") {
+            return StorageError::Conflict("A category with this name already exists.".to_owned());
+        }
         if msg.contains("brands.business_id, brands.name") {
             return StorageError::Conflict("A brand with this name already exists.".to_owned());
         }
@@ -599,6 +602,54 @@ pub fn archive_category(
             return Err(StorageError::NotFound("Category not found or already archived.".to_owned()));
         }
         write_audit(tx, business_id, "CATEGORY_ARCHIVED", "CATEGORY", category_id, "{}", now)?;
+        Ok(())
+    })
+}
+
+/// Restores a previously archived category if no active category has the same name.
+pub fn restore_category(
+    db: &mut Database,
+    business_id: EntityId,
+    category_id: EntityId,
+) -> Result<(), StorageError> {
+    db.with_write_tx(|tx| {
+        let name: Option<String> = tx
+            .query_row(
+                "SELECT name FROM categories WHERE id = ?1 AND business_id = ?2 AND deleted_at IS NOT NULL",
+                params![category_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let Some(cat_name) = name else {
+            return Err(StorageError::NotFound(
+                "Archived category not found or already active.".to_owned(),
+            ));
+        };
+        let conflict: Option<i64> = tx
+            .query_row(
+                "SELECT 1 FROM categories
+                 WHERE business_id = ?1 AND lower(name) = lower(?2) AND deleted_at IS NULL AND id != ?3
+                 LIMIT 1",
+                params![
+                    business_id.as_bytes().as_slice(),
+                    cat_name,
+                    category_id.as_bytes().as_slice()
+                ],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if conflict.is_some() {
+            return Err(StorageError::Conflict(format!(
+                "Cannot restore category '{cat_name}': another active category already uses this name."
+            )));
+        }
+        let now = UtcTimestamp::now().epoch_millis();
+        tx.execute(
+            "UPDATE categories SET is_active = 1, deleted_at = NULL, version = version + 1, updated_at = ?1
+             WHERE id = ?2 AND business_id = ?3",
+            params![now, category_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+        )?;
+        write_audit(tx, business_id, "CATEGORY_RESTORED", "CATEGORY", category_id, "{}", now)?;
         Ok(())
     })
 }
@@ -1104,6 +1155,163 @@ pub fn archive_product(
             return Err(StorageError::NotFound("Product not found or already archived.".to_owned()));
         }
         write_audit(tx, business_id, "PRODUCT_ARCHIVED", "PRODUCT", product_id, "{}", now)?;
+        Ok(())
+    })
+}
+
+/// Restores a previously archived product, preserving all original fields and
+/// rejecting duplicate active SKU or barcode conflicts.
+pub fn restore_product(
+    db: &mut Database,
+    business_id: EntityId,
+    product_id: EntityId,
+) -> Result<ProductRecord, StorageError> {
+    db.with_write_tx(|tx| {
+        let row: Option<(String, Option<String>)> = tx
+            .query_row(
+                "SELECT sku, barcode FROM products
+                 WHERE id = ?1 AND business_id = ?2 AND (deleted_at IS NOT NULL OR is_active = 0)",
+                params![product_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((sku, barcode)) = row else {
+            return Err(StorageError::NotFound(
+                "Archived product not found or already active.".to_owned(),
+            ));
+        };
+
+        let sku_conflict: Option<i64> = tx
+            .query_row(
+                "SELECT 1 FROM products
+                 WHERE business_id = ?1 AND sku = ?2 AND deleted_at IS NULL AND is_active = 1 AND id != ?3
+                 LIMIT 1",
+                params![business_id.as_bytes().as_slice(), sku, product_id.as_bytes().as_slice()],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if sku_conflict.is_some() {
+            return Err(StorageError::Conflict(format!(
+                "Cannot restore product: another active product already uses SKU '{sku}'."
+            )));
+        }
+
+        if let Some(ref bc) = barcode {
+            let bc_conflict: Option<i64> = tx
+                .query_row(
+                    "SELECT 1 FROM products
+                     WHERE business_id = ?1 AND barcode = ?2 AND deleted_at IS NULL AND is_active = 1 AND id != ?3
+                     LIMIT 1",
+                    params![business_id.as_bytes().as_slice(), bc, product_id.as_bytes().as_slice()],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            if bc_conflict.is_some() {
+                return Err(StorageError::Conflict(format!(
+                    "Cannot restore product: another active product already uses barcode '{bc}'."
+                )));
+            }
+        }
+
+        let now = UtcTimestamp::now().epoch_millis();
+        tx.execute(
+            "UPDATE products SET is_active = 1, deleted_at = NULL, version = version + 1, updated_at = ?1
+             WHERE id = ?2 AND business_id = ?3",
+            params![now, product_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+        )
+        .map_err(|e| map_constraint_error(e, "restore product"))?;
+
+        let summary = format!(r#"{{"sku":"{sku}"}}"#);
+        write_audit(tx, business_id, "PRODUCT_RESTORED", "PRODUCT", product_id, &summary, now)?;
+        Ok(())
+    })?;
+
+    get_product(db, business_id, product_id)?.ok_or_else(|| {
+        StorageError::NotFound("Restored product could not be read back.".to_owned())
+    })
+}
+
+/// Safely deletes an unused product inside a transaction.
+///
+/// Blocks deletion if ANY stock, sales, purchase, warehouse, valuation, or supplier
+/// record references the product. Never cascade-deletes historical records.
+pub fn delete_product(
+    db: &mut Database,
+    business_id: EntityId,
+    product_id: EntityId,
+) -> Result<(), StorageError> {
+    const REFERENCE_CHECKS: &[(&str, &str)] = &[
+        ("stock_movements", "stock movement history"),
+        ("stock_balances", "stock balance records"),
+        ("warehouse_stock", "warehouse stock records"),
+        ("warehouse_transfers", "warehouse transfer history"),
+        ("stock_verification_items", "stock verification counts"),
+        ("sale_items", "sales history"),
+        ("sales_order_items", "sales orders"),
+        ("sales_fulfilment_items", "sales fulfilments"),
+        ("sales_invoice_items", "sales invoices"),
+        ("return_items", "sales returns"),
+        ("sales_return_line_links", "sales return traceability links"),
+        ("purchase_items", "purchase history"),
+        ("purchase_requisition_items", "purchase requisitions"),
+        ("purchase_order_items", "purchase orders"),
+        ("goods_receipt_items", "goods receipts (GRN)"),
+        ("purchase_return_items", "purchase returns"),
+        (
+            "inventory_valuation_layers",
+            "inventory valuation (FIFO) layers",
+        ),
+        (
+            "inventory_valuation_layer_consumptions",
+            "FIFO consumption history",
+        ),
+        ("inventory_valuation_layer_returns", "FIFO return history"),
+        (
+            "inventory_valuation_layer_transfers",
+            "FIFO transfer history",
+        ),
+        ("supplier_products", "supplier product catalogue mappings"),
+    ];
+
+    db.with_write_tx(|tx| {
+        let sku: Option<String> = tx
+            .query_row(
+                "SELECT sku FROM products WHERE id = ?1 AND business_id = ?2",
+                params![product_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let Some(sku) = sku else {
+            return Err(StorageError::NotFound("Product not found.".to_owned()));
+        };
+
+        let mut reasons: Vec<&str> = Vec::new();
+        for &(table, label) in REFERENCE_CHECKS {
+            let sql = format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE product_id = ?1)");
+            let has_ref: i64 = tx.query_row(&sql, [product_id.as_bytes().as_slice()], |r| r.get(0))?;
+            if has_ref == 1 {
+                reasons.push(label);
+            }
+        }
+
+        if !reasons.is_empty() {
+            return Err(StorageError::Conflict(format!(
+                "Cannot delete product '{sku}' because it is referenced by {}. Archive this product instead to preserve historical business records.",
+                reasons.join(", ")
+            )));
+        }
+
+        let deleted = tx.execute(
+            "DELETE FROM products WHERE id = ?1 AND business_id = ?2",
+            params![product_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+        )?;
+        if deleted == 0 {
+            return Err(StorageError::NotFound("Product not found.".to_owned()));
+        }
+
+        let now = UtcTimestamp::now().epoch_millis();
+        let summary = format!(r#"{{"sku":"{sku}"}}"#);
+        write_audit(tx, business_id, "PRODUCT_DELETED", "PRODUCT", product_id, &summary, now)?;
         Ok(())
     })
 }

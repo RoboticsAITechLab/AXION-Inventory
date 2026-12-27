@@ -124,6 +124,9 @@ public sealed class CatalogService : IDisposable
     public Task<CoreResult<bool>> ArchiveCategoryAsync(string id, CancellationToken ct = default) =>
         ExecuteAsync<bool>(new { op = "archive_category", id }, ct);
 
+    public Task<CoreResult<bool>> RestoreCategoryAsync(string id, CancellationToken ct = default) =>
+        ExecuteAsync<bool>(new { op = "restore_category", id }, ct);
+
     public Task<CoreResult<List<BrandDto>>> ListBrandsAsync(bool includeArchived = false, CancellationToken ct = default) =>
         ExecuteAsync<List<BrandDto>>(new { op = "list_brands", include_archived = includeArchived }, ct);
 
@@ -229,6 +232,12 @@ public sealed class CatalogService : IDisposable
 
     public Task<CoreResult<bool>> ArchiveProductAsync(string id, CancellationToken ct = default) =>
         ExecuteAsync<bool>(new { op = "archive_product", id }, ct);
+
+    public Task<CoreResult<ProductDto>> RestoreProductAsync(string id, CancellationToken ct = default) =>
+        ExecuteAsync<ProductDto>(new { op = "restore_product", id }, ct);
+
+    public Task<CoreResult<bool>> DeleteProductAsync(string id, CancellationToken ct = default) =>
+        ExecuteAsync<bool>(new { op = "delete_product", id }, ct);
 
     public void Dispose()
     {

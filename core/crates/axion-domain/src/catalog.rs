@@ -148,6 +148,11 @@ pub fn validate_image_ref(raw: Option<&str>) -> Result<Option<String>, DomainErr
 }
 
 /// Validates a non-negative monetary price against the business currency.
+///
+/// Explicit pricing policy:
+/// - Negative purchase costs (`cost_price_minor < 0`) are rejected.
+/// - Negative selling prices (`sale_price_minor < 0`) are rejected.
+/// - Zero (`0` minor units) is intentionally permitted for free, sample, or promotional products.
 pub fn validate_price(
     field: &'static str,
     price: Money,
@@ -160,10 +165,12 @@ pub fn validate_price(
         });
     }
     if price.amount_minor() < 0 {
-        return Err(DomainError::Validation {
-            field,
-            message: "Price cannot be negative.".to_owned(),
-        });
+        let message = match field {
+            "cost_price_minor" => "Purchase cost cannot be negative.".to_owned(),
+            "sale_price_minor" => "Selling price cannot be negative.".to_owned(),
+            _ => "Price cannot be negative.".to_owned(),
+        };
+        return Err(DomainError::Validation { field, message });
     }
     Ok(price)
 }

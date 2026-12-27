@@ -47,9 +47,9 @@ pub use catalog::{
     BrandRecord, BusinessContext, CategoryRecord, CreateProductInput, DEFAULT_UNITS, ProductPage,
     ProductQuery, ProductRecord, ProductSortField, ProductStatusFilter, SortDirection, UnitRecord,
     UpdateProductInput, archive_brand, archive_category, archive_product, create_brand,
-    create_category, create_product, create_unit, ensure_default_business, get_product,
-    list_brands, list_categories, list_products, list_units, update_brand, update_category,
-    update_product,
+    create_category, create_product, create_unit, delete_product, ensure_default_business,
+    get_product, list_brands, list_categories, list_products, list_units, restore_category,
+    restore_product, update_brand, update_category, update_product,
 };
 pub use commerce::{
     CustomerRecord, GrnItemSummary, PoItemSummary, PoLineInput, PurchaseInvoiceSummary,

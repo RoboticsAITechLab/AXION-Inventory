@@ -13,15 +13,24 @@ namespace Axion.Desktop.ViewModels;
 public sealed record LookupOption(string? Id, string Label);
 
 /// <summary>
-/// Product Details read-only presentation ViewModel.
+/// Product Details presentation ViewModel supporting safe deletion with backend guardrails.
 /// </summary>
-public sealed class ProductDetailsViewModel : ObservableObject
+public sealed partial class ProductDetailsViewModel : ObservableObject
 {
-    public ProductDetailsViewModel(ProductDto product, ProductImageService imageService)
+    private readonly CatalogService? _catalog;
+
+    [ObservableProperty] private string? _errorMessage;
+    [ObservableProperty] private bool _isDeleting;
+
+    public ProductDetailsViewModel(ProductDto product, ProductImageService imageService, CatalogService? catalog = null)
     {
         Product = product;
+        _catalog = catalog;
         ImagePath = imageService.ResolvePath(product.ImageRef);
         HasImage = ImagePath is not null;
+        ImageMissingMessage = !string.IsNullOrWhiteSpace(product.ImageRef) && !HasImage
+            ? $"Image file '{product.ImageRef}' is missing or inaccessible on disk."
+            : null;
         CreatedAtText = DateTimeOffset.FromUnixTimeMilliseconds(product.CreatedAt).ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
         UpdatedAtText = DateTimeOffset.FromUnixTimeMilliseconds(product.UpdatedAt).ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
     }
@@ -29,8 +38,37 @@ public sealed class ProductDetailsViewModel : ObservableObject
     public ProductDto Product { get; }
     public string? ImagePath { get; }
     public bool HasImage { get; }
+    public bool ShowPlaceholder => !HasImage;
+    public string? ImageMissingMessage { get; }
     public string CreatedAtText { get; }
     public string UpdatedAtText { get; }
+    public bool CanDelete => _catalog is not null && !IsDeleting;
+
+    public async Task<bool> DeleteProductAsync()
+    {
+        if (_catalog is null || IsDeleting)
+        {
+            return false;
+        }
+        IsDeleting = true;
+        ErrorMessage = null;
+        OnPropertyChanged(nameof(CanDelete));
+        try
+        {
+            var res = await _catalog.DeleteProductAsync(Product.Id);
+            if (!res.IsSuccess)
+            {
+                ErrorMessage = res.Error?.Message ?? "Failed to delete product.";
+                return false;
+            }
+            return true;
+        }
+        finally
+        {
+            IsDeleting = false;
+            OnPropertyChanged(nameof(CanDelete));
+        }
+    }
 }
 
 /// <summary>
@@ -130,6 +168,24 @@ public sealed partial class ProductFormViewModel : ObservableObject
 
     public string CurrencyCode => _currencyCode;
 
+    public bool HasImagePreview => !string.IsNullOrWhiteSpace(ImagePreviewPath);
+    public bool ShowImagePlaceholder => !HasImagePreview;
+    public string? ImageMissingWarning => !string.IsNullOrWhiteSpace(ImageRef) && string.IsNullOrWhiteSpace(ImagePreviewPath)
+        ? $"Image file '{ImageRef}' was not found on disk. Select a new image or click Remove."
+        : null;
+
+    partial void OnImagePreviewPathChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasImagePreview));
+        OnPropertyChanged(nameof(ShowImagePlaceholder));
+        OnPropertyChanged(nameof(ImageMissingWarning));
+    }
+
+    partial void OnImageRefChanged(string? value)
+    {
+        OnPropertyChanged(nameof(ImageMissingWarning));
+    }
+
     public void SetImportedImage(string filePath)
     {
         try
@@ -173,9 +229,19 @@ public sealed partial class ProductFormViewModel : ObservableObject
                 ErrorMessage = "Purchase cost must be a valid decimal amount.";
                 return false;
             }
+            if (costMinor < 0)
+            {
+                ErrorMessage = "Purchase cost cannot be negative.";
+                return false;
+            }
             if (!TryParseMinorUnits(SalePriceText, out var saleMinor))
             {
                 ErrorMessage = "Selling price must be a valid decimal amount.";
+                return false;
+            }
+            if (saleMinor < 0)
+            {
+                ErrorMessage = "Selling price cannot be negative.";
                 return false;
             }
             if (!TryParseBps(TaxPercentText, out var taxBps))
@@ -280,12 +346,43 @@ public sealed partial class ProductsViewModel : ObservableObject
 
     // Classification inputs
     [ObservableProperty] private string _newCategoryName = string.Empty;
+    [ObservableProperty] private string _editCategoryName = string.Empty;
+    [ObservableProperty] private bool _showArchivedCategories;
     [ObservableProperty] private CategoryDto? _selectedCategory;
     [ObservableProperty] private string _newBrandName = string.Empty;
     [ObservableProperty] private BrandDto? _selectedBrand;
     [ObservableProperty] private string _newUnitCode = string.Empty;
     [ObservableProperty] private string _newUnitName = string.Empty;
     [ObservableProperty] private bool _newUnitAllowFractional;
+
+    public bool CanArchiveSelectedProduct => SelectedProduct is not null && SelectedProduct.DeletedAt is null && SelectedProduct.IsActive;
+    public bool CanRestoreSelectedProduct => SelectedProduct is not null && (SelectedProduct.DeletedAt is not null || !SelectedProduct.IsActive);
+    public bool CanEditSelectedCategory => SelectedCategory is not null && SelectedCategory.DeletedAt is null && SelectedCategory.IsActive;
+    public bool CanArchiveSelectedCategory => SelectedCategory is not null && SelectedCategory.DeletedAt is null && SelectedCategory.IsActive;
+    public bool CanRestoreSelectedCategory => SelectedCategory is not null && (SelectedCategory.DeletedAt is not null || !SelectedCategory.IsActive);
+
+    public string EmptyStateMessage => string.IsNullOrWhiteSpace(SearchText)
+        ? (FilterStatus == "archived" ? "No archived products found." : "No products found. Click '+ New Product' to add your first item.")
+        : $"No products matched '{SearchText.Trim()}'. Try a different name, SKU, or barcode, or click Reset.";
+
+    partial void OnSelectedProductChanged(ProductDto? value)
+    {
+        OnPropertyChanged(nameof(CanArchiveSelectedProduct));
+        OnPropertyChanged(nameof(CanRestoreSelectedProduct));
+    }
+
+    partial void OnSelectedCategoryChanged(CategoryDto? value)
+    {
+        EditCategoryName = value?.Name ?? string.Empty;
+        OnPropertyChanged(nameof(CanEditSelectedCategory));
+        OnPropertyChanged(nameof(CanArchiveSelectedCategory));
+        OnPropertyChanged(nameof(CanRestoreSelectedCategory));
+    }
+
+    partial void OnShowArchivedCategoriesChanged(bool value)
+    {
+        _ = LoadLookupsOnlyAsync();
+    }
 
     public ObservableCollection<ProductDto> Products { get; } = [];
     public ObservableCollection<CategoryDto> Categories { get; } = [];
@@ -357,9 +454,14 @@ public sealed partial class ProductsViewModel : ObservableObject
         }
     }
 
+    private async Task LoadLookupsOnlyAsync()
+    {
+        await LoadLookupsInternalAsync();
+    }
+
     private async Task LoadLookupsInternalAsync()
     {
-        var cats = await _catalog.ListCategoriesAsync(includeArchived: false);
+        var cats = await _catalog.ListCategoriesAsync(includeArchived: ShowArchivedCategories);
         if (cats.IsSuccess && cats.Data is not null)
         {
             Categories.Clear();
@@ -368,7 +470,10 @@ public sealed partial class ProductsViewModel : ObservableObject
             foreach (var c in cats.Data)
             {
                 Categories.Add(c);
-                CategoryFilterOptions.Add(new LookupOption(c.Id, c.Name));
+                if (c.DeletedAt is null && c.IsActive)
+                {
+                    CategoryFilterOptions.Add(new LookupOption(c.Id, c.Name));
+                }
             }
         }
 
@@ -428,6 +533,10 @@ public sealed partial class ProductsViewModel : ObservableObject
     [RelayCommand]
     private async Task SearchAsync()
     {
+        if (IsBusy)
+        {
+            return;
+        }
         CurrentPage = 1;
         IsBusy = true;
         ErrorMessage = null;
@@ -439,6 +548,7 @@ public sealed partial class ProductsViewModel : ObservableObject
         {
             IsBusy = false;
             OnPropertyChanged(nameof(IsEmpty));
+            OnPropertyChanged(nameof(EmptyStateMessage));
         }
     }
 
@@ -494,10 +604,10 @@ public sealed partial class ProductsViewModel : ObservableObject
     }
 
     public ProductFormViewModel CreateFormViewModel(ProductDto? existing = null) =>
-        new(_catalog, _images, _currencyCode, Categories, Brands, Units, existing);
+        new(_catalog, _images, _currencyCode, Categories.Where(c => c.DeletedAt is null && c.IsActive), Brands, Units, existing);
 
     public ProductDetailsViewModel CreateDetailsViewModel(ProductDto product) =>
-        new(product, _images);
+        new(product, _images, _catalog);
 
     [RelayCommand]
     private async Task ArchiveSelectedProductAsync()
@@ -527,6 +637,24 @@ public sealed partial class ProductsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task RestoreSelectedProductAsync()
+    {
+        if (SelectedProduct is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _catalog.RestoreProductAsync(SelectedProduct.Id);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to restore product.";
+            return;
+        }
+        StatusMessage = $"Restored {SelectedProduct.Sku} to Active catalogue.";
+        await SearchAsync();
+    }
+
+    [RelayCommand]
     private async Task AddCategoryAsync()
     {
         ErrorMessage = null;
@@ -542,9 +670,37 @@ public sealed partial class ProductsViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task UpdateSelectedCategoryAsync()
+    {
+        if (SelectedCategory is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _catalog.UpdateCategoryAsync(SelectedCategory.Id, EditCategoryName);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to update category.";
+            return;
+        }
+        StatusMessage = "Category updated.";
+        await LoadLookupsInternalAsync();
+        await SearchAsync();
+    }
+
+    [RelayCommand]
     private async Task ArchiveSelectedCategoryAsync()
     {
         if (SelectedCategory is null)
+        {
+            return;
+        }
+        var confirm = MessageBox.Show(
+            $"Archive category '{SelectedCategory.Name}'?\n\nCategories referenced by active products cannot be archived.",
+            "Confirm Archive Category",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirm != MessageBoxResult.Yes)
         {
             return;
         }
@@ -556,6 +712,24 @@ public sealed partial class ProductsViewModel : ObservableObject
             return;
         }
         StatusMessage = "Category archived.";
+        await LoadLookupsInternalAsync();
+    }
+
+    [RelayCommand]
+    private async Task RestoreSelectedCategoryAsync()
+    {
+        if (SelectedCategory is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        var res = await _catalog.RestoreCategoryAsync(SelectedCategory.Id);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to restore category.";
+            return;
+        }
+        StatusMessage = "Category restored.";
         await LoadLookupsInternalAsync();
     }
 

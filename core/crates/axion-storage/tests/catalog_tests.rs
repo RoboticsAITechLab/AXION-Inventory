@@ -4,10 +4,11 @@
 
 use axion_domain::{EntityId, UtcTimestamp};
 use axion_storage::{
-    CreateProductInput, Database, ProductQuery, ProductSortField, ProductStatusFilter,
-    SortDirection, StorageError, UpdateProductInput, archive_brand, archive_category,
-    archive_product, create_brand, create_category, create_product, create_unit,
-    ensure_default_business, get_product, list_brands, list_categories, list_products, list_units,
+    CreateProductInput, Database, InventoryMovementInput, ProductQuery, ProductSortField,
+    ProductStatusFilter, SortDirection, StorageError, UpdateProductInput, archive_brand,
+    archive_category, archive_product, create_brand, create_category, create_product, create_unit,
+    delete_product, ensure_default_business, get_product, list_brands, list_categories,
+    list_products, list_units, record_opening_stock, restore_category, restore_product,
     run_migrations, update_brand, update_category, update_product,
 };
 use rusqlite::params;
@@ -307,4 +308,272 @@ fn search_filter_sort_and_pagination_work() {
     .unwrap();
     assert_eq!(by_barcode.total_count, 1);
     assert_eq!(by_barcode.items[0].sku, "ITEM-012");
+}
+
+#[test]
+fn restore_product_preserves_fields_and_blocks_conflicts() {
+    let (mut db, bid, unit_id) = setup();
+    let original = create_product(
+        &mut db,
+        &CreateProductInput {
+            business_id: bid,
+            category_id: None,
+            brand_id: None,
+            unit_id,
+            sku: "RES-001",
+            barcode: Some("009876543210"),
+            name: "Restorable Tea",
+            description: Some("Premium Assam"),
+            image_ref: Some("tea.png"),
+            currency_code: "INR",
+            cost_price_minor: 5000,
+            sale_price_minor: 9500,
+            tax_rate_bps: 500,
+            reorder_level_scaled: 20_000,
+        },
+    )
+    .unwrap();
+
+    archive_product(&mut db, bid, original.id).unwrap();
+    let archived = list_products(
+        &db,
+        &ProductQuery {
+            business_id: bid,
+            search: Some("RES-001"),
+            category_id: None,
+            brand_id: None,
+            status: ProductStatusFilter::Archived,
+            sort_by: ProductSortField::Name,
+            sort_dir: SortDirection::Asc,
+            page: 1,
+            page_size: 10,
+        },
+    )
+    .unwrap();
+    assert_eq!(archived.total_count, 1);
+
+    let restored = restore_product(&mut db, bid, original.id).unwrap();
+    assert!(restored.is_active);
+    assert!(restored.deleted_at.is_none());
+    assert_eq!(restored.sku, "RES-001");
+    assert_eq!(restored.barcode.as_deref(), Some("009876543210"));
+    assert_eq!(restored.sale_price_minor, 9500);
+    assert_eq!(restored.cost_price_minor, 5000);
+    assert_eq!(restored.tax_rate_bps, 500);
+    assert_eq!(restored.image_ref.as_deref(), Some("tea.png"));
+
+    // Barcode conflict on restore must be rejected.
+    archive_product(&mut db, bid, original.id).unwrap();
+    let _other = create_product(
+        &mut db,
+        &CreateProductInput {
+            business_id: bid,
+            category_id: None,
+            brand_id: None,
+            unit_id,
+            sku: "OTHER-002",
+            barcode: Some("009876543210"),
+            name: "Conflicting Product",
+            description: None,
+            image_ref: None,
+            currency_code: "INR",
+            cost_price_minor: 1000,
+            sale_price_minor: 2000,
+            tax_rate_bps: 0,
+            reorder_level_scaled: 0,
+        },
+    )
+    .unwrap();
+    let err = restore_product(&mut db, bid, original.id).unwrap_err();
+    assert!(matches!(err, StorageError::Conflict(_)));
+    assert!(err.to_string().contains("barcode"));
+}
+
+#[test]
+fn safe_delete_product_allows_unused_and_blocks_referenced() {
+    let (mut db, bid, unit_id) = setup();
+    let unused_active = create_product(
+        &mut db,
+        &CreateProductInput {
+            business_id: bid,
+            category_id: None,
+            brand_id: None,
+            unit_id,
+            sku: "DEL-ACTIVE",
+            barcode: None,
+            name: "Unused Active",
+            description: None,
+            image_ref: None,
+            currency_code: "INR",
+            cost_price_minor: 100,
+            sale_price_minor: 200,
+            tax_rate_bps: 0,
+            reorder_level_scaled: 0,
+        },
+    )
+    .unwrap();
+    delete_product(&mut db, bid, unused_active.id).unwrap();
+    assert!(get_product(&db, bid, unused_active.id).unwrap().is_none());
+
+    let unused_archived = create_product(
+        &mut db,
+        &CreateProductInput {
+            business_id: bid,
+            category_id: None,
+            brand_id: None,
+            unit_id,
+            sku: "DEL-ARCH",
+            barcode: None,
+            name: "Unused Archived",
+            description: None,
+            image_ref: None,
+            currency_code: "INR",
+            cost_price_minor: 100,
+            sale_price_minor: 200,
+            tax_rate_bps: 0,
+            reorder_level_scaled: 0,
+        },
+    )
+    .unwrap();
+    archive_product(&mut db, bid, unused_archived.id).unwrap();
+    delete_product(&mut db, bid, unused_archived.id).unwrap();
+    assert!(get_product(&db, bid, unused_archived.id).unwrap().is_none());
+
+    // Product with stock balance reference must be blocked from deletion.
+    let referenced = create_product(
+        &mut db,
+        &CreateProductInput {
+            business_id: bid,
+            category_id: None,
+            brand_id: None,
+            unit_id,
+            sku: "DEL-REF",
+            barcode: None,
+            name: "Referenced Product",
+            description: None,
+            image_ref: None,
+            currency_code: "INR",
+            cost_price_minor: 100,
+            sale_price_minor: 200,
+            tax_rate_bps: 0,
+            reorder_level_scaled: 0,
+        },
+    )
+    .unwrap();
+    record_opening_stock(
+        &mut db,
+        &InventoryMovementInput {
+            business_id: bid,
+            product_id: referenced.id,
+            quantity_scaled: 100_000,
+            reason: Some("Opening stock for delete guard test"),
+            idempotency_key: Some("del-ref-opening-001"),
+        },
+    )
+    .unwrap();
+    let err = delete_product(&mut db, bid, referenced.id).unwrap_err();
+    assert!(matches!(err, StorageError::Conflict(_)));
+    assert!(err.to_string().contains("Archive this product instead"));
+    assert!(get_product(&db, bid, referenced.id).unwrap().is_some());
+}
+
+#[test]
+fn price_validation_rejects_negative_and_allows_explicit_zero() {
+    let (mut db, bid, unit_id) = setup();
+    let neg_cost = create_product(
+        &mut db,
+        &CreateProductInput {
+            business_id: bid,
+            category_id: None,
+            brand_id: None,
+            unit_id,
+            sku: "NEG-COST",
+            barcode: None,
+            name: "Neg Cost",
+            description: None,
+            image_ref: None,
+            currency_code: "INR",
+            cost_price_minor: -1,
+            sale_price_minor: 100,
+            tax_rate_bps: 0,
+            reorder_level_scaled: 0,
+        },
+    )
+    .unwrap_err();
+    assert!(
+        neg_cost
+            .to_string()
+            .contains("Purchase cost cannot be negative.")
+    );
+
+    let neg_sale = create_product(
+        &mut db,
+        &CreateProductInput {
+            business_id: bid,
+            category_id: None,
+            brand_id: None,
+            unit_id,
+            sku: "NEG-SALE",
+            barcode: None,
+            name: "Neg Sale",
+            description: None,
+            image_ref: None,
+            currency_code: "INR",
+            cost_price_minor: 100,
+            sale_price_minor: -50,
+            tax_rate_bps: 0,
+            reorder_level_scaled: 0,
+        },
+    )
+    .unwrap_err();
+    assert!(
+        neg_sale
+            .to_string()
+            .contains("Selling price cannot be negative.")
+    );
+
+    // Explicit free/sample product policy: sale_price_minor == 0 is allowed.
+    let free_item = create_product(
+        &mut db,
+        &CreateProductInput {
+            business_id: bid,
+            category_id: None,
+            brand_id: None,
+            unit_id,
+            sku: "FREE-001",
+            barcode: None,
+            name: "Free Sample Pack",
+            description: None,
+            image_ref: None,
+            currency_code: "INR",
+            cost_price_minor: 500,
+            sale_price_minor: 0,
+            tax_rate_bps: 0,
+            reorder_level_scaled: 0,
+        },
+    )
+    .unwrap();
+    assert_eq!(free_item.sale_price_minor, 0);
+}
+
+#[test]
+fn category_full_lifecycle_create_edit_archive_restore_and_conflicts() {
+    let (mut db, bid, _unit_id) = setup();
+    let cat = create_category(&mut db, bid, "Snacks", None).unwrap();
+    update_category(&mut db, bid, cat.id, "Savory Snacks").unwrap();
+    let active = list_categories(&db, bid, false).unwrap();
+    assert_eq!(active[0].name, "Savory Snacks");
+
+    archive_category(&mut db, bid, cat.id).unwrap();
+    assert!(list_categories(&db, bid, false).unwrap().is_empty());
+    assert_eq!(list_categories(&db, bid, true).unwrap().len(), 1);
+
+    restore_category(&mut db, bid, cat.id).unwrap();
+    assert_eq!(list_categories(&db, bid, false).unwrap().len(), 1);
+
+    // Restoring when another active category uses the same name must fail.
+    archive_category(&mut db, bid, cat.id).unwrap();
+    let _dup = create_category(&mut db, bid, "Savory Snacks", None).unwrap();
+    let err = restore_category(&mut db, bid, cat.id).unwrap_err();
+    assert!(matches!(err, StorageError::Conflict(_)));
 }

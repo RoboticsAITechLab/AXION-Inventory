@@ -413,8 +413,9 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "create_brand"
         | "create_product"
         | "record_opening_stock" => Some("inventory.create"),
-        "update_category" | "archive_category" | "update_brand" | "archive_brand"
-        | "update_product" | "archive_product" => Some("inventory.edit"),
+        "update_category" | "archive_category" | "restore_category" | "update_brand"
+        | "archive_brand" | "update_product" | "archive_product" | "restore_product"
+        | "delete_product" => Some("inventory.edit"),
         "record_stock_in"
         | "record_stock_out"
         | "record_stock_adjustment"

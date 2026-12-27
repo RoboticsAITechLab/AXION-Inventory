@@ -34,7 +34,12 @@
               <Button DockPanel.Dock="Right" Content="+ New Product" Style="{StaticResource PrimaryButtonStyle}" Click="OnNewProductClick" Margin="10,0,0,0" />
               <WrapPanel VerticalAlignment="Center">
                 <TextBox x:Name="SearchBox" Width="230" Margin="0,0,8,0" Style="{StaticResource AxionTextBoxStyle}"
-                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search by Name, SKU, or Barcode" />
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Search by Name, SKU, or Barcode (press Enter to search)">
+                  <TextBox.InputBindings>
+                    <KeyBinding Key="Return" Command="{Binding SearchCommand}" />
+                  </TextBox.InputBindings>
+                </TextBox>
                 <ComboBox Width="145" Margin="0,0,8,0" Style="{StaticResource AxionComboBoxStyle}"
                           ItemsSource="{Binding CategoryFilterOptions}" SelectedValue="{Binding FilterCategoryId}" SelectedValuePath="Id" DisplayMemberPath="Label" />
                 <ComboBox Width="135" Margin="0,0,8,0" Style="{StaticResource AxionComboBoxStyle}"
@@ -58,7 +63,12 @@
                 <Button Content="Edit" Style="{StaticResource SecondaryButtonStyle}" Click="OnEditProductClick" Margin="0,0,8,0"
                         IsEnabled="{Binding SelectedProduct, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
                 <Button Content="Archive" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ArchiveSelectedProductCommand}"
-                        IsEnabled="{Binding SelectedProduct, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+                        Margin="0,0,8,0"
+                        IsEnabled="{Binding CanArchiveSelectedProduct}"
+                        ToolTip="Hide this active product from listings while preserving all historical records." />
+                <Button Content="Restore" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RestoreSelectedProductCommand}"
+                        IsEnabled="{Binding CanRestoreSelectedProduct}"
+                        ToolTip="Restore this archived product back to the Active catalogue." />
               </StackPanel>
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
                 <TextBlock Text="{Binding PageSummary}" VerticalAlignment="Center" Style="{StaticResource CaptionTextStyle}" FontSize="12" Margin="0,0,12,0" />
@@ -68,24 +78,35 @@
             </DockPanel>
           </Border>
 
-          <!-- Product Grid -->
-          <DataGrid ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}"
-                    Style="{StaticResource AxionDataGridStyle}"
-                    ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
-                    RowStyle="{StaticResource AxionDataGridRowStyle}"
-                    CellStyle="{StaticResource AxionDataGridCellStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="120" />
-              <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="1.8*" />
-              <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="130" />
-              <DataGridTextColumn Header="Category" Binding="{Binding CategoryName}" Width="120" />
-              <DataGridTextColumn Header="Brand" Binding="{Binding BrandName}" Width="110" />
-              <DataGridTextColumn Header="Unit" Binding="{Binding UnitCode}" Width="70" />
-              <DataGridTextColumn Header="Cost" Binding="{Binding FormattedCostPrice}" Width="105" />
-              <DataGridTextColumn Header="Price" Binding="{Binding FormattedSalePrice}" Width="105" />
-              <DataGridTextColumn Header="Status" Binding="{Binding StatusLabel}" Width="80" />
-            </DataGrid.Columns>
-          </DataGrid>
+          <!-- Product Grid + Empty State -->
+          <Grid>
+            <DataGrid ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}"
+                      Style="{StaticResource AxionDataGridStyle}"
+                      ColumnHeaderStyle="{StaticResource AxionDataGridColumnHeaderStyle}"
+                      RowStyle="{StaticResource AxionDataGridRowStyle}"
+                      CellStyle="{StaticResource AxionDataGridCellStyle}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="120" />
+                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="1.8*" />
+                <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="130" />
+                <DataGridTextColumn Header="Category" Binding="{Binding CategoryName}" Width="120" />
+                <DataGridTextColumn Header="Brand" Binding="{Binding BrandName}" Width="110" />
+                <DataGridTextColumn Header="Unit" Binding="{Binding UnitCode}" Width="70" />
+                <DataGridTextColumn Header="Cost" Binding="{Binding FormattedCostPrice}" Width="105" />
+                <DataGridTextColumn Header="Price" Binding="{Binding FormattedSalePrice}" Width="105" />
+                <DataGridTextColumn Header="Status" Binding="{Binding StatusLabel}" Width="80" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <Border VerticalAlignment="Center" HorizontalAlignment="Center"
+                    Background="{DynamicResource CardBackgroundBrush}"
+                    BorderBrush="{DynamicResource BorderBrushSubtle}"
+                    BorderThickness="1" CornerRadius="8" Padding="24,18"
+                    Visibility="{Binding IsEmpty, Converter={StaticResource BooleanToVisibilityConverter}}">
+              <TextBlock Text="{Binding EmptyStateMessage}"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
+                         FontSize="13" TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
+            </Border>
+          </Grid>
         </DockPanel>
       </TabItem>
 
@@ -93,11 +114,45 @@
       <TabItem Header="Categories">
         <DockPanel Margin="0,12,0,0">
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
-            <StackPanel Orientation="Horizontal">
-              <TextBox Width="260" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,8,0" Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}" />
-              <Button Content="+ Add Category" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddCategoryCommand}" Margin="0,0,8,0" />
-              <Button Content="Archive Selected" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ArchiveSelectedCategoryCommand}"
-                      IsEnabled="{Binding SelectedCategory, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="New Category Name" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="220" Style="{StaticResource AxionTextBoxStyle}"
+                           Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Enter a unique category name (e.g., Electronics)">
+                    <TextBox.InputBindings>
+                      <KeyBinding Key="Return" Command="{Binding AddCategoryCommand}" />
+                    </TextBox.InputBindings>
+                  </TextBox>
+                </StackPanel>
+                <Button Content="+ Add Category" Style="{StaticResource PrimaryButtonStyle}"
+                        Command="{Binding AddCategoryCommand}" Margin="0,0,16,4" VerticalAlignment="Bottom" />
+
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="Rename Selected Category" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="210" Style="{StaticResource AxionTextBoxStyle}"
+                           Text="{Binding EditCategoryName, UpdateSourceTrigger=PropertyChanged}"
+                           IsEnabled="{Binding CanEditSelectedCategory}"
+                           ToolTip="Select an active category row below to rename it" />
+                </StackPanel>
+                <Button Content="Update Name" Style="{StaticResource SecondaryButtonStyle}"
+                        Command="{Binding UpdateSelectedCategoryCommand}"
+                        IsEnabled="{Binding CanEditSelectedCategory}"
+                        Margin="0,0,8,4" VerticalAlignment="Bottom" />
+                <Button Content="Archive" Style="{StaticResource DangerOutlineButtonStyle}"
+                        Command="{Binding ArchiveSelectedCategoryCommand}"
+                        IsEnabled="{Binding CanArchiveSelectedCategory}"
+                        Margin="0,0,8,4" VerticalAlignment="Bottom" />
+                <Button Content="Restore" Style="{StaticResource PrimaryButtonStyle}"
+                        Command="{Binding RestoreSelectedCategoryCommand}"
+                        IsEnabled="{Binding CanRestoreSelectedCategory}"
+                        Margin="0,0,12,4" VerticalAlignment="Bottom" />
+                <CheckBox Content="Show Archived"
+                          IsChecked="{Binding ShowArchivedCategories}"
+                          VerticalAlignment="Center" Margin="0,0,0,10"
+                          Foreground="{DynamicResource TextPrimaryBrush}" />
+              </WrapPanel>
             </StackPanel>
           </Border>
           <DataGrid ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}"
@@ -107,7 +162,8 @@
                     CellStyle="{StaticResource AxionDataGridCellStyle}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
-              <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="100" />
+              <DataGridTextColumn Header="Status" Binding="{Binding StatusLabel}" Width="100" />
+              <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="90" />
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>

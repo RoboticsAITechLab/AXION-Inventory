@@ -27,15 +27,16 @@ use axion_storage::{
     create_customer, create_multiline_sales_return, create_product, create_purchase_invoice,
     create_purchase_order, create_purchase_return, create_requisition, create_sales_order,
     create_sales_return_for_fulfilment, create_supplier, create_unit, create_verified_backup,
-    ensure_default_business, fulfil_sales_order_line, get_inventory_overview, get_product,
-    get_product_stock_detail, get_sales_return_detail, issue_sales_invoice, list_brands,
-    list_categories, list_customers, list_grn_items, list_inventory, list_po_items, list_products,
-    list_purchase_invoices, list_purchase_orders, list_requisitions, list_returnable_fulfilments,
-    list_sales_invoices, list_sales_orders, list_sales_returns, list_so_items,
-    list_stock_movements, list_suppliers, list_units, receive_po_goods, reconcile_inventory,
-    record_damaged_goods, record_expired_goods, record_opening_stock, record_sales_invoice_payment,
-    record_stock_adjustment, record_stock_in, record_stock_out, run_migrations, update_brand,
-    update_category, update_product, update_requisition_status, verify_backup_file,
+    delete_product, ensure_default_business, fulfil_sales_order_line, get_inventory_overview,
+    get_product, get_product_stock_detail, get_sales_return_detail, issue_sales_invoice,
+    list_brands, list_categories, list_customers, list_grn_items, list_inventory, list_po_items,
+    list_products, list_purchase_invoices, list_purchase_orders, list_requisitions,
+    list_returnable_fulfilments, list_sales_invoices, list_sales_orders, list_sales_returns,
+    list_so_items, list_stock_movements, list_suppliers, list_units, receive_po_goods,
+    reconcile_inventory, record_damaged_goods, record_expired_goods, record_opening_stock,
+    record_sales_invoice_payment, record_stock_adjustment, record_stock_in, record_stock_out,
+    restore_category, restore_product, run_migrations, update_brand, update_category,
+    update_product, update_requisition_status, verify_backup_file,
 };
 use serde::{Deserialize, Serialize};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -103,6 +104,9 @@ enum Command {
     ArchiveCategory {
         id: String,
     },
+    RestoreCategory {
+        id: String,
+    },
     ListBrands {
         #[serde(default)]
         include_archived: bool,
@@ -167,6 +171,12 @@ enum Command {
         reorder_level_scaled: i64,
     },
     ArchiveProduct {
+        id: String,
+    },
+    RestoreProduct {
+        id: String,
+    },
+    DeleteProduct {
         id: String,
     },
     GetInventoryOverview,
@@ -1551,6 +1561,16 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 Err(e) => map_storage_err(e),
             }
         }
+        Command::RestoreCategory { id } => {
+            let cid = match parse_id(&id, "id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match restore_category(&mut state.db, bid, cid) {
+                Ok(()) => ok_json(true),
+                Err(e) => map_storage_err(e),
+            }
+        }
         Command::ListBrands { include_archived } => {
             match list_brands(&state.db, bid, include_archived) {
                 Ok(v) => ok_json(v.into_iter().map(BrandDto::from).collect::<Vec<_>>()),
@@ -1749,6 +1769,26 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 Err(e) => return e,
             };
             match archive_product(&mut state.db, bid, pid) {
+                Ok(()) => ok_json(true),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::RestoreProduct { id } => {
+            let pid = match parse_id(&id, "id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match restore_product(&mut state.db, bid, pid) {
+                Ok(p) => ok_json(ProductDto::from(p)),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::DeleteProduct { id } => {
+            let pid = match parse_id(&id, "id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match delete_product(&mut state.db, bid, pid) {
                 Ok(()) => ok_json(true),
                 Err(e) => map_storage_err(e),
             }

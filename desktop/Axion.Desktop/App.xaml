@@ -14,6 +14,7 @@
 
       <local:StringNotEmptyToVisibilityConverter x:Key="StringNotEmptyToVisibilityConverter" />
       <local:ObjectNotNullToBoolConverter x:Key="ObjectNotNullToBoolConverter" />
+      <local:SafeImageSourceConverter x:Key="SafeImageSourceConverter" />
       <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
 
       <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
