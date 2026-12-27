@@ -13,6 +13,7 @@ pub mod commerce;
 pub mod commerce_returns;
 pub mod config;
 pub mod connection;
+pub mod country_registry;
 pub mod customer_crm;
 pub mod customer_pricing;
 pub mod dataprotection;
@@ -84,6 +85,12 @@ pub use config::{
     save_business_profile, save_cloud_configuration, save_regional_settings,
 };
 pub use connection::{Database, DatabaseConfig, SynchronousMode};
+pub use country_registry::{
+    BusinessTaxIdentifierInput, BusinessTaxIdentifierRecord, COUNTRIES, CURRENCIES,
+    CountryMetadata, CurrencyMetadata, TaxIdTypeMetadata, delete_business_tax_identifier,
+    find_country, list_business_tax_identifiers, list_countries, list_currencies,
+    resolve_currency_metadata, save_business_tax_identifier,
+};
 pub use customer_crm::{
     CrmActivityRecord, CustomerDashboardSummary, CustomerGroupRecord, CustomerProfileRecord,
     CustomerReceivableRow, CustomerTransactionRow, UpdateCustomerProfileInput, archive_customer,

@@ -9,22 +9,40 @@ namespace Axion.Services;
 /// </summary>
 public static class ActiveCurrencyContext
 {
+    public static string CountryCode { get; private set; } = "US";
     public static string CurrencyCode { get; private set; } = "USD";
     public static string CurrencySymbol { get; private set; } = "$";
     public static int MinorUnitExponent { get; private set; } = 2;
     public static string DecimalSeparator { get; private set; } = ".";
     public static string ThousandsSeparator { get; private set; } = ",";
+    public static string DateFormat { get; private set; } = "yyyy-MM-dd";
+    public static string TimeFormat { get; private set; } = "HH:mm";
     public static string Timezone { get; private set; } = "UTC";
+    public static string TaxRegimeName { get; private set; } = "Tax";
+    public static string PrimaryTaxIdLabel { get; private set; } = "Tax ID";
 
     public static void Apply(RegionalSettingsDto settings)
     {
+        CountryCode = string.IsNullOrWhiteSpace(settings.CountryCode) ? "US" : settings.CountryCode;
         CurrencyCode = settings.CurrencyCode;
         CurrencySymbol = settings.CurrencySymbol;
         MinorUnitExponent = settings.MinorUnitExponent;
         DecimalSeparator = string.IsNullOrEmpty(settings.DecimalSeparator) ? "." : settings.DecimalSeparator;
         ThousandsSeparator = settings.ThousandsSeparator ?? ",";
+        DateFormat = string.IsNullOrWhiteSpace(settings.DateFormat) ? "yyyy-MM-dd" : settings.DateFormat;
+        TimeFormat = string.IsNullOrWhiteSpace(settings.TimeFormat) ? "HH:mm" : settings.TimeFormat;
         Timezone = string.IsNullOrWhiteSpace(settings.Timezone) ? "UTC" : settings.Timezone;
     }
+
+    public static void ApplyCountryMetadata(CountryMetadataDto? meta)
+    {
+        if (meta is null) { return; }
+        TaxRegimeName = string.IsNullOrWhiteSpace(meta.TaxRegimeName) ? "Tax" : meta.TaxRegimeName;
+        PrimaryTaxIdLabel = string.IsNullOrWhiteSpace(meta.PrimaryTaxIdLabel) ? "Tax ID" : meta.PrimaryTaxIdLabel;
+    }
+
+    public static string FormatDate(DateTimeOffset date) =>
+        date.ToString(DateFormat, CultureInfo.InvariantCulture);
 
     public static string FormatMinor(long minor)
     {
@@ -106,4 +124,65 @@ public sealed class CloudConfigDto
     [JsonPropertyName("sync_endpoint_url")] public string? SyncEndpointUrl { get; set; }
     [JsonPropertyName("tenant_id")] public string? TenantId { get; set; }
     [JsonPropertyName("version")] public long Version { get; set; } = 1;
+}
+
+public sealed class TaxIdTypeMetadataDto
+{
+    [JsonPropertyName("code")] public string Code { get; set; } = "";
+    [JsonPropertyName("label")] public string Label { get; set; } = "";
+    [JsonPropertyName("commonly_required")] public bool CommonlyRequired { get; set; }
+    [JsonPropertyName("format_hint")] public string FormatHint { get; set; } = "";
+
+    public string DisplayText => string.IsNullOrWhiteSpace(FormatHint) ? Label : $"{Label} ({FormatHint})";
+}
+
+public sealed class CountryMetadataDto
+{
+    [JsonPropertyName("code")] public string Code { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("region")] public string Region { get; set; } = "";
+    [JsonPropertyName("default_currency")] public string DefaultCurrency { get; set; } = "USD";
+    [JsonPropertyName("default_timezone")] public string DefaultTimezone { get; set; } = "UTC";
+    [JsonPropertyName("supported_timezones")] public List<string> SupportedTimezones { get; set; } = [];
+    [JsonPropertyName("date_format")] public string DateFormat { get; set; } = "yyyy-MM-dd";
+    [JsonPropertyName("time_format")] public string TimeFormat { get; set; } = "HH:mm";
+    [JsonPropertyName("decimal_separator")] public string DecimalSeparator { get; set; } = ".";
+    [JsonPropertyName("thousands_separator")] public string ThousandsSeparator { get; set; } = ",";
+    [JsonPropertyName("measurement_system")] public string MeasurementSystem { get; set; } = "METRIC";
+    [JsonPropertyName("phone_dial_code")] public string PhoneDialCode { get; set; } = "";
+    [JsonPropertyName("address_format")] public string AddressFormat { get; set; } = "";
+    [JsonPropertyName("subdivision_label")] public string SubdivisionLabel { get; set; } = "State / Province";
+    [JsonPropertyName("postal_code_label")] public string PostalCodeLabel { get; set; } = "Postal Code";
+    [JsonPropertyName("tax_regime_code")] public string TaxRegimeCode { get; set; } = "CUSTOM";
+    [JsonPropertyName("tax_regime_name")] public string TaxRegimeName { get; set; } = "Custom Tax Regime";
+    [JsonPropertyName("primary_tax_id_type")] public string PrimaryTaxIdType { get; set; } = "TAX_ID";
+    [JsonPropertyName("primary_tax_id_label")] public string PrimaryTaxIdLabel { get; set; } = "Tax ID";
+    [JsonPropertyName("tax_id_types")] public List<TaxIdTypeMetadataDto> TaxIdTypes { get; set; } = [];
+
+    public string DisplayText => $"{Code} — {Name} ({Region})";
+}
+
+public sealed class CurrencyMetadataDto
+{
+    [JsonPropertyName("code")] public string Code { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("symbol")] public string Symbol { get; set; } = "";
+    [JsonPropertyName("minor_unit_exponent")] public int MinorUnitExponent { get; set; } = 2;
+
+    public string DisplayText => $"{Code} ({Symbol}) — {Name} [{MinorUnitExponent} dp]";
+}
+
+public sealed class BusinessTaxIdentifierDto
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("identifier_type")] public string IdentifierType { get; set; } = "";
+    [JsonPropertyName("label")] public string Label { get; set; } = "";
+    [JsonPropertyName("value")] public string Value { get; set; } = "";
+    [JsonPropertyName("jurisdiction")] public string? Jurisdiction { get; set; }
+    [JsonPropertyName("is_primary")] public bool IsPrimary { get; set; }
+    [JsonPropertyName("is_required")] public bool IsRequired { get; set; }
+    [JsonPropertyName("created_at")] public long CreatedAt { get; set; }
+    [JsonPropertyName("updated_at")] public long UpdatedAt { get; set; }
+
+    public string PrimaryDisplay => IsPrimary ? "Primary" : "";
 }
