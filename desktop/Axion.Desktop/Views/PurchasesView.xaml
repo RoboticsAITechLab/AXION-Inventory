@@ -83,6 +83,12 @@
                 <Button Content="Receive GRN" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReceiveFullSelectedOrderCommand}"
                         IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom"
                         ToolTip="Receive all remaining ordered lines into stock and create FIFO cost layers" />
+                <Button Content="Partial GRN..." Style="{StaticResource SecondaryButtonStyle}" Click="OnPartialGrnClick"
+                        IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom"
+                        ToolTip="Open warehouse-aware partial / multi-line GRN receiving dialog" />
+                <Button Content="Edit Draft..." Style="{StaticResource SecondaryButtonStyle}" Click="OnEditDraftPoClick"
+                        IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom"
+                        ToolTip="Edit line items on an unreceived DRAFT or APPROVED Purchase Order" />
                 <Button Content="Mark Sent" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding MarkPoSentCommand}"
                         IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom"
                         ToolTip="Mark the selected Purchase Order as sent to the supplier" />
@@ -261,6 +267,126 @@
               <DataGridTextColumn Header="Total" Binding="{Binding FormattedTotal}" Width="110" />
               <DataGridTextColumn Header="Paid" Binding="{Binding FormattedPaid}" Width="110" />
               <DataGridTextColumn Header="Due" Binding="{Binding FormattedDue}" Width="110" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="Supplier Payments">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <StackPanel>
+              <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Supplier *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="165" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding SupplierOptions}" SelectedValue="{Binding PaySupplierId}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                            ToolTip="Select the supplier being paid" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Method *" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="135" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding SupplierPaymentMethods}" SelectedItem="{Binding PayMethod}"
+                            ToolTip="Payment method (Cash, Bank Transfer, Card, UPI, Cheque, Other)" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Amount *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="105" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PayAmountText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Total payment amount (integer minor units in Rust)" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Reference #" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="130" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PayReferenceText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Optional bank transfer, UPI, or cheque reference number" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Notes" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="150" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PayNotesText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Optional payment notes" />
+                </StackPanel>
+                <StackPanel Margin="0,0,10,4">
+                  <TextBlock Text="Allocate to Invoice (Optional)" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="250" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding PurchaseInvoices}" SelectedValue="{Binding PayInvoiceId}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                            ToolTip="Optionally allocate this payment immediately to a supplier invoice" />
+                </StackPanel>
+                <Button Content="+ Record Payment" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordSupplierPaymentCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                        ToolTip="Post a supplier payment and optionally allocate to the selected invoice" />
+              </WrapPanel>
+              <WrapPanel VerticalAlignment="Bottom">
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Alloc Amt" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="95" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PayAllocationAmountText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Amount from unallocated balance to apply to the chosen invoice" />
+                </StackPanel>
+                <Button Content="Allocate Selected" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding AllocatePaymentToInvoiceCommand}"
+                        IsEnabled="{Binding SelectedSupplierPayment, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,14,4" VerticalAlignment="Bottom"
+                        ToolTip="Allocate remaining unallocated balance from selected payment to the chosen invoice" />
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Reversal Reason *" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="180" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReverseReasonText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Mandatory reason to safely reverse a posted payment" />
+                </StackPanel>
+                <Button Content="Reverse Payment" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ReverseSelectedPaymentCommand}"
+                        IsEnabled="{Binding SelectedSupplierPayment, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,14,4" VerticalAlignment="Bottom"
+                        ToolTip="Reverse selected payment and restore invoice outstanding balances (auditable)" />
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Search Payments" Style="{StaticResource FieldLabelStyle}" />
+                  <TextBox Width="170" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PaySearchText, UpdateSourceTrigger=PropertyChanged}"
+                           ToolTip="Filter by payment #, supplier, method, status, or reference" />
+                </StackPanel>
+                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetPaySearchCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+          <DataGrid DockPanel.Dock="Bottom" ItemsSource="{Binding SelectedPaymentAllocations}"
+                    Style="{StaticResource AxionDataGridStyle}" MaxHeight="145" Margin="0,10,0,0">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Payment #" Binding="{Binding PaymentDocNumber}" Width="115" />
+              <DataGridTextColumn Header="Invoice #" Binding="{Binding InvoiceDocNumber}" Width="115" />
+              <DataGridTextColumn Header="Supplier Inv #" Binding="{Binding SupplierInvoiceNo}" Width="130" />
+              <DataGridTextColumn Header="Allocated" Binding="{Binding FormattedAmount}" Width="115" />
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95" />
+              <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <DataGrid ItemsSource="{Binding SupplierPayments}" SelectedItem="{Binding SelectedSupplierPayment}"
+                    Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Payment #" Binding="{Binding DocNumber}" Width="115" />
+              <DataGridTextColumn Header="Supplier" Binding="{Binding SupplierName}" Width="1.3*" />
+              <DataGridTextColumn Header="Method" Binding="{Binding Method}" Width="115" />
+              <DataGridTextColumn Header="Amount" Binding="{Binding FormattedAmount}" Width="110" />
+              <DataGridTextColumn Header="Allocated" Binding="{Binding FormattedAllocated}" Width="110" />
+              <DataGridTextColumn Header="Unallocated" Binding="{Binding FormattedUnallocated}" Width="110" />
+              <DataGridTextColumn Header="Reference" Binding="{Binding ReferenceDisplay}" Width="120" />
+              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95" />
+              <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="135" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </TabItem>
+
+      <TabItem Header="Supplier Payables">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
+            <DockPanel>
+              <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" DockPanel.Dock="Right" />
+              <TextBlock Text="Supplier-level Accounts Payable summary computed authoritatively from non-cancelled purchase invoices and unallocated posted payments."
+                         VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+            </DockPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding SupplierPayables}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Code" Binding="{Binding CodeDisplay}" Width="95" />
+              <DataGridTextColumn Header="Supplier" Binding="{Binding SupplierName}" Width="1.5*" />
+              <DataGridTextColumn Header="Invoices" Binding="{Binding InvoiceCount}" Width="75" />
+              <DataGridTextColumn Header="Open Inv" Binding="{Binding OpenInvoiceCount}" Width="75" />
+              <DataGridTextColumn Header="Total Invoiced" Binding="{Binding FormattedInvoiced}" Width="125" />
+              <DataGridTextColumn Header="Total Paid" Binding="{Binding FormattedPaid}" Width="125" />
+              <DataGridTextColumn Header="Outstanding" Binding="{Binding FormattedOutstanding}" Width="125" />
+              <DataGridTextColumn Header="Unallocated Pay" Binding="{Binding FormattedUnallocated}" Width="125" />
+              <DataGridTextColumn Header="Net Payable" Binding="{Binding FormattedNetPayable}" Width="125" />
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>

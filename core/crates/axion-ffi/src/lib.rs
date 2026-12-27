@@ -12,6 +12,7 @@ mod config;
 mod dataprotection;
 mod operations;
 mod security;
+mod supplier_payments;
 
 use axion_domain::EntityId;
 use axion_storage::{
@@ -1507,6 +1508,13 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
     if let Some(result) =
         operations::try_dispatch_operations(&mut state.db, state.business.id, req_json)
     {
+        return result;
+    }
+    if let Some(result) = supplier_payments::try_dispatch_supplier_payments(
+        &mut state.db,
+        state.business.id,
+        req_json,
+    ) {
         return result;
     }
     if let Some(result) = accounting::try_dispatch_accounting(

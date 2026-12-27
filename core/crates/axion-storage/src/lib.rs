@@ -22,6 +22,7 @@ pub mod operations;
 pub mod purchase_reports;
 pub mod sales_analytics;
 pub mod security;
+pub mod supplier_payments;
 pub mod supplier_profile;
 
 pub use accounting::{
@@ -60,7 +61,7 @@ pub use commerce::{
     issue_sales_invoice, list_customers, list_grn_items, list_po_items, list_purchase_invoices,
     list_purchase_orders, list_requisitions, list_sales_invoices, list_sales_orders, list_so_items,
     list_suppliers, receive_po_goods, receive_po_goods_to_warehouse, record_sales_invoice_payment,
-    update_requisition_status,
+    update_draft_purchase_order_lines, update_requisition_status,
 };
 pub use commerce_returns::{
     ReturnLineInput, ReturnableFulfilmentLine, SalesReturnDetail, SalesReturnDetailLine,
@@ -131,6 +132,12 @@ pub use security::{
     list_approval_requests, list_permissions, list_roles, list_security_events, list_sessions,
     list_users, revoke_session, seed_default_security, set_role_permissions, set_user_active,
     setup_initial_owner, submit_approval_request, validate_session_token, verify_password,
+};
+pub use supplier_payments::{
+    SupplierAllocationInput, SupplierPayableSummary, SupplierPaymentAllocationSummary,
+    SupplierPaymentSummary, allocate_supplier_payment, list_supplier_payables,
+    list_supplier_payment_allocations, list_supplier_payments, record_supplier_payment,
+    reverse_supplier_payment,
 };
 pub use supplier_profile::{
     SupplierProductInput, SupplierProductRecord, SupplierProfile, SupplierProfileInput,

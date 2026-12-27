@@ -46,4 +46,57 @@ public partial class PurchasesView : UserControl
         };
         dlg.ShowDialog();
     }
+
+    private async void OnPartialGrnClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not PurchasesViewModel vm || vm.SelectedOrder is null)
+        {
+            return;
+        }
+        var itemsRes = await vm.LoadPoItemsAsync(vm.SelectedOrder.Id);
+        if (!itemsRes.IsSuccess || itemsRes.Data is null || itemsRes.Data.Count == 0)
+        {
+            MessageBox.Show(itemsRes.Error?.Message ?? "No items found on this PO.", "GRN Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        var whRes = await vm.LoadWarehousesAsync();
+        if (!whRes.IsSuccess || whRes.Data is null || whRes.Data.Count == 0)
+        {
+            MessageBox.Show(whRes.Error?.Message ?? "No warehouses available.", "GRN Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        var dlg = new PartialGrnDialog(vm.SelectedOrder.DocNumber, vm.SelectedOrder.SupplierName, itemsRes.Data, whRes.Data)
+        {
+            Owner = Window.GetWindow(this)
+        };
+        if (dlg.ShowDialog() == true && dlg.SelectedWarehouseId is not null)
+        {
+            var tuples = dlg.LinesToReceive
+                .Select(l => (l.PoItemId, l.ProductId, l.AcceptedScaled, l.RejectedScaled, l.UnitCostMinor))
+                .ToList();
+            await vm.ReceivePartialGrnAsync(vm.SelectedOrder.Id, dlg.SelectedWarehouseId, dlg.DeliveryRef, tuples);
+        }
+    }
+
+    private async void OnEditDraftPoClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not PurchasesViewModel vm || vm.SelectedOrder is null)
+        {
+            return;
+        }
+        var itemsRes = await vm.LoadPoItemsAsync(vm.SelectedOrder.Id);
+        if (!itemsRes.IsSuccess || itemsRes.Data is null)
+        {
+            MessageBox.Show(itemsRes.Error?.Message ?? "Failed to load PO line items.", "Edit PO Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        var dlg = new EditDraftPoDialog(vm.SelectedOrder.DocNumber, vm.SelectedOrder.SupplierName, itemsRes.Data, vm.ProductOptions)
+        {
+            Owner = Window.GetWindow(this)
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            await vm.SaveDraftPoLinesAsync(vm.SelectedOrder.Id, dlg.EditedLines);
+        }
+    }
 }

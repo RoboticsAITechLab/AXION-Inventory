@@ -391,4 +391,92 @@ public sealed class CommerceService
 
     public Task<CoreResult<List<SalesCustomerReportDto>>> GetSalesByCustomerReportAsync(long fromMs, long toMs, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<SalesCustomerReportDto>>(new { op = "get_sales_by_customer_report", from_ms = fromMs, to_ms = toMs }, ct);
+
+    public Task<CoreResult<long>> UpdateDraftPurchaseOrderAsync(
+        string poId, long shippingMinor, string? notes, IReadOnlyList<PoLineEditDto> lines, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<long>(new
+        {
+            op = "update_draft_purchase_order",
+            po_id = poId,
+            shipping_minor = shippingMinor,
+            notes,
+            lines
+        }, ct);
+
+    public Task<CoreResult<string>> ReceivePoGoodsToWarehouseAsync(
+        string poId, string poItemId, string warehouseId, string productId,
+        long acceptedScaled, long rejectedScaled, long unitCostMinor,
+        string? deliveryRef, string idempotencyKey, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<string>(new
+        {
+            op = "receive_po_goods_to_warehouse",
+            po_id = poId,
+            po_item_id = poItemId,
+            warehouse_id = warehouseId,
+            product_id = productId,
+            accepted_scaled = acceptedScaled,
+            rejected_scaled = rejectedScaled,
+            unit_cost_minor = unitCostMinor,
+            delivery_ref = deliveryRef,
+            idempotency_key = idempotencyKey
+        }, ct);
+
+    public Task<CoreResult<SupplierPaymentCreatedDto>> RecordSupplierPaymentAsync(
+        string supplierId, long? paymentDateMs, string method, string currencyCode, long amountMinor,
+        string? referenceNo, string? notes, string idempotencyKey,
+        IReadOnlyList<SupplierAllocationInputDto> allocations, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<SupplierPaymentCreatedDto>(new
+        {
+            op = "record_supplier_payment",
+            supplier_id = supplierId,
+            payment_date_ms = paymentDateMs,
+            method,
+            currency_code = currencyCode,
+            amount_minor = amountMinor,
+            reference_no = referenceNo,
+            notes,
+            idempotency_key = idempotencyKey,
+            allocations
+        }, ct);
+
+    public Task<CoreResult<long>> AllocateSupplierPaymentAsync(
+        string paymentId, IReadOnlyList<SupplierAllocationInputDto> allocations, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<long>(new
+        {
+            op = "allocate_supplier_payment",
+            payment_id = paymentId,
+            allocations
+        }, ct);
+
+    public Task<CoreResult<string>> ReverseSupplierPaymentAsync(
+        string paymentId, string reason, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<string>(new
+        {
+            op = "reverse_supplier_payment",
+            payment_id = paymentId,
+            reason
+        }, ct);
+
+    public Task<CoreResult<List<SupplierPaymentDto>>> ListSupplierPaymentsAsync(
+        string? supplierId = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SupplierPaymentDto>>(new
+        {
+            op = "list_supplier_payments",
+            supplier_id = supplierId
+        }, ct);
+
+    public Task<CoreResult<List<SupplierPaymentAllocationDto>>> ListSupplierPaymentAllocationsAsync(
+        string? paymentId = null, string? purchaseInvoiceId = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SupplierPaymentAllocationDto>>(new
+        {
+            op = "list_supplier_payment_allocations",
+            payment_id = paymentId,
+            purchase_invoice_id = purchaseInvoiceId
+        }, ct);
+
+    public Task<CoreResult<List<SupplierPayableDto>>> ListSupplierPayablesAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<SupplierPayableDto>>(new { op = "list_supplier_payables" }, ct);
+
+    public Task<CoreResult<List<WarehouseDto>>> ListWarehousesAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<WarehouseDto>>(new { op = "list_warehouses" }, ct);
 }

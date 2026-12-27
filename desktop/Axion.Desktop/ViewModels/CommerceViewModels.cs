@@ -608,6 +608,229 @@ public sealed partial class PurchasesViewModel : ObservableObject
     public ObservableCollection<LookupOption> SupplierOptions { get; } = [];
     public ObservableCollection<LookupOption> ProductOptions { get; } = [];
 
+    // Batch 06 Gap Closure: Supplier Payments, Allocations & Payables
+    [ObservableProperty] private string? _paySupplierId;
+    [ObservableProperty] private string _payAmountText = "0.00";
+    [ObservableProperty] private string _payMethod = "BANK_TRANSFER";
+    [ObservableProperty] private string _payReferenceText = string.Empty;
+    [ObservableProperty] private string _payNotesText = string.Empty;
+    [ObservableProperty] private string? _payInvoiceId;
+    [ObservableProperty] private string _payAllocationAmountText = "0.00";
+    [ObservableProperty] private string _reverseReasonText = string.Empty;
+    [ObservableProperty] private string _paySearchText = string.Empty;
+    [ObservableProperty] private SupplierPaymentDto? _selectedSupplierPayment;
+
+    public ObservableCollection<SupplierPaymentDto> SupplierPayments { get; } = [];
+    public ObservableCollection<SupplierPaymentAllocationDto> SelectedPaymentAllocations { get; } = [];
+    public ObservableCollection<SupplierPayableDto> SupplierPayables { get; } = [];
+    public IReadOnlyList<string> SupplierPaymentMethods { get; } = ["CASH", "BANK_TRANSFER", "CARD", "UPI", "CHEQUE", "OTHER"];
+    private readonly List<SupplierPaymentDto> _allSupplierPayments = [];
+
+    partial void OnPaySearchTextChanged(string value) => ApplyPayFilter();
+
+    private void ApplyPayFilter()
+    {
+        var q = PaySearchText.Trim();
+        SupplierPayments.Clear();
+        foreach (var p in _allSupplierPayments)
+        {
+            if (q.Length == 0 ||
+                p.DocNumber.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.SupplierName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.Method.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.Status.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                (p.ReferenceNo?.Contains(q, StringComparison.OrdinalIgnoreCase) == true))
+            {
+                SupplierPayments.Add(p);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ResetPaySearch()
+    {
+        PaySearchText = string.Empty;
+        ApplyPayFilter();
+    }
+
+    partial void OnSelectedSupplierPaymentChanged(SupplierPaymentDto? value)
+    {
+        SelectedPaymentAllocations.Clear();
+        if (value is null)
+        {
+            return;
+        }
+        PayAllocationAmountText = (value.UnallocatedMinor / 100.0m).ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        _ = LoadPaymentAllocationsAsync(value.Id);
+    }
+
+    private async Task LoadPaymentAllocationsAsync(string paymentId)
+    {
+        var res = await _commerce.ListSupplierPaymentAllocationsAsync(paymentId);
+        SelectedPaymentAllocations.Clear();
+        if (res.IsSuccess && res.Data is not null)
+        {
+            foreach (var a in res.Data)
+            {
+                SelectedPaymentAllocations.Add(a);
+            }
+        }
+    }
+
+    public Task<CoreResult<List<PoItemDto>>> LoadPoItemsAsync(string poId) =>
+        _commerce.ListPoItemsAsync(poId);
+
+    public Task<CoreResult<List<WarehouseDto>>> LoadWarehousesAsync() =>
+        _commerce.ListWarehousesAsync();
+
+    public async Task<CoreResult<long>> SaveDraftPoLinesAsync(string poId, IReadOnlyList<PoLineEditDto> lines)
+    {
+        var res = await _commerce.UpdateDraftPurchaseOrderAsync(poId, 0, null, lines);
+        if (res.IsSuccess)
+        {
+            StatusMessage = $"Updated PO lines (New total: {ActiveCurrencyContext.FormatMinor(res.Data)}).";
+            await RefreshAsync();
+        }
+        else
+        {
+            ErrorMessage = res.Error?.Message ?? "Failed to update PO lines.";
+        }
+        return res;
+    }
+
+    public async Task<bool> ReceivePartialGrnAsync(
+        string poId,
+        string warehouseId,
+        string? deliveryRef,
+        IReadOnlyList<(string PoItemId, string ProductId, long AcceptedScaled, long RejectedScaled, long UnitCostMinor)> lines)
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        var lastGrn = string.Empty;
+        foreach (var l in lines)
+        {
+            var res = await _commerce.ReceivePoGoodsToWarehouseAsync(
+                poId,
+                l.PoItemId,
+                warehouseId,
+                l.ProductId,
+                l.AcceptedScaled,
+                l.RejectedScaled,
+                l.UnitCostMinor,
+                deliveryRef,
+                Guid.NewGuid().ToString("N"));
+            if (!res.IsSuccess)
+            {
+                ErrorMessage = res.Error?.Message ?? "Partial GRN failed.";
+                await RefreshAsync();
+                return false;
+            }
+            lastGrn = res.Data ?? lastGrn;
+        }
+        StatusMessage = $"Received {lines.Count} line(s) ({lastGrn}); warehouse stock & FIFO layers updated.";
+        await RefreshAsync();
+        return true;
+    }
+
+    [RelayCommand]
+    private async Task RecordSupplierPaymentAsync()
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (string.IsNullOrWhiteSpace(PaySupplierId))
+        {
+            ErrorMessage = "Select a supplier for this payment.";
+            return;
+        }
+        if (!decimal.TryParse(PayAmountText, out var amt) || amt <= 0)
+        {
+            ErrorMessage = "Enter a valid positive payment amount.";
+            return;
+        }
+        var amountMinor = (long)Math.Round(amt * 100m);
+        var allocs = new List<SupplierAllocationInputDto>();
+        if (!string.IsNullOrWhiteSpace(PayInvoiceId))
+        {
+            allocs.Add(new SupplierAllocationInputDto(PayInvoiceId, amountMinor));
+        }
+        var res = await _commerce.RecordSupplierPaymentAsync(
+            PaySupplierId,
+            null,
+            PayMethod,
+            ActiveCurrencyContext.CurrencyCode,
+            amountMinor,
+            string.IsNullOrWhiteSpace(PayReferenceText) ? null : PayReferenceText.Trim(),
+            string.IsNullOrWhiteSpace(PayNotesText) ? null : PayNotesText.Trim(),
+            Guid.NewGuid().ToString("N"),
+            allocs);
+        if (!res.IsSuccess || res.Data is null)
+        {
+            ErrorMessage = res.Error?.Message ?? "Supplier payment failed.";
+            return;
+        }
+        PayReferenceText = string.Empty;
+        PayNotesText = string.Empty;
+        PayInvoiceId = null;
+        StatusMessage = $"Recorded supplier payment {res.Data.DocNumber}.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task AllocatePaymentToInvoiceAsync()
+    {
+        if (SelectedSupplierPayment is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (string.IsNullOrWhiteSpace(PayInvoiceId))
+        {
+            ErrorMessage = "Select a supplier invoice to allocate to.";
+            return;
+        }
+        if (!decimal.TryParse(PayAllocationAmountText, out var amt) || amt <= 0)
+        {
+            ErrorMessage = "Enter a valid positive allocation amount.";
+            return;
+        }
+        var res = await _commerce.AllocateSupplierPaymentAsync(
+            SelectedSupplierPayment.Id,
+            [new SupplierAllocationInputDto(PayInvoiceId, (long)Math.Round(amt * 100m))]);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message ?? "Allocation failed.";
+            return;
+        }
+        StatusMessage = $"Allocated payment {SelectedSupplierPayment.DocNumber} successfully.";
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    private async Task ReverseSelectedPaymentAsync()
+    {
+        if (SelectedSupplierPayment is null)
+        {
+            return;
+        }
+        ErrorMessage = null;
+        StatusMessage = null;
+        if (string.IsNullOrWhiteSpace(ReverseReasonText))
+        {
+            ErrorMessage = "Enter a reversal reason before reversing a payment.";
+            return;
+        }
+        var res = await _commerce.ReverseSupplierPaymentAsync(SelectedSupplierPayment.Id, ReverseReasonText.Trim());
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error?.Message ?? "Payment reversal failed.";
+            return;
+        }
+        ReverseReasonText = string.Empty;
+        StatusMessage = $"Reversed payment {res.Data}; invoice balances restored.";
+        await RefreshAsync();
+    }
+
     public async Task<CoreResult<(Axion.Services.Documents.PurchaseOrderDocument Doc, Axion.Services.Documents.DocumentBusinessInfo Biz, IReadOnlyList<Axion.Services.Documents.DocumentTaxLine> Taxes)>> LoadPoDocumentAsync(string poId)
     {
         var poRes = await _commerce.GetPurchaseOrderDocumentAsync(poId);
@@ -714,6 +937,25 @@ public sealed partial class PurchasesViewModel : ObservableObject
         ApplyPinvoiceFilter();
         var invDueMinor = _allPurchaseInvoices.Sum(p => Math.Max(0, p.TotalMinor - p.PaidMinor));
         OutstandingInvDisplay = ActiveCurrencyContext.FormatMinor(invDueMinor);
+
+        PaySupplierId ??= SupplierOptions.FirstOrDefault()?.Id;
+        var payRes = await _commerce.ListSupplierPaymentsAsync();
+        _allSupplierPayments.Clear();
+        if (payRes.IsSuccess && payRes.Data is not null)
+        {
+            _allSupplierPayments.AddRange(payRes.Data);
+        }
+        ApplyPayFilter();
+
+        var apRes = await _commerce.ListSupplierPayablesAsync();
+        SupplierPayables.Clear();
+        if (apRes.IsSuccess && apRes.Data is not null)
+        {
+            foreach (var ap in apRes.Data)
+            {
+                SupplierPayables.Add(ap);
+            }
+        }
     }
 
     [RelayCommand]

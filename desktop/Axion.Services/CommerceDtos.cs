@@ -188,6 +188,83 @@ public sealed record PurchaseInvoiceDto(
     public string FormattedTotal => $"{CurrencyCode} {TotalMinor / 100.0m:F2}";
     public string FormattedPaid => $"{CurrencyCode} {PaidMinor / 100.0m:F2}";
     public string FormattedDue => $"{CurrencyCode} {Math.Max(0, TotalMinor - PaidMinor) / 100.0m:F2}";
+    public string Label => $"{DocNumber} ({SupplierInvoiceNo}) — {SupplierName} [Due: {FormattedDue}]";
+}
+
+public sealed record SupplierAllocationInputDto(
+    [property: JsonPropertyName("purchase_invoice_id")] string PurchaseInvoiceId,
+    [property: JsonPropertyName("amount_minor")] long AmountMinor);
+
+public sealed record PoLineEditDto(
+    [property: JsonPropertyName("product_id")] string ProductId,
+    [property: JsonPropertyName("ordered_scaled")] long OrderedScaled,
+    [property: JsonPropertyName("unit_cost_minor")] long UnitCostMinor,
+    [property: JsonPropertyName("discount_bps")] long DiscountBps,
+    [property: JsonPropertyName("tax_rate_bps")] long TaxRateBps);
+
+public sealed record SupplierPaymentCreatedDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("doc_number")] string DocNumber);
+
+public sealed record SupplierPaymentDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("supplier_id")] string SupplierId,
+    [property: JsonPropertyName("supplier_name")] string SupplierName,
+    [property: JsonPropertyName("payment_date_ms")] long PaymentDateMs,
+    [property: JsonPropertyName("method")] string Method,
+    [property: JsonPropertyName("currency_code")] string CurrencyCode,
+    [property: JsonPropertyName("amount_minor")] long AmountMinor,
+    [property: JsonPropertyName("allocated_minor")] long AllocatedMinor,
+    [property: JsonPropertyName("unallocated_minor")] long UnallocatedMinor,
+    [property: JsonPropertyName("reference_no")] string? ReferenceNo,
+    [property: JsonPropertyName("notes")] string? Notes,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("reversed_at_ms")] long? ReversedAtMs,
+    [property: JsonPropertyName("reversal_reason")] string? ReversalReason,
+    [property: JsonPropertyName("created_at")] long CreatedAt)
+{
+    public string FormattedAmount => $"{CurrencyCode} {AmountMinor / 100.0m:F2}";
+    public string FormattedAllocated => $"{CurrencyCode} {AllocatedMinor / 100.0m:F2}";
+    public string FormattedUnallocated => $"{CurrencyCode} {UnallocatedMinor / 100.0m:F2}";
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(PaymentDateMs).ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.CurrentCulture);
+    public string ReferenceDisplay => string.IsNullOrWhiteSpace(ReferenceNo) ? "—" : ReferenceNo;
+}
+
+public sealed record SupplierPaymentAllocationDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("payment_id")] string PaymentId,
+    [property: JsonPropertyName("payment_doc_number")] string PaymentDocNumber,
+    [property: JsonPropertyName("purchase_invoice_id")] string PurchaseInvoiceId,
+    [property: JsonPropertyName("invoice_doc_number")] string InvoiceDocNumber,
+    [property: JsonPropertyName("supplier_invoice_no")] string SupplierInvoiceNo,
+    [property: JsonPropertyName("amount_minor")] long AmountMinor,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("created_at")] long CreatedAt,
+    [property: JsonPropertyName("reversed_at_ms")] long? ReversedAtMs)
+{
+    public string FormattedAmount => ActiveCurrencyContext.FormatMinor(AmountMinor);
+    public string DateDisplay => DateTimeOffset.FromUnixTimeMilliseconds(CreatedAt).ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+}
+
+public sealed record SupplierPayableDto(
+    [property: JsonPropertyName("supplier_id")] string SupplierId,
+    [property: JsonPropertyName("supplier_code")] string? SupplierCode,
+    [property: JsonPropertyName("supplier_name")] string SupplierName,
+    [property: JsonPropertyName("invoice_count")] long InvoiceCount,
+    [property: JsonPropertyName("open_invoice_count")] long OpenInvoiceCount,
+    [property: JsonPropertyName("total_invoiced_minor")] long TotalInvoicedMinor,
+    [property: JsonPropertyName("total_paid_minor")] long TotalPaidMinor,
+    [property: JsonPropertyName("outstanding_minor")] long OutstandingMinor,
+    [property: JsonPropertyName("unallocated_payments_minor")] long UnallocatedPaymentsMinor,
+    [property: JsonPropertyName("net_payable_minor")] long NetPayableMinor)
+{
+    public string CodeDisplay => string.IsNullOrWhiteSpace(SupplierCode) ? "—" : SupplierCode;
+    public string FormattedInvoiced => ActiveCurrencyContext.FormatMinor(TotalInvoicedMinor);
+    public string FormattedPaid => ActiveCurrencyContext.FormatMinor(TotalPaidMinor);
+    public string FormattedOutstanding => ActiveCurrencyContext.FormatMinor(OutstandingMinor);
+    public string FormattedUnallocated => ActiveCurrencyContext.FormatMinor(UnallocatedPaymentsMinor);
+    public string FormattedNetPayable => ActiveCurrencyContext.FormatMinor(NetPayableMinor);
 }
 
 public sealed record ReturnableFulfilmentLineDto(
