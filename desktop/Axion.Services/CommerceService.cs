@@ -376,4 +376,10 @@ public sealed class CommerceService
 
     public Task<CoreResult<BackupReportDto>> VerifyBackupAsync(string path, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<BackupReportDto>(new { op = "verify_backup", path }, ct);
+
+    public Task<CoreResult<Documents.SalesInvoiceDocument>> GetSalesInvoiceDocumentAsync(string invoiceId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<Documents.SalesInvoiceDocument>(new { op = "get_sales_invoice_document", invoice_id = invoiceId }, ct);
+
+    public Task<CoreResult<Documents.PurchaseOrderDocument>> GetPurchaseOrderDocumentAsync(string poId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<Documents.PurchaseOrderDocument>(new { op = "get_purchase_order_document", po_id = poId }, ct);
 }

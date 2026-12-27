@@ -507,6 +507,23 @@ public sealed partial class PurchasesViewModel : ObservableObject
     public ObservableCollection<LookupOption> SupplierOptions { get; } = [];
     public ObservableCollection<LookupOption> ProductOptions { get; } = [];
 
+    public async Task<CoreResult<(Axion.Services.Documents.PurchaseOrderDocument Doc, Axion.Services.Documents.DocumentBusinessInfo Biz, IReadOnlyList<Axion.Services.Documents.DocumentTaxLine> Taxes)>> LoadPoDocumentAsync(string poId)
+    {
+        var poRes = await _commerce.GetPurchaseOrderDocumentAsync(poId);
+        if (!poRes.IsSuccess || poRes.Data is null)
+        {
+            return CoreResult.Failure<(Axion.Services.Documents.PurchaseOrderDocument, Axion.Services.Documents.DocumentBusinessInfo, IReadOnlyList<Axion.Services.Documents.DocumentTaxLine>)>(
+                poRes.Error?.Code ?? "ERROR", poRes.Error?.Message ?? "Could not load purchase order document.");
+        }
+        var cfg = new BusinessConfigService(_catalog);
+        var profile = (await cfg.GetBusinessProfileAsync()).Data;
+        var taxesList = (await cfg.ListTaxProfilesAsync()).Data;
+        var activeTax = taxesList?.FirstOrDefault(t => t.IsDefault) ?? taxesList?.FirstOrDefault(t => t.IsActive);
+        var biz = Axion.Services.Documents.DocumentBusinessInfo.FromProfileAndSettings(profile, UiSettingsService.Load());
+        var taxLines = Axion.Services.Documents.DocumentTaxBreakdownBuilder.Build(poRes.Data.TaxMinor, activeTax);
+        return CoreResult.Success((poRes.Data, biz, taxLines));
+    }
+
     public PurchasesViewModel(CommerceService commerce, CatalogService catalog)
     {
         _commerce = commerce;
@@ -927,6 +944,23 @@ public sealed partial class SalesViewModel : ObservableObject
     public ObservableCollection<LookupOption> CustomerOptions { get; } = [];
     public ObservableCollection<LookupOption> ProductOptions { get; } = [];
     public IReadOnlyList<string> PaymentMethods { get; } = ["CASH", "WALLET_UPI", "CARD", "BANK_TRANSFER"];
+
+    public async Task<CoreResult<(Axion.Services.Documents.SalesInvoiceDocument Doc, Axion.Services.Documents.DocumentBusinessInfo Biz, IReadOnlyList<Axion.Services.Documents.DocumentTaxLine> Taxes)>> LoadInvoiceDocumentAsync(string invoiceId)
+    {
+        var invRes = await _commerce.GetSalesInvoiceDocumentAsync(invoiceId);
+        if (!invRes.IsSuccess || invRes.Data is null)
+        {
+            return CoreResult.Failure<(Axion.Services.Documents.SalesInvoiceDocument, Axion.Services.Documents.DocumentBusinessInfo, IReadOnlyList<Axion.Services.Documents.DocumentTaxLine>)>(
+                invRes.Error?.Code ?? "ERROR", invRes.Error?.Message ?? "Could not load sales invoice document.");
+        }
+        var cfg = new BusinessConfigService(_catalog);
+        var profile = (await cfg.GetBusinessProfileAsync()).Data;
+        var taxesList = (await cfg.ListTaxProfilesAsync()).Data;
+        var activeTax = taxesList?.FirstOrDefault(t => t.IsDefault) ?? taxesList?.FirstOrDefault(t => t.IsActive);
+        var biz = Axion.Services.Documents.DocumentBusinessInfo.FromProfileAndSettings(profile, UiSettingsService.Load());
+        var taxLines = Axion.Services.Documents.DocumentTaxBreakdownBuilder.Build(invRes.Data.TaxMinor, activeTax);
+        return CoreResult.Success((invRes.Data, biz, taxLines));
+    }
 
     public SalesViewModel(CommerceService commerce, CatalogService catalog)
     {

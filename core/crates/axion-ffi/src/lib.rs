@@ -527,6 +527,12 @@ enum Command {
     GetSalesOrderDetail {
         so_id: String,
     },
+    GetSalesInvoiceDocument {
+        invoice_id: String,
+    },
+    GetPurchaseOrderDocument {
+        po_id: String,
+    },
     CreateSalesReturn {
         product_id: String,
         quantity_scaled: i64,
@@ -2909,6 +2915,160 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                         })
                         .collect::<Vec<_>>(),
                 ),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetSalesInvoiceDocument { invoice_id } => {
+            #[derive(Serialize)]
+            struct DocLineDto {
+                product_name: String,
+                sku: String,
+                unit_code: String,
+                quantity_scaled: i64,
+                unit_price_minor: i64,
+                discount_bps: i64,
+                tax_rate_bps: i64,
+                line_tax_minor: i64,
+                line_total_minor: i64,
+            }
+            #[derive(Serialize)]
+            struct InvDocDto {
+                id: String,
+                doc_number: String,
+                status: String,
+                currency_code: String,
+                subtotal_minor: i64,
+                discount_minor: i64,
+                tax_minor: i64,
+                shipping_minor: i64,
+                total_minor: i64,
+                paid_minor: i64,
+                invoice_date_ms: i64,
+                due_date_ms: Option<i64>,
+                customer_name: Option<String>,
+                customer_address: Option<String>,
+                customer_phone: Option<String>,
+                customer_email: Option<String>,
+                customer_tax_id: Option<String>,
+                notes: Option<String>,
+                items: Vec<DocLineDto>,
+            }
+            let iid = match parse_id(&invoice_id, "invoice_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match axion_storage::get_sales_invoice_document(&state.db, bid, iid) {
+                Ok(d) => ok_json(InvDocDto {
+                    id: d.id,
+                    doc_number: d.doc_number,
+                    status: d.status,
+                    currency_code: d.currency_code,
+                    subtotal_minor: d.subtotal_minor,
+                    discount_minor: d.discount_minor,
+                    tax_minor: d.tax_minor,
+                    shipping_minor: d.shipping_minor,
+                    total_minor: d.total_minor,
+                    paid_minor: d.paid_minor,
+                    invoice_date_ms: d.invoice_date_ms,
+                    due_date_ms: d.due_date_ms,
+                    customer_name: d.customer_name,
+                    customer_address: d.customer_address,
+                    customer_phone: d.customer_phone,
+                    customer_email: d.customer_email,
+                    customer_tax_id: d.customer_tax_id,
+                    notes: d.notes,
+                    items: d
+                        .items
+                        .into_iter()
+                        .map(|l| DocLineDto {
+                            product_name: l.product_name,
+                            sku: l.sku,
+                            unit_code: l.unit_code,
+                            quantity_scaled: l.quantity_scaled,
+                            unit_price_minor: l.unit_price_minor,
+                            discount_bps: l.discount_bps,
+                            tax_rate_bps: l.tax_rate_bps,
+                            line_tax_minor: l.line_tax_minor,
+                            line_total_minor: l.line_total_minor,
+                        })
+                        .collect(),
+                }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::GetPurchaseOrderDocument { po_id } => {
+            #[derive(Serialize)]
+            struct DocLineDto {
+                product_name: String,
+                sku: String,
+                unit_code: String,
+                quantity_scaled: i64,
+                unit_price_minor: i64,
+                discount_bps: i64,
+                tax_rate_bps: i64,
+                line_tax_minor: i64,
+                line_total_minor: i64,
+            }
+            #[derive(Serialize)]
+            struct PoDocDto {
+                id: String,
+                doc_number: String,
+                status: String,
+                currency_code: String,
+                subtotal_minor: i64,
+                discount_minor: i64,
+                tax_minor: i64,
+                shipping_minor: i64,
+                total_minor: i64,
+                order_date_ms: i64,
+                expected_date_ms: Option<i64>,
+                supplier_name: String,
+                supplier_address: Option<String>,
+                supplier_phone: Option<String>,
+                supplier_email: Option<String>,
+                supplier_tax_id: Option<String>,
+                notes: Option<String>,
+                items: Vec<DocLineDto>,
+            }
+            let pid = match parse_id(&po_id, "po_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match axion_storage::get_purchase_order_document(&state.db, bid, pid) {
+                Ok(d) => ok_json(PoDocDto {
+                    id: d.id,
+                    doc_number: d.doc_number,
+                    status: d.status,
+                    currency_code: d.currency_code,
+                    subtotal_minor: d.subtotal_minor,
+                    discount_minor: d.discount_minor,
+                    tax_minor: d.tax_minor,
+                    shipping_minor: d.shipping_minor,
+                    total_minor: d.total_minor,
+                    order_date_ms: d.order_date_ms,
+                    expected_date_ms: d.expected_date_ms,
+                    supplier_name: d.supplier_name,
+                    supplier_address: d.supplier_address,
+                    supplier_phone: d.supplier_phone,
+                    supplier_email: d.supplier_email,
+                    supplier_tax_id: d.supplier_tax_id,
+                    notes: d.notes,
+                    items: d
+                        .items
+                        .into_iter()
+                        .map(|l| DocLineDto {
+                            product_name: l.product_name,
+                            sku: l.sku,
+                            unit_code: l.unit_code,
+                            quantity_scaled: l.quantity_scaled,
+                            unit_price_minor: l.unit_price_minor,
+                            discount_bps: l.discount_bps,
+                            tax_rate_bps: l.tax_rate_bps,
+                            line_tax_minor: l.line_tax_minor,
+                            line_total_minor: l.line_total_minor,
+                        })
+                        .collect(),
+                }),
                 Err(e) => map_storage_err(e),
             }
         }

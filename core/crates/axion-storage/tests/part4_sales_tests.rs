@@ -152,4 +152,12 @@ fn part4_sales_order_detail_payments_overpayment_guard_and_analytics() {
     assert_eq!(kpis.paid_invoice_count, 1);
     assert_eq!(kpis.unpaid_invoice_count, 0);
     assert_eq!(kpis.total_orders_count, 1);
+
+    // 8. Batch 03 Sales Invoice document snapshot returns real line items & customer metadata.
+    let inv_doc = axion_storage::get_sales_invoice_document(&db, biz.id, inv.id).unwrap();
+    assert_eq!(inv_doc.doc_number, inv.doc_number);
+    assert_eq!(inv_doc.items.len(), 2);
+    assert_eq!(inv_doc.total_minor, 4_000);
+    assert_eq!(inv_doc.paid_minor, 4_000);
+    assert_eq!(inv_doc.customer_name.as_deref(), Some("Retail Buyer"));
 }

@@ -308,3 +308,340 @@ pub fn get_sales_order_detail(
         lines,
     })
 }
+
+/// Single persisted line item rendered on a Sales Invoice or Purchase Order document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocumentLineItemRecord {
+    /// Product name (snapshot on invoice or product master name on PO).
+    pub product_name: String,
+    /// Product SKU.
+    pub sku: String,
+    /// Unit code (e.g. `PCS`, `KG`).
+    pub unit_code: String,
+    /// Quantity scaled by 10,000.
+    pub quantity_scaled: i64,
+    /// Unit price / cost in minor units.
+    pub unit_price_minor: i64,
+    /// Discount in basis points (100 bps = 1%).
+    pub discount_bps: i64,
+    /// Tax rate in basis points (100 bps = 1%).
+    pub tax_rate_bps: i64,
+    /// Line tax amount in minor units.
+    pub line_tax_minor: i64,
+    /// Line total amount in minor units.
+    pub line_total_minor: i64,
+}
+
+/// Complete read-only snapshot of a Sales Invoice for PDF generation, preview, and printing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SalesInvoiceDocumentRecord {
+    /// Invoice UUIDv7.
+    pub id: String,
+    /// Invoice number (e.g. `INV-00001`).
+    pub doc_number: String,
+    /// Status (`DRAFT`, `ISSUED`, `PARTIALLY_PAID`, `PAID`, `OVERDUE`, `CANCELLED`).
+    pub status: String,
+    /// ISO 4217 currency code.
+    pub currency_code: String,
+    /// Subtotal in minor units.
+    pub subtotal_minor: i64,
+    /// Discount total in minor units.
+    pub discount_minor: i64,
+    /// Tax total in minor units.
+    pub tax_minor: i64,
+    /// Shipping in minor units.
+    pub shipping_minor: i64,
+    /// Grand total in minor units.
+    pub total_minor: i64,
+    /// Paid total in minor units.
+    pub paid_minor: i64,
+    /// Invoice date (UTC ms).
+    pub invoice_date_ms: i64,
+    /// Optional due date (UTC ms).
+    pub due_date_ms: Option<i64>,
+    /// Customer name.
+    pub customer_name: Option<String>,
+    /// Customer address.
+    pub customer_address: Option<String>,
+    /// Customer phone.
+    pub customer_phone: Option<String>,
+    /// Customer email.
+    pub customer_email: Option<String>,
+    /// Customer tax registration ID.
+    pub customer_tax_id: Option<String>,
+    /// Notes copied from linked sales order, if any.
+    pub notes: Option<String>,
+    /// Line items.
+    pub items: Vec<DocumentLineItemRecord>,
+}
+
+/// Complete read-only snapshot of a Purchase Order for PDF generation, preview, and printing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PurchaseOrderDocumentRecord {
+    /// PO UUIDv7.
+    pub id: String,
+    /// PO number (e.g. `PO-00001`).
+    pub doc_number: String,
+    /// Status.
+    pub status: String,
+    /// ISO 4217 currency code.
+    pub currency_code: String,
+    /// Subtotal in minor units.
+    pub subtotal_minor: i64,
+    /// Discount total in minor units.
+    pub discount_minor: i64,
+    /// Tax total in minor units.
+    pub tax_minor: i64,
+    /// Shipping in minor units.
+    pub shipping_minor: i64,
+    /// Grand total in minor units.
+    pub total_minor: i64,
+    /// Order creation date (UTC ms).
+    pub order_date_ms: i64,
+    /// Expected delivery date (UTC ms).
+    pub expected_date_ms: Option<i64>,
+    /// Supplier name.
+    pub supplier_name: String,
+    /// Supplier address.
+    pub supplier_address: Option<String>,
+    /// Supplier phone.
+    pub supplier_phone: Option<String>,
+    /// Supplier email.
+    pub supplier_email: Option<String>,
+    /// Supplier tax registration ID.
+    pub supplier_tax_id: Option<String>,
+    /// PO notes / delivery instructions.
+    pub notes: Option<String>,
+    /// Line items.
+    pub items: Vec<DocumentLineItemRecord>,
+}
+
+/// Fetches a complete Sales Invoice snapshot scoped to `business_id`.
+pub fn get_sales_invoice_document(
+    db: &Database,
+    business_id: EntityId,
+    invoice_id: EntityId,
+) -> Result<SalesInvoiceDocumentRecord, StorageError> {
+    let conn = db.connection();
+    let header = conn
+        .query_row(
+            "SELECT
+                si.doc_number, si.status, si.currency_code,
+                si.subtotal_minor, si.discount_minor, si.tax_minor, si.shipping_minor,
+                si.total_minor, si.paid_minor, si.invoice_date_ms, si.due_date_ms,
+                c.name, c.address, c.phone, c.email, c.tax_identifier, so.notes
+             FROM sales_invoices si
+             LEFT JOIN customers c ON c.id = si.customer_id
+             LEFT JOIN sales_orders so ON so.id = si.so_id
+             WHERE si.id = ?1 AND si.business_id = ?2",
+            params![
+                invoice_id.as_bytes().as_slice(),
+                business_id.as_bytes().as_slice()
+            ],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, i64>(4)?,
+                    r.get::<_, i64>(5)?,
+                    r.get::<_, i64>(6)?,
+                    r.get::<_, i64>(7)?,
+                    r.get::<_, i64>(8)?,
+                    r.get::<_, i64>(9)?,
+                    r.get::<_, Option<i64>>(10)?,
+                    r.get::<_, Option<String>>(11)?,
+                    r.get::<_, Option<String>>(12)?,
+                    r.get::<_, Option<String>>(13)?,
+                    r.get::<_, Option<String>>(14)?,
+                    r.get::<_, Option<String>>(15)?,
+                    r.get::<_, Option<String>>(16)?,
+                ))
+            },
+        )
+        .optional()?
+        .ok_or_else(|| StorageError::NotFound("Sales invoice not found.".to_owned()))?;
+
+    let mut stmt = conn.prepare(
+        "SELECT
+            i.description_snap, p.sku, u.code,
+            i.quantity_scaled, i.unit_price_minor, i.discount_bps,
+            i.tax_rate_bps, i.line_tax_minor, i.line_total_minor
+         FROM sales_invoice_items i
+         INNER JOIN products p ON p.id = i.product_id
+         INNER JOIN units u ON u.id = p.unit_id
+         WHERE i.invoice_id = ?1
+         ORDER BY i.rowid ASC",
+    )?;
+    let mut items = stmt
+        .query_map([invoice_id.as_bytes().as_slice()], |r| {
+            Ok(DocumentLineItemRecord {
+                product_name: r.get(0)?,
+                sku: r.get(1)?,
+                unit_code: r.get(2)?,
+                quantity_scaled: r.get(3)?,
+                unit_price_minor: r.get(4)?,
+                discount_bps: r.get(5)?,
+                tax_rate_bps: r.get(6)?,
+                line_tax_minor: r.get(7)?,
+                line_total_minor: r.get(8)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+
+    // Existing `issue_sales_invoice` links invoices to `sales_orders` without copying
+    // into `sales_invoice_items`. Fall back cleanly to the linked sales order snapshot lines
+    // so both newly snapshotted and historical invoices render complete line items.
+    if items.is_empty() {
+        let mut so_stmt = conn.prepare(
+            "SELECT
+                p.name, p.sku, u.code,
+                soi.ordered_scaled, soi.unit_price_minor, soi.discount_bps,
+                soi.tax_rate_bps, soi.line_tax_minor, soi.line_total_minor
+             FROM sales_invoices si
+             INNER JOIN sales_order_items soi ON soi.so_id = si.so_id
+             INNER JOIN products p ON p.id = soi.product_id
+             INNER JOIN units u ON u.id = p.unit_id
+             WHERE si.id = ?1 AND si.business_id = ?2
+             ORDER BY soi.rowid ASC",
+        )?;
+        items = so_stmt
+            .query_map(
+                params![
+                    invoice_id.as_bytes().as_slice(),
+                    business_id.as_bytes().as_slice()
+                ],
+                |r| {
+                    Ok(DocumentLineItemRecord {
+                        product_name: r.get(0)?,
+                        sku: r.get(1)?,
+                        unit_code: r.get(2)?,
+                        quantity_scaled: r.get(3)?,
+                        unit_price_minor: r.get(4)?,
+                        discount_bps: r.get(5)?,
+                        tax_rate_bps: r.get(6)?,
+                        line_tax_minor: r.get(7)?,
+                        line_total_minor: r.get(8)?,
+                    })
+                },
+            )?
+            .collect::<Result<Vec<_>, _>>()?;
+    }
+
+    Ok(SalesInvoiceDocumentRecord {
+        id: invoice_id.to_string(),
+        doc_number: header.0,
+        status: header.1,
+        currency_code: header.2,
+        subtotal_minor: header.3,
+        discount_minor: header.4,
+        tax_minor: header.5,
+        shipping_minor: header.6,
+        total_minor: header.7,
+        paid_minor: header.8,
+        invoice_date_ms: header.9,
+        due_date_ms: header.10,
+        customer_name: header.11,
+        customer_address: header.12,
+        customer_phone: header.13,
+        customer_email: header.14,
+        customer_tax_id: header.15,
+        notes: header.16,
+        items,
+    })
+}
+
+/// Fetches a complete Purchase Order snapshot scoped to `business_id`.
+pub fn get_purchase_order_document(
+    db: &Database,
+    business_id: EntityId,
+    po_id: EntityId,
+) -> Result<PurchaseOrderDocumentRecord, StorageError> {
+    let conn = db.connection();
+    let header = conn
+        .query_row(
+            "SELECT
+                po.doc_number, po.status, po.currency_code,
+                po.subtotal_minor, po.discount_minor, po.tax_minor, po.shipping_minor,
+                po.total_minor, po.created_at, po.expected_date_ms,
+                s.name, s.address, s.phone, s.email, s.tax_identifier, po.notes
+             FROM purchase_orders po
+             INNER JOIN suppliers s ON s.id = po.supplier_id
+             WHERE po.id = ?1 AND po.business_id = ?2",
+            params![
+                po_id.as_bytes().as_slice(),
+                business_id.as_bytes().as_slice()
+            ],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, i64>(4)?,
+                    r.get::<_, i64>(5)?,
+                    r.get::<_, i64>(6)?,
+                    r.get::<_, i64>(7)?,
+                    r.get::<_, i64>(8)?,
+                    r.get::<_, Option<i64>>(9)?,
+                    r.get::<_, String>(10)?,
+                    r.get::<_, Option<String>>(11)?,
+                    r.get::<_, Option<String>>(12)?,
+                    r.get::<_, Option<String>>(13)?,
+                    r.get::<_, Option<String>>(14)?,
+                    r.get::<_, Option<String>>(15)?,
+                ))
+            },
+        )
+        .optional()?
+        .ok_or_else(|| StorageError::NotFound("Purchase order not found.".to_owned()))?;
+
+    let mut stmt = conn.prepare(
+        "SELECT
+            p.name, p.sku, u.code,
+            i.ordered_scaled, i.unit_cost_minor, i.discount_bps,
+            i.tax_rate_bps, i.line_tax_minor, i.line_total_minor
+         FROM purchase_order_items i
+         INNER JOIN products p ON p.id = i.product_id
+         INNER JOIN units u ON u.id = p.unit_id
+         WHERE i.po_id = ?1
+         ORDER BY i.rowid ASC",
+    )?;
+    let items = stmt
+        .query_map([po_id.as_bytes().as_slice()], |r| {
+            Ok(DocumentLineItemRecord {
+                product_name: r.get(0)?,
+                sku: r.get(1)?,
+                unit_code: r.get(2)?,
+                quantity_scaled: r.get(3)?,
+                unit_price_minor: r.get(4)?,
+                discount_bps: r.get(5)?,
+                tax_rate_bps: r.get(6)?,
+                line_tax_minor: r.get(7)?,
+                line_total_minor: r.get(8)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(PurchaseOrderDocumentRecord {
+        id: po_id.to_string(),
+        doc_number: header.0,
+        status: header.1,
+        currency_code: header.2,
+        subtotal_minor: header.3,
+        discount_minor: header.4,
+        tax_minor: header.5,
+        shipping_minor: header.6,
+        total_minor: header.7,
+        order_date_ms: header.8,
+        expected_date_ms: header.9,
+        supplier_name: header.10,
+        supplier_address: header.11,
+        supplier_phone: header.12,
+        supplier_email: header.13,
+        supplier_tax_id: header.14,
+        notes: header.15,
+        items,
+    })
+}

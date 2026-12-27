@@ -460,7 +460,9 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "get_sales_analytics_summary"
         | "list_sales_invoice_payments"
         | "get_sales_order_detail"
+        | "get_sales_invoice_document"
         | "list_sales_returns" => Some("sales.view"),
+        "get_purchase_order_document" => Some("procurement.view"),
         "create_customer"
         | "create_sales_order"
         | "fulfil_sales_order_line"

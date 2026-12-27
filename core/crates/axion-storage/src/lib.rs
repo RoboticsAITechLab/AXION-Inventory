@@ -116,8 +116,10 @@ pub use purchase_reports::{
     get_supplier_directory_report, set_supplier_active, transition_purchase_order_status,
 };
 pub use sales_analytics::{
-    SalesAnalyticsSummary, SalesInvoicePaymentRow, SalesOrderDetail, SalesOrderDetailLine,
-    get_sales_analytics_summary, get_sales_order_detail, list_sales_invoice_payments,
+    DocumentLineItemRecord, PurchaseOrderDocumentRecord, SalesAnalyticsSummary,
+    SalesInvoiceDocumentRecord, SalesInvoicePaymentRow, SalesOrderDetail, SalesOrderDetailLine,
+    get_purchase_order_document, get_sales_analytics_summary, get_sales_invoice_document,
+    get_sales_order_detail, list_sales_invoice_payments,
 };
 pub use security::{
     ApprovalRequestRecord, LoginSessionResult, PermissionRecord, SecurityEventRecord,
