@@ -18,6 +18,7 @@ pub mod customer_pricing;
 pub mod dataprotection;
 pub mod error;
 pub mod fifo_reports;
+pub mod hsn_sac;
 pub mod inventory;
 pub mod ledger;
 pub mod migrations;
@@ -107,6 +108,10 @@ pub use error::StorageError;
 pub use fifo_reports::{
     FifoLayerConsumptionReportRow, FifoLayerReturnReportRow, FifoLayerTransferReportRow,
     get_fifo_layer_consumptions, get_fifo_layer_returns, get_fifo_layer_transfers,
+};
+pub use hsn_sac::{
+    HsnSacSummaryRow, ProductHsnSacRecord, get_hsn_sac_outward_summary, list_product_hsn_sac,
+    set_product_hsn_sac,
 };
 pub use inventory::{
     InventoryItemRecord, InventoryMovementInput, InventoryOverview, InventoryPage, InventoryQuery,

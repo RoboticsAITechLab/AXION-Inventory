@@ -43,6 +43,98 @@ public sealed partial class AccountingViewModel : ObservableObject
     [ObservableProperty] private string _journalSearchText = "";
     [ObservableProperty] private GstSummaryDto? _gstSummary;
 
+    // HSN/SAC classification editor & grouped outward summary
+    public ObservableCollection<ProductHsnSacDto> ProductHsnList { get; } = [];
+    public ObservableCollection<HsnSacSummaryRowDto> HsnSummaryRows { get; } = [];
+    [ObservableProperty] private ProductHsnSacDto? _selectedHsnProduct;
+    [ObservableProperty] private string _hsnCodeText = "";
+    [ObservableProperty] private string _hsnDescText = "";
+
+    partial void OnSelectedHsnProductChanged(ProductHsnSacDto? value)
+    {
+        HsnCodeText = value?.HsnSacCode ?? "";
+        HsnDescText = value?.Description ?? "";
+    }
+
+    [RelayCommand]
+    private async Task RefreshHsnAsync()
+    {
+        var listRes = await _service.ListProductHsnSacAsync();
+        ProductHsnList.Clear();
+        if (listRes.IsSuccess && listRes.Data is not null)
+        {
+            foreach (var p in listRes.Data) { ProductHsnList.Add(p); }
+        }
+        var sumRes = await _service.GetHsnSacOutwardSummaryAsync();
+        HsnSummaryRows.Clear();
+        if (sumRes.IsSuccess && sumRes.Data is not null)
+        {
+            foreach (var r in sumRes.Data) { HsnSummaryRows.Add(r); }
+        }
+        StatusMessage = $"Loaded {ProductHsnList.Count} product(s) and {HsnSummaryRows.Count} HSN/SAC group(s).";
+    }
+
+    [RelayCommand]
+    private async Task SaveHsnCodeAsync()
+    {
+        if (SelectedHsnProduct is null) { return; }
+        var res = await _service.SetProductHsnSacAsync(SelectedHsnProduct.ProductId, HsnCodeText, HsnDescText);
+        if (!res.IsSuccess)
+        {
+            StatusMessage = res.Error?.Message ?? "Failed to save HSN/SAC code.";
+            return;
+        }
+        StatusMessage = res.Data is null
+            ? $"Cleared HSN/SAC code for {SelectedHsnProduct.Sku}."
+            : $"Saved HSN/SAC '{res.Data}' for {SelectedHsnProduct.Sku}.";
+        await RefreshHsnAsync();
+    }
+
+    [RelayCommand]
+    private async Task ClearHsnCodeAsync()
+    {
+        if (SelectedHsnProduct is null) { return; }
+        HsnCodeText = "";
+        HsnDescText = "";
+        await SaveHsnCodeAsync();
+    }
+
+    public async Task ExportHsnCsvAsync(string path)
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("HSN/SAC,Description,Lines,Qty,Taxable,Tax,Total");
+            foreach (var r in HsnSummaryRows)
+            {
+                sb.AppendLine(CultureInfo.InvariantCulture, $"{CsvEsc(r.HsnSacCode)},{CsvEsc(r.Description ?? "")},{r.LineCount},{r.QtyDisplay},{CsvEsc(r.TaxableDisplay)},{CsvEsc(r.TaxDisplay)},{CsvEsc(r.TotalDisplay)}");
+            }
+            await System.IO.File.WriteAllTextAsync(path, sb.ToString(), System.Text.Encoding.UTF8);
+            StatusMessage = $"Exported {HsnSummaryRows.Count} HSN/SAC row(s) to CSV.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"CSV export failed: {ex.Message}";
+        }
+    }
+
+    public async Task ExportHsnPdfAsync(string path)
+    {
+        try
+        {
+            var bytes = Axion.Services.Documents.FinancialPdfGenerator.GenerateHsnSummaryPdf(
+                "AXION Inventory Business",
+                ActiveCurrencyContext.CurrencyCode,
+                HsnSummaryRows.ToList());
+            await System.IO.File.WriteAllBytesAsync(path, bytes);
+            StatusMessage = $"Exported HSN/SAC Summary PDF to {System.IO.Path.GetFileName(path)}.";
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"PDF export failed: {ex.Message}";
+        }
+    }
+
     [RelayCommand]
     private async Task RefreshGstAsync()
     {

@@ -58,5 +58,10 @@ public sealed class FinancialPdfTests
             "AXION Test Biz", "1000 — Cash", "USD", "$750.00",
             [new GeneralLedgerRowDto { DocNumber = "JE-1", Description = "Opening", DebitMinor = 100_000, CreditMinor = 0, RunningBalanceMinor = 100_000 }]);
         AssertValidPdf(gl);
+
+        var hsn = FinancialPdfGenerator.GenerateHsnSummaryPdf(
+            "AXION Test Biz", "INR",
+            [new HsnSacSummaryRowDto("847130", "Laptops", 1, 10_000, 10_000, 1_800, 11_800)]);
+        AssertValidPdf(hsn);
     }
 }

@@ -121,4 +121,18 @@ public partial class AccountingView : UserControl
         var dlg = new SaveFileDialog { Title = "Export General Ledger PDF", Filter = "PDF Document (*.pdf)|*.pdf", FileName = $"general-ledger-{DateTime.Now:yyyyMMdd}.pdf" };
         if (dlg.ShowDialog() == true) { await vm.ExportGeneralLedgerPdfAsync(dlg.FileName); }
     }
+
+    private async void OnExportHsnCsvClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm) { return; }
+        var dlg = new SaveFileDialog { Title = "Export HSN/SAC Summary CSV", Filter = "CSV File (*.csv)|*.csv", FileName = $"hsn-sac-summary-{DateTime.Now:yyyyMMdd}.csv" };
+        if (dlg.ShowDialog() == true) { await vm.ExportHsnCsvAsync(dlg.FileName); }
+    }
+
+    private async void OnExportHsnPdfClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AccountingViewModel vm) { return; }
+        var dlg = new SaveFileDialog { Title = "Export HSN/SAC Summary PDF", Filter = "PDF Document (*.pdf)|*.pdf", FileName = $"hsn-sac-summary-{DateTime.Now:yyyyMMdd}.pdf" };
+        if (dlg.ShowDialog() == true) { await vm.ExportHsnPdfAsync(dlg.FileName); }
+    }
 }

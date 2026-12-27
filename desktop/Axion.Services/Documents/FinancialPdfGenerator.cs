@@ -475,6 +475,70 @@ public static class FinancialPdfGenerator
         }).GeneratePdf();
     }
 
+    public static byte[] GenerateHsnSummaryPdf(
+        string businessName,
+        string currencyCode,
+        IReadOnlyList<HsnSacSummaryRowDto> rows)
+    {
+        ConfigureLicense();
+        return Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(32);
+                page.DefaultTextStyle(x => x.FontSize(8.5f));
+
+                page.Header().Column(col =>
+                {
+                    col.Item().Text(businessName).FontSize(15).SemiBold();
+                    col.Item().Text($"HSN / SAC Outward Tax Summary ({currencyCode})").FontSize(11).FontColor(Colors.Grey.Darken2);
+                    col.Item().Text($"Generated: {DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}").FontSize(8).FontColor(Colors.Grey.Medium);
+                    col.Item().PaddingVertical(5).LineHorizontal(1).LineColor(Colors.Grey.Lighten1);
+                });
+
+                page.Content().Column(col =>
+                {
+                    col.Spacing(8);
+                    col.Item().Table(t =>
+                    {
+                        t.ColumnsDefinition(c =>
+                        {
+                            c.ConstantColumn(80);
+                            c.RelativeColumn(1.5f);
+                            c.ConstantColumn(55);
+                            c.ConstantColumn(80);
+                            c.ConstantColumn(70);
+                            c.ConstantColumn(80);
+                        });
+                        t.Header(h =>
+                        {
+                            h.Cell().Text("HSN / SAC").SemiBold();
+                            h.Cell().Text("Description").SemiBold();
+                            h.Cell().AlignRight().Text("Qty").SemiBold();
+                            h.Cell().AlignRight().Text("Taxable").SemiBold();
+                            h.Cell().AlignRight().Text("Tax").SemiBold();
+                            h.Cell().AlignRight().Text("Total").SemiBold();
+                        });
+                        foreach (var r in rows)
+                        {
+                            t.Cell().PaddingVertical(2).Text(r.HsnSacCode);
+                            t.Cell().PaddingVertical(2).Text(r.Description ?? string.Empty);
+                            t.Cell().PaddingVertical(2).AlignRight().Text(r.QtyDisplay);
+                            t.Cell().PaddingVertical(2).AlignRight().Text(r.TaxableDisplay);
+                            t.Cell().PaddingVertical(2).AlignRight().Text(r.TaxDisplay);
+                            t.Cell().PaddingVertical(2).AlignRight().Text(r.TotalDisplay);
+                        }
+                    });
+                    col.Item().PaddingTop(6).Text("Note: Codes are never fabricated. Unassigned products are grouped explicitly as UNCLASSIFIED.")
+                        .FontSize(7.5f).FontColor(Colors.Grey.Darken1);
+                });
+
+                page.Footer().AlignCenter().Text(x => { x.Span("Page "); x.CurrentPageNumber(); x.Span(" of "); x.TotalPages(); });
+            });
+        }).GeneratePdf();
+    }
+
     private static void ComposeSectionLines(IContainer container, IReadOnlyList<StatementLineDto> lines)
     {
         container.Table(t =>
