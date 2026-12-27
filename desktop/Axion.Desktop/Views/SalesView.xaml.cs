@@ -35,6 +35,24 @@ public partial class SalesView : UserControl
             return;
         }
         var (doc, biz, taxes) = res.Data;
+        if (!biz.HasSignature)
+        {
+            var sigDlg = new SignatureSetupDialog { Owner = Window.GetWindow(this) };
+            if (sigDlg.ShowDialog() != true)
+            {
+                return;
+            }
+            if (sigDlg.Saved)
+            {
+                var updated = UiSettingsService.Load();
+                biz = biz with
+                {
+                    SignaturePath = updated.DocumentSignaturePath,
+                    SignatoryName = updated.DocumentSignatoryName,
+                    SignatoryTitle = updated.DocumentSignatoryTitle
+                };
+            }
+        }
         var exp = ActiveCurrencyContext.MinorUnitExponent;
         var flow = DocumentPrintService.BuildSalesInvoiceFlowDocument(doc, biz, taxes, exp);
         var dlg = new DocumentPreviewDialog(

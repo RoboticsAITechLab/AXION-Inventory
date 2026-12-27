@@ -40,9 +40,16 @@ public sealed record DocumentBusinessInfo(
     string? FooterText = null,
     string? DefaultNotes = null,
     string? TermsAndConditions = null,
-    string? BankDetails = null)
+    string? BankDetails = null,
+    string? SignaturePath = null,
+    string? SignatoryName = null,
+    string? SignatoryTitle = null)
 {
     public bool IsLetter => string.Equals(PageFormat, "Letter", StringComparison.OrdinalIgnoreCase);
+
+    public bool HasSignature =>
+        (!string.IsNullOrWhiteSpace(SignaturePath) && File.Exists(SignaturePath)) ||
+        !string.IsNullOrWhiteSpace(SignatoryName);
 
     public static DocumentBusinessInfo FromProfileAndSettings(
         BusinessProfileDto? profile,
@@ -70,7 +77,10 @@ public sealed record DocumentBusinessInfo(
             FooterText: uiSettings.DocumentFooter,
             DefaultNotes: uiSettings.DocumentDefaultNotes,
             TermsAndConditions: uiSettings.DocumentTermsAndConditions,
-            BankDetails: uiSettings.DocumentBankDetails);
+            BankDetails: uiSettings.DocumentBankDetails,
+            SignaturePath: uiSettings.DocumentSignaturePath,
+            SignatoryName: uiSettings.DocumentSignatoryName,
+            SignatoryTitle: uiSettings.DocumentSignatoryTitle);
     }
 }
 

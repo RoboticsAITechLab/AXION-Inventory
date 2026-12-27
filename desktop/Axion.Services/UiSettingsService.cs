@@ -41,6 +41,21 @@ public sealed class UiSettings
     /// Optional terms and conditions rendered at the bottom of generated documents.
     /// </summary>
     public string? DocumentTermsAndConditions { get; set; }
+
+    /// <summary>
+    /// Optional local file path to the authorized digital signature image (PNG/JPG).
+    /// </summary>
+    public string? DocumentSignaturePath { get; set; }
+
+    /// <summary>
+    /// Optional authorized signatory name printed under the signature line.
+    /// </summary>
+    public string? DocumentSignatoryName { get; set; }
+
+    /// <summary>
+    /// Optional authorized signatory title/designation (e.g., Proprietor, Director).
+    /// </summary>
+    public string? DocumentSignatoryTitle { get; set; }
 }
 
 /// <summary>

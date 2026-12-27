@@ -425,22 +425,66 @@ public static class PdfDocumentGenerator
 
     private static void ComposeTermsAndSignature(IContainer container, DocumentBusinessInfo business)
     {
-        container.PaddingTop(14).Row(row =>
+        container.PaddingTop(16).Row(row =>
         {
-            row.RelativeItem(1.5f).Column(c =>
+            row.RelativeItem(1.45f).Column(c =>
             {
                 if (!string.IsNullOrWhiteSpace(business.TermsAndConditions))
                 {
                     c.Item().Text("Terms & Conditions").FontSize(8).SemiBold().FontColor(Colors.Grey.Darken2);
-                    c.Item().Text(business.TermsAndConditions).FontSize(7.5f).FontColor(Colors.Grey.Darken1);
+                    c.Item().PaddingTop(2).Text(business.TermsAndConditions).FontSize(7.5f).FontColor(Colors.Grey.Darken1);
+                }
+                else
+                {
+                    c.Item().Text("Terms & Conditions").FontSize(8).SemiBold().FontColor(Colors.Grey.Darken2);
+                    c.Item().PaddingTop(2).Text("Thank you for your business. Please retain this invoice for your records.").FontSize(7.5f).FontColor(Colors.Grey.Darken1);
                 }
             });
             row.ConstantItem(24);
             row.RelativeItem(1f).AlignRight().Column(c =>
             {
-                c.Item().Height(28);
-                c.Item().LineHorizontal(0.7f).LineColor(Colors.Grey.Darken1);
-                c.Item().PaddingTop(2).AlignCenter().Text("Authorized Signature").FontSize(7.5f).FontColor(Colors.Grey.Darken2);
+                c.Item().AlignCenter().Text($"For {business.BusinessName}").FontSize(8).SemiBold().FontColor(Colors.Grey.Darken3);
+
+                var renderedImage = false;
+                if (!string.IsNullOrWhiteSpace(business.SignaturePath) && File.Exists(business.SignaturePath))
+                {
+                    try
+                    {
+                        var bytes = File.ReadAllBytes(business.SignaturePath);
+                        if (bytes.Length > 0)
+                        {
+                            c.Item().PaddingVertical(3).Height(38).AlignCenter().Image(bytes).FitArea();
+                            renderedImage = true;
+                        }
+                    }
+                    catch (IOException)
+                    {
+                        renderedImage = false;
+                    }
+                }
+
+                if (!renderedImage)
+                {
+                    if (!string.IsNullOrWhiteSpace(business.SignatoryName))
+                    {
+                        c.Item().Height(34).AlignBottom().AlignCenter()
+                            .Text(business.SignatoryName.Trim()).FontSize(13).Italic().FontColor(Colors.Blue.Darken3);
+                    }
+                    else
+                    {
+                        c.Item().Height(34);
+                    }
+                }
+
+                c.Item().LineHorizontal(0.8f).LineColor(Colors.Grey.Darken2);
+                if (!string.IsNullOrWhiteSpace(business.SignatoryName))
+                {
+                    c.Item().PaddingTop(2).AlignCenter().Text(business.SignatoryName.Trim()).FontSize(8).SemiBold().FontColor(Colors.Grey.Darken3);
+                }
+                var title = !string.IsNullOrWhiteSpace(business.SignatoryTitle)
+                    ? business.SignatoryTitle.Trim()
+                    : "Authorized Signatory";
+                c.Item().PaddingTop(1).AlignCenter().Text(title).FontSize(7.5f).FontColor(Colors.Grey.Darken1);
             });
         });
     }
