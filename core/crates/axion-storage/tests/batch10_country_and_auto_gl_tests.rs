@@ -1,5 +1,5 @@
 //! Integration tests for Batch 10 country identity (v19) and `auto_post_gl` settings.
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use axion_storage::migrations::current_schema_version;
 use axion_storage::{
@@ -152,4 +152,43 @@ fn auto_post_gl_defaults_true_and_persists_toggle() {
     assert!(!get_auto_post_gl(&db, biz.id).unwrap());
     assert!(set_auto_post_gl(&mut db, biz.id, true).unwrap());
     assert!(get_auto_post_gl(&db, biz.id).unwrap());
+}
+
+#[test]
+fn seeded_default_templates_populate_single_country_codes_including_ca() {
+    let (mut db, _dir) = open_temp_db();
+    let biz = ensure_default_business(&mut db, "Seed Test", "USD", "UTC").unwrap();
+    axion_storage::ensure_default_international_config(&mut db, biz.id).unwrap();
+
+    let profiles = list_tax_profiles(&db, biz.id).unwrap();
+    let ca = profiles
+        .iter()
+        .find(|p| p.region_code == "CA")
+        .expect("seeded CA template must exist");
+    assert_eq!(ca.country_code.as_deref(), Some("CA"));
+
+    let us = profiles
+        .iter()
+        .find(|p| p.region_code == "US")
+        .expect("seeded US template must exist");
+    assert_eq!(us.country_code.as_deref(), Some("US"));
+
+    let ind = profiles
+        .iter()
+        .find(|p| p.region_code == "IN")
+        .expect("seeded IN template must exist");
+    assert_eq!(ind.country_code.as_deref(), Some("IN"));
+
+    // EU / CUSTOM remain NULL (never fabricated)
+    assert!(
+        profiles
+            .iter()
+            .filter(|p| p.region_code == "EU" || p.region_code == "CUSTOM")
+            .all(|p| p.country_code.is_none())
+    );
+
+    // Calling again must be idempotent and never duplicate or overwrite
+    axion_storage::ensure_default_international_config(&mut db, biz.id).unwrap();
+    let after = list_tax_profiles(&db, biz.id).unwrap();
+    assert_eq!(profiles.len(), after.len());
 }

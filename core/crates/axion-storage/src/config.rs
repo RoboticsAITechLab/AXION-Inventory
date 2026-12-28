@@ -216,14 +216,19 @@ pub fn ensure_default_international_config(
             ];
             for (region, name, is_inc, is_ex, comps) in templates {
                 let pid = EntityId::new_v7();
+                let country_code: Option<&str> = match *region {
+                    "US" | "CA" | "IN" => Some(*region),
+                    _ => None,
+                };
                 tx.execute(
                     "INSERT INTO tax_profiles (
-                        id, business_id, region_code, name, is_inclusive, is_exempt, is_default, is_active, created_at
-                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 1, ?7)",
+                        id, business_id, region_code, country_code, name, is_inclusive, is_exempt, is_default, is_active, created_at
+                    ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 0, 1, ?8)",
                     params![
                         pid.as_bytes().as_slice(),
                         biz.as_slice(),
                         region,
+                        country_code,
                         name,
                         i64::from(*is_inc),
                         i64::from(*is_ex),
