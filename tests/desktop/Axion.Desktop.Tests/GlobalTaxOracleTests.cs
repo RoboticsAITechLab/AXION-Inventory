@@ -4,8 +4,9 @@ using Xunit;
 namespace Axion.Desktop.Tests;
 
 /// <summary>
-/// Independent calculation oracle tests verifying minor-unit precision,
-/// exclusive/inclusive tax math, rounding boundaries, and DEF-008 timezone normalization.
+/// Real FFI-backed calculation oracle tests invoking the compiled Rust `axion_core.dll`
+/// via `CatalogService` + `BusinessConfigService.CalculateTaxPreviewAsync` against an
+/// isolated temporary SQLite database.
 /// </summary>
 public sealed class GlobalTaxOracleTests
 {
@@ -18,31 +19,65 @@ public sealed class GlobalTaxOracleTests
         return (taxable, grossMinor - taxable);
     }
 
-    [Theory]
-    [InlineData(0, 1800, 0)]          // 0.00 @ 18%
-    [InlineData(1, 1800, 0)]          // 0.01 @ 18% -> 0.0018 -> 0
-    [InlineData(5, 1000, 0)]          // 0.05 @ 10% -> 0.005 -> banker's round to even 0
-    [InlineData(10, 500, 0)]          // 0.10 @ 5% -> 0.005 -> banker's round to even 0
-    [InlineData(9999, 1000, 1000)]    // 99.99 @ 10% -> 9.999 -> 10.00
-    [InlineData(10000, 825, 825)]     // US TX+Austin 100.00 @ 8.25%
-    [InlineData(99999, 2000, 20000)]  // UK 999.99 @ 20% -> 199.998 -> 200.00
-    [InlineData(123456, 1900, 23457)] // DE 1234.56 @ 19% -> 234.5664 -> 234.57
-    public void ExclusiveTax_Oracle_Matches_Expected_Bankers_Rounding(long netMinor, long rateBps, long expectedTax)
+    [Fact]
+    public async Task RustFfi_TaxPreview_Matches_Independent_Oracle_For_Us_Uk_De_And_In()
     {
-        Assert.Equal(expectedTax, OracleExclusiveTax(netMinor, rateBps));
-    }
+        var tempDir = Path.Combine(Path.GetTempPath(), $"axion-oracle-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        var dbPath = Path.Combine(tempDir, "axion.db");
 
-    [Theory]
-    [InlineData(11000, 1000, 10000, 1000)]  // 110.00 @ 10% inclusive
-    [InlineData(11900, 1900, 10000, 1900)]  // DE 119.00 @ 19% inclusive
-    [InlineData(12000, 2000, 10000, 2000)]  // UK 120.00 @ 20% inclusive
-    [InlineData(10001, 1800, 8475, 1526)]   // Odd gross IN 100.01 @ 18% inclusive -> exact sum
-    public void InclusiveTax_Oracle_Conserves_Gross_Total(long grossMinor, long rateBps, long expectedBase, long expectedTax)
-    {
-        var (baseMinor, taxMinor) = OracleInclusiveSplit(grossMinor, rateBps);
-        Assert.Equal(expectedBase, baseMinor);
-        Assert.Equal(expectedTax, taxMinor);
-        Assert.Equal(grossMinor, baseMinor + taxMinor);
+        using var catalog = new CatalogService(dbPath);
+        try
+        {
+            var config = new BusinessConfigService(catalog);
+
+            // 1. UK Standard VAT 20% exclusive (GBP)
+            var ukProf = await config.CreateTaxProfileAsync("EU", "UK Std 20% (Test)", false, false, false, "VAT", "Standard VAT", 2000, "GB", null);
+            Assert.True(ukProf.IsSuccess, ukProf.Error?.Message);
+            var ukRes = await config.CalculateTaxPreviewAsync(ukProf.Data!.Id, 123456, "GBP");
+            Assert.True(ukRes.IsSuccess, ukRes.Error?.Message);
+            var ukExpected = OracleExclusiveTax(123456, 2000);
+            Assert.Equal(ukExpected, ukRes.Data!.TotalTaxMinor);
+            Assert.Equal(123456 + ukExpected, ukRes.Data.TotalMinor);
+
+            // 2. Germany Standard VAT 19% inclusive (EUR)
+            var deProf = await config.CreateTaxProfileAsync("EU", "DE VAT 19% Incl (Test)", true, false, false, "VAT", "MwSt", 1900, "DE", null);
+            Assert.True(deProf.IsSuccess, deProf.Error?.Message);
+            var deRes = await config.CalculateTaxPreviewAsync(deProf.Data!.Id, 11900, "EUR");
+            Assert.True(deRes.IsSuccess, deRes.Error?.Message);
+            var (deBase, deTax) = OracleInclusiveSplit(11900, 1900);
+            Assert.Equal(deBase, deRes.Data!.TaxableMinor);
+            Assert.Equal(deTax, deRes.Data.TotalTaxMinor);
+            Assert.Equal(11900, deRes.Data.TotalMinor);
+
+            // 3. India GST 18% inclusive odd gross (INR)
+            var inProf = await config.CreateTaxProfileAsync("IN", "IN GST 18% Incl (Test)", true, false, false, "GST", "GST", 1800, "IN", null);
+            Assert.True(inProf.IsSuccess, inProf.Error?.Message);
+            var inRes = await config.CalculateTaxPreviewAsync(inProf.Data!.Id, 10001, "INR");
+            Assert.True(inRes.IsSuccess, inRes.Error?.Message);
+            var (inBase, inTax) = OracleInclusiveSplit(10001, 1800);
+            Assert.Equal(inBase, inRes.Data!.TaxableMinor);
+            Assert.Equal(inTax, inRes.Data.TotalTaxMinor);
+            Assert.Equal(10001, inRes.Data.TaxableMinor + inRes.Data.TotalTaxMinor);
+
+            // 4. US Sales Tax 8.25% exclusive (USD) + negative input rejected
+            var usProf = await config.CreateTaxProfileAsync("US", "US TX 8.25% (Test)", false, false, false, "SALES_TAX", "TX Sales Tax", 825, "TX", null);
+            Assert.True(usProf.IsSuccess, usProf.Error?.Message);
+            var usRes = await config.CalculateTaxPreviewAsync(usProf.Data!.Id, 10000, "USD");
+            Assert.True(usRes.IsSuccess, usRes.Error?.Message);
+            Assert.Equal(OracleExclusiveTax(10000, 825), usRes.Data!.TotalTaxMinor);
+
+            var neg = await config.CalculateTaxPreviewAsync(usProf.Data.Id, -100, "USD");
+            Assert.False(neg.IsSuccess);
+        }
+        finally
+        {
+            catalog.Dispose();
+            if (Directory.Exists(tempDir))
+            {
+                try { Directory.Delete(tempDir, true); } catch { }
+            }
+        }
     }
 
     [Fact]

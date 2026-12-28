@@ -242,3 +242,102 @@ fn purchase_return_inherits_parent_po_currency_not_hardcoded_inr() {
         .unwrap();
     assert_eq!(saved_currency, "EUR");
 }
+
+#[test]
+fn uk_gbp_vat_standard_reduced_zero_inclusive_and_exclusive() {
+    let (mut db, bid) = setup("GBP", "Europe/London");
+
+    // Standard-rated test VAT (20% exclusive)
+    let std_prof = create_tax_profile(
+        &mut db,
+        bid,
+        "EU",
+        "UK Standard VAT 20% (Test)",
+        false,
+        false,
+        false,
+        &[TaxComponentInput {
+            code: "VAT".to_owned(),
+            label: "Standard VAT".to_owned(),
+            rate_bps: 2_000,
+            jurisdiction: Some("GB".to_owned()),
+            hsn_sac_code: None,
+        }],
+    )
+    .unwrap();
+    let std_pid = EntityId::parse_str(&std_prof.id).unwrap();
+    let std_res = calculate_tax_preview(&db, bid, std_pid, 10_000, "GBP").unwrap();
+    assert_eq!(std_res.taxable_minor, 10_000);
+    assert_eq!(std_res.total_tax_minor, 2_000);
+    assert_eq!(std_res.total_minor, 12_000);
+
+    // Standard-rated VAT-inclusive (20% on £120.00 gross)
+    let std_inc = create_tax_profile(
+        &mut db,
+        bid,
+        "EU",
+        "UK Standard VAT 20% Inclusive (Test)",
+        true,
+        false,
+        false,
+        &[TaxComponentInput {
+            code: "VAT".to_owned(),
+            label: "Standard VAT".to_owned(),
+            rate_bps: 2_000,
+            jurisdiction: Some("GB".to_owned()),
+            hsn_sac_code: None,
+        }],
+    )
+    .unwrap();
+    let std_inc_pid = EntityId::parse_str(&std_inc.id).unwrap();
+    let inc_res = calculate_tax_preview(&db, bid, std_inc_pid, 12_000, "GBP").unwrap();
+    assert_eq!(inc_res.taxable_minor, 10_000);
+    assert_eq!(inc_res.total_tax_minor, 2_000);
+    assert_eq!(inc_res.total_minor, 12_000);
+
+    // Reduced-rated test VAT (5% exclusive on £99.99 -> £5.00 rounded)
+    let red_prof = create_tax_profile(
+        &mut db,
+        bid,
+        "EU",
+        "UK Reduced VAT 5% (Test)",
+        false,
+        false,
+        false,
+        &[TaxComponentInput {
+            code: "VAT".to_owned(),
+            label: "Reduced VAT".to_owned(),
+            rate_bps: 500,
+            jurisdiction: Some("GB".to_owned()),
+            hsn_sac_code: None,
+        }],
+    )
+    .unwrap();
+    let red_pid = EntityId::parse_str(&red_prof.id).unwrap();
+    let red_res = calculate_tax_preview(&db, bid, red_pid, 9_999, "GBP").unwrap();
+    assert_eq!(red_res.total_tax_minor, 500);
+    assert_eq!(red_res.total_minor, 10_499);
+
+    // Zero-rated test VAT (0% exclusive)
+    let zero_prof = create_tax_profile(
+        &mut db,
+        bid,
+        "EU",
+        "UK Zero-Rated VAT 0% (Test)",
+        false,
+        false,
+        false,
+        &[TaxComponentInput {
+            code: "VAT".to_owned(),
+            label: "Zero-Rated VAT".to_owned(),
+            rate_bps: 0,
+            jurisdiction: Some("GB".to_owned()),
+            hsn_sac_code: None,
+        }],
+    )
+    .unwrap();
+    let zero_pid = EntityId::parse_str(&zero_prof.id).unwrap();
+    let zero_res = calculate_tax_preview(&db, bid, zero_pid, 15_000, "GBP").unwrap();
+    assert_eq!(zero_res.total_tax_minor, 0);
+    assert_eq!(zero_res.total_minor, 15_000);
+}
