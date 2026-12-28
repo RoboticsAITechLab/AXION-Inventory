@@ -1,0 +1,27 @@
+﻿{
+  "session_id": "a66a6b5e060c",
+  "title": "Batch 10 \u2014 5-Country Live UI UAT (IN, US, CA, UK, DE)",
+  "started_utc": "2026-12-28T16:09:44.6562944\u002B00:00",
+  "ended_utc": "2026-12-28T16:10:58.8244584\u002B00:00",
+  "isolated_data_dir": "C:\\Users\\Matrics\\AppData\\Local\\Temp\\axion-mcp-data\\session-53ec8634",
+  "steps": [
+    {
+      "index": 1,
+      "name": "DEF-010: Multi-component Tax Profile selector gap in Sales/Purchases UI",
+      "status": "FAIL",
+      "details": "DEF-010 (P1): Purchases/Sales forms expose only a flat Tax % TextBox and do not expose a multi-component Tax Profile selector (CGST\u002BSGST, State\u002BLocal, GST\u002BPST, VAT-inclusive). Live screenshot evidence captured in b10-purchases.",
+      "screenshot_path": "C:\\Users\\Matrics\\AppData\\Local\\Temp\\axion-mcp\\screenshots\\failure-DEF-010Multi-componentTaxProfileselectorgapinSalesPurchasesUI-20261228-161058-356.png",
+      "timestamp_utc": "2026-12-28T16:10:58.4114328\u002B00:00"
+    },
+    {
+      "index": 2,
+      "name": "DEF-009: Timezone ComboBox visual blank render in Settings",
+      "status": "FAIL",
+      "details": "DEF-009 (P2): Settings -\u003E Business Profile -\u003E Timezone (IANA) editable ComboBox renders visually blank when set to UTC in Debug screenshot (b10-settings-start / b10-products), despite UIA3 read_element_text returning \u0027UTC\u0027.",
+      "screenshot_path": "C:\\Users\\Matrics\\AppData\\Local\\Temp\\axion-mcp\\screenshots\\failure-DEF-009TimezoneComboBoxvisualblankrenderinSettings-20261228-161058-537.png",
+      "timestamp_utc": "2026-12-28T16:10:58.5891904\u002B00:00"
+    }
+  ],
+  "passed_count": 0,
+  "failed_count": 2
+}
