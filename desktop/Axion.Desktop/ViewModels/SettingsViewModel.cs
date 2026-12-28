@@ -300,12 +300,17 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task LoadConfigurationAsync()
     {
+        var warnings = new List<string>();
         var countriesRes = await _config.ListCountriesAsync();
         if (countriesRes.IsSuccess && countriesRes.Data is { } countries)
         {
             AllCountries.Clear();
             foreach (var country in countries) { AllCountries.Add(country); }
             ApplyCountryFilter();
+        }
+        else if (!countriesRes.IsSuccess)
+        {
+            warnings.Add($"Countries unavailable: {countriesRes.Error?.Message ?? "core error"}");
         }
 
         var currenciesRes = await _config.ListCurrenciesAsync();
@@ -314,6 +319,10 @@ public sealed partial class SettingsViewModel : ObservableObject
             AllCurrencies.Clear();
             foreach (var cur in currencies) { AllCurrencies.Add(cur); }
             ApplyCurrencyFilter();
+        }
+        else if (!currenciesRes.IsSuccess)
+        {
+            warnings.Add($"Currencies unavailable: {currenciesRes.Error?.Message ?? "core error"}");
         }
 
         var profRes = await _config.GetBusinessProfileAsync();
@@ -377,7 +386,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         UpdateFormattingPreviews();
-        ConfigStatus = $"Country: {ProfileCountryCode} | Currency: {ActiveCurrencyContext.CurrencyCode} ({ActiveCurrencyContext.CurrencySymbol}) | Tax Regime: {ActiveTaxRegimeDisplay} | Timezone: {ActiveCurrencyContext.Timezone}";
+        var summary = $"Country: {ProfileCountryCode} | Currency: {ActiveCurrencyContext.CurrencyCode} ({ActiveCurrencyContext.CurrencySymbol}) | Tax Regime: {ActiveTaxRegimeDisplay} | Timezone: {ActiveCurrencyContext.Timezone}";
+        ConfigStatus = warnings.Count > 0 ? $"{summary} — WARNING: {string.Join("; ", warnings)}" : summary;
     }
 
     [RelayCommand]

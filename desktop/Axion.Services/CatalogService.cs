@@ -22,11 +22,7 @@ public sealed class CatalogService : IDisposable
 
     public CatalogService(string? customDbPath = null)
     {
-        _dbPath = customDbPath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "AXION",
-            "data",
-            "axion.db");
+        _dbPath = customDbPath ?? AxionPaths.DatabasePath;
     }
 
     public string DatabasePath => _dbPath;

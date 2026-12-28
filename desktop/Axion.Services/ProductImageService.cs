@@ -18,11 +18,7 @@ public sealed class ProductImageService
 
     public ProductImageService(string? customDirectory = null)
     {
-        _mediaDirectory = customDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "AXION",
-            "media",
-            "products");
+        _mediaDirectory = customDirectory ?? AxionPaths.ProductMediaDirectory;
     }
 
     public string MediaDirectory => _mediaDirectory;

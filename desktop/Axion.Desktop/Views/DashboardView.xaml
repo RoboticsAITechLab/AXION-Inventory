@@ -218,7 +218,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Text="All active products are currently above their reorder threshold."
+            <TextBlock Text="{Binding LowStockEmptyMessage}"
                        FontSize="12"
                        Foreground="{DynamicResource TextMutedBrush}"
                        Margin="16,6,16,16"

@@ -12,11 +12,7 @@ public static class DpapiSessionStore
 {
     private sealed record StoredSession(string SessionId, string Token);
 
-    private static string SessionFilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "AXION",
-        "security",
-        "session.dpapi");
+    private static string SessionFilePath => AxionPaths.SessionFilePath;
 
     public static void Save(string sessionId, string token)
     {

@@ -207,19 +207,37 @@
             <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
               <StackPanel>
                 <TextBlock Text="Tax Profile Templates (Configuration Metadata)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,2" />
-                <TextBlock Text="Phase 2 stores configurable tax regime metadata only — no statutory rates are invented. Multi-component tax calculation runs in Phase 3."
+                <TextBlock Text="Configure regional tax profiles (exclusive, inclusive, or exempt). Rates are user-defined — no statutory rates are fabricated."
                            Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,8" />
                 <WrapPanel>
-                  <ComboBox Width="90" Margin="0,0,8,4" ItemsSource="{Binding TaxRegions}" SelectedItem="{Binding NewTaxRegion}" ToolTip="Region: US, CA, EU, IN, CUSTOM" />
-                  <TextBox Width="180" Margin="0,0,8,4" Text="{Binding NewTaxName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Profile Name — Ex: Ontario HST, Standard VAT, Sales Tax" />
-                  <TextBox Width="105" Margin="0,0,8,4" Text="{Binding NewTaxComponentCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Component Code — Ex: SALES_TAX, HST, VAT, GST" />
-                  <TextBox Width="125" Margin="0,0,8,4" Text="{Binding NewTaxComponentLabel, UpdateSourceTrigger=PropertyChanged}" ToolTip="Component Label — Ex: State Sales Tax, VAT" />
-                  <TextBox Width="70" Margin="0,0,8,4" Text="{Binding NewTaxRatePercent, UpdateSourceTrigger=PropertyChanged}" ToolTip="Rate % — Ex: 0 (user-defined)" />
-                  <TextBox Width="80" Margin="0,0,8,4" Text="{Binding NewTaxJurisdiction, UpdateSourceTrigger=PropertyChanged}" ToolTip="Jurisdiction — Ex: TX, ON, DE" />
-                  <CheckBox Content="Inclusive" IsChecked="{Binding NewTaxInclusive}" VerticalAlignment="Center" Margin="4,0,8,4" />
-                  <CheckBox Content="Exempt" IsChecked="{Binding NewTaxExempt}" VerticalAlignment="Center" Margin="0,0,8,4" />
-                  <CheckBox Content="Default" IsChecked="{Binding NewTaxDefault}" VerticalAlignment="Center" Margin="0,0,8,4" />
-                  <Button Content="Add Tax Profile" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateTaxProfileCommand}" />
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Region" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,2" />
+                    <ComboBox Width="90" ItemsSource="{Binding TaxRegions}" SelectedItem="{Binding NewTaxRegion}" ToolTip="Region: US, CA, EU, IN, CUSTOM" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Profile Name" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,2" />
+                    <TextBox Width="180" Text="{Binding NewTaxName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Profile Name — Ex: Ontario HST, Standard VAT, Sales Tax" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Code" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,2" />
+                    <TextBox Width="105" Text="{Binding NewTaxComponentCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Component Code — Ex: SALES_TAX, HST, VAT, GST" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Label" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,2" />
+                    <TextBox Width="125" Text="{Binding NewTaxComponentLabel, UpdateSourceTrigger=PropertyChanged}" ToolTip="Component Label — Ex: State Sales Tax, VAT" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Rate %" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,2" />
+                    <TextBox Width="70" Text="{Binding NewTaxRatePercent, UpdateSourceTrigger=PropertyChanged}" ToolTip="Rate % — Ex: 0 (user-defined)" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Jurisdiction" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,2" />
+                    <TextBox Width="85" Text="{Binding NewTaxJurisdiction, UpdateSourceTrigger=PropertyChanged}" ToolTip="Jurisdiction — Ex: TX, ON, DE" />
+                  </StackPanel>
+                  <CheckBox Content="Inclusive" IsChecked="{Binding NewTaxInclusive}" VerticalAlignment="Bottom" Margin="4,0,8,6" />
+                  <CheckBox Content="Exempt" IsChecked="{Binding NewTaxExempt}" VerticalAlignment="Bottom" Margin="0,0,8,6" />
+                  <CheckBox Content="Default" IsChecked="{Binding NewTaxDefault}" VerticalAlignment="Bottom" Margin="0,0,8,6" />
+                  <Button Content="Add Tax Profile" Style="{StaticResource PrimaryButtonStyle}" VerticalAlignment="Bottom" Margin="0,0,0,2" Command="{Binding CreateTaxProfileCommand}" />
                 </WrapPanel>
               </StackPanel>
             </Border>

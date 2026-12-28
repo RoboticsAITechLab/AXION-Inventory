@@ -14,10 +14,7 @@ public sealed class DataProtectionService
         _session = session;
     }
 
-    public static string DefaultBackupDirectory => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "AXION",
-        "backups");
+    public static string DefaultBackupDirectory => AxionPaths.BackupDirectory;
 
     public Task<CoreResult<BackupManifestDto>> CreateBackupAsync(
         string backupType,

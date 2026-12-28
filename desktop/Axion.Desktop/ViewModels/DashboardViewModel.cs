@@ -12,6 +12,7 @@ public sealed partial class DashboardViewModel : ObservableObject
 {
     private readonly InventoryService _inventory;
     private readonly CommerceService _commerce;
+    private readonly BusinessConfigService? _config;
     private bool _initialized;
 
     [ObservableProperty] private long _totalActiveProducts;
@@ -36,11 +37,15 @@ public sealed partial class DashboardViewModel : ObservableObject
 
     public bool HasLowStock => LowStockItems.Count > 0;
     public bool HasRecentMovements => RecentMovements.Count > 0;
+    public string LowStockEmptyMessage => TotalActiveProducts == 0
+        ? "No products added yet. Add products in the Products module to monitor stock alerts."
+        : "All active products are currently above their reorder threshold.";
 
-    public DashboardViewModel(InventoryService inventory, CommerceService commerce)
+    public DashboardViewModel(InventoryService inventory, CommerceService commerce, BusinessConfigService? config = null)
     {
         _inventory = inventory;
         _commerce = commerce;
+        _config = config;
     }
 
     public async Task EnsureLoadedAsync()
@@ -57,6 +62,10 @@ public sealed partial class DashboardViewModel : ObservableObject
     private async Task RefreshAsync()
     {
         ErrorMessage = null;
+        if (_config is not null)
+        {
+            await _config.GetRegionalSettingsAsync();
+        }
         var ov = await _inventory.GetOverviewAsync();
         if (!ov.IsSuccess || ov.Data is null)
         {
@@ -109,5 +118,6 @@ public sealed partial class DashboardViewModel : ObservableObject
         IsLoaded = true;
         OnPropertyChanged(nameof(HasLowStock));
         OnPropertyChanged(nameof(HasRecentMovements));
+        OnPropertyChanged(nameof(LowStockEmptyMessage));
     }
 }
