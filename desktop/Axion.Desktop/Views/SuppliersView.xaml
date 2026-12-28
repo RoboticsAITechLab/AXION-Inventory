@@ -27,11 +27,11 @@
                 <WrapPanel Margin="0,0,0,8">
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Code" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Width="95" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewCode, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox AutomationProperties.AutomationId="Suppliers_CodeText" Width="95" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewCode, UpdateSourceTrigger=PropertyChanged}" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Supplier Name *" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Width="185" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox AutomationProperties.AutomationId="Suppliers_NameText" Width="185" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Legal Name" Style="{StaticResource FieldLabelStyle}" />
@@ -103,8 +103,8 @@
                   </StackPanel>
                 </WrapPanel>
                 <WrapPanel VerticalAlignment="Center">
-                  <Button Content="New Profile" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding NewProfileCommand}" Margin="0,0,8,0" />
-                  <Button Content="Save Profile" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddSupplierCommand}" Margin="0,0,8,0" />
+                  <Button AutomationProperties.AutomationId="Suppliers_NewProfileBtn" Content="New Profile" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding NewProfileCommand}" Margin="0,0,8,0" />
+                  <Button AutomationProperties.AutomationId="Suppliers_SaveProfileBtn" Content="Save Profile" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddSupplierCommand}" Margin="0,0,8,0" />
                   <Button Content="Activate" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ActivateSelectedCommand}"
                           IsEnabled="{Binding SelectedSupplier, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" />
                   <Button Content="Deactivate" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding DeactivateSelectedCommand}"
