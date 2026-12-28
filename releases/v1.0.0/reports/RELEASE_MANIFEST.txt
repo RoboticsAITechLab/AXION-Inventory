@@ -1,0 +1,35 @@
+AXION Inventory — Customer Testing Release Manifest
+Version: 1.0.0
+Branch: feat/barcode-scanner-engine
+Commit: 8523509
+Built: 2026-12-25 22:45:52
+
+Installer: D:\AXION-Inventory\releases\v1.0.0\installer\AXION-Inventory-Setup.exe
+  Size: 48,432,270 bytes (46.19 MB)
+  Modified: 2026-12-25 22:45:29
+  SHA-256: 64CC4C3B77ECC2A3E6573D8C1051DE3007986503BF99E5B15B83E26FBE35C6B0
+
+Portable ZIP: D:\AXION-Inventory\releases\v1.0.0\portable\AXION-Inventory-Portable.zip
+  Size: 65,890,386 bytes (62.84 MB)
+  Modified: 2026-12-25 22:45:44
+  SHA-256: 6AE6D410860C5BF84F1429B533561BA95B748183CF02D9083A982A4800C5AC03
+
+Release ZIP: D:\AXION-Inventory\releases\v1.0.0\distribution\AXION-Inventory-Release.zip
+  Size: 113,775,003 bytes (108.50 MB)
+  Modified: 2026-12-25 22:45:52
+  SHA-256: 1C0D63782CAA7578DCEC8461E6C2A8808C0C329C98F1EB87E016FE85A6BCBFA0
+
+Desktop Executable: D:\AXION-Inventory\releases\v1.0.0\publish\Axion.Desktop.exe
+  Size: 162,304 bytes (0.15 MB)
+  Modified: 2026-12-25 22:44:20
+  SHA-256: 394E063CC6CE8616B0B8A871E7FCC7D79D252472BBB43A17FB61C40F80799C91
+
+Rust Native DLL: D:\AXION-Inventory\releases\v1.0.0\publish\axion_core.dll
+  Size: 5,584,384 bytes (5.33 MB)
+  Modified: 2026-12-25 22:44:30
+  SHA-256: 1DE2CFA18307BF8CCBBB80919229470D3460D3F86BCB77CC890FC8CDDE9CB950
+
+System.IO.Ports DLL: D:\AXION-Inventory\releases\v1.0.0\publish\System.IO.Ports.dll
+  Size: 89,360 bytes (0.09 MB)
+  Modified: 2025-10-24 05:43:04
+  SHA-256: 07D5DD93FD379A93FC5BBFB69724326306A02A3869BE9D3F86E74A511F165F10

@@ -1,0 +1,14 @@
+{
+  "branch": "feat/global-tax-engine-internationalization",
+  "final_gate": "APPROVED FOR MERGE",
+  "tests": {
+    "rust_passed": 93,
+    "rust_failed": 0,
+    "dotnet_ffi_oracle_passed": 16,
+    "dotnet_ffi_oracle_failed": 0,
+    "mcp_passed": 15,
+    "mcp_failed": 0
+  },
+  "defects_closed": 8,
+  "defects_open": 0
+}

@@ -1,0 +1,18 @@
+{
+  "target_branch": "main",
+  "previous_main_head": "4e6534e",
+  "feature_branch": "feat/global-tax-engine-internationalization",
+  "feature_head": "7af33d9",
+  "safety_tag": "backup/pre-global-tax-merge-7af33d9",
+  "merge_commit": "f88acac",
+  "conflicts": 0,
+  "frozen_barcode_branch": "8523509",
+  "post_merge_validation": {
+    "rust_passed": 93,
+    "rust_failed": 0,
+    "dotnet_debug_errors": 0,
+    "dotnet_release_errors": 0,
+    "desktop_xunit_passed": 16,
+    "mcp_tests_passed": 15
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "branch": "feat/global-tax-engine-internationalization",
+  "commit": "f28c109",
+  "mode": "READ_ONLY",
+  "final_decision": "INSUFFICIENT EVIDENCE",
+  "checks": [
+    { "id": 1, "name": "GlobalTaxOracleTests exist and execute (13)", "status": "PASS" },
+    { "id": 2, "name": "GlobalTaxOracleTests invoke production tax engine", "status": "FAIL", "note": "Local oracle helpers only; do not invoke axion_core.dll via FFI." },
+    { "id": 3, "name": "Non-zero tax math (IN, US, CA, DE, UK)", "status": "PASS", "note": "UK lacks a dedicated non-zero VAT calculation test." },
+    { "id": 4, "name": "Full Rust->FFI->SQLite->Invoice->PDF->GL live E2E", "status": "NOT VERIFIED" },
+    { "id": 5, "name": "Inclusive/exclusive/rounding/exempt/0-2-3dp", "status": "PASS" },
+    { "id": 6, "name": "Historical invoice snapshot immutability", "status": "PASS" },
+    { "id": 7, "name": "Purchase/GRN/return/sales return workflows", "status": "PASS", "note": "Automated PASS; live UI click-through NOT VERIFIED." },
+    { "id": 8, "name": "Migrations v1-v18, FKs, fresh DB", "status": "PASS" },
+    { "id": 9, "name": "DEF-001 through DEF-008 verification", "status": "PASS" },
+    { "id": 10, "name": "Hardcoded INR/GST/float audit", "status": "PASS" }
+  ]
+}

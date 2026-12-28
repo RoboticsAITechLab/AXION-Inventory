@@ -1,0 +1,27 @@
+﻿{
+  "session_id": "7010db399ce9",
+  "title": "AXION Complete Global Tax Engine E2E UAT",
+  "started_utc": "2026-12-28T14:48:30.4433130\u002B00:00",
+  "ended_utc": "2026-12-28T14:49:47.7031552\u002B00:00",
+  "isolated_data_dir": "C:\\Users\\Matrics\\AppData\\Local\\Temp\\axion-mcp-data\\session-642458a6",
+  "steps": [
+    {
+      "index": 1,
+      "name": "Accounting globalized tax labels (live MCP 2.0)",
+      "status": "PASS",
+      "details": "Live screenshot verified: Tax \u0026 PDF Reports, Load Tax Summary, Tax PDF, OUTPUT TAX (2100), INPUT TAX CREDIT (1400), NET TAX LIABILITY \u2014 zero India-only labels",
+      "screenshot_path": null,
+      "timestamp_utc": "2026-12-28T14:49:47.4126031\u002B00:00"
+    },
+    {
+      "index": 2,
+      "name": "Full automated regression \u0026 independent tax math suite",
+      "status": "PASS",
+      "details": "Rust 92/92 PASS (incl. universal_tax_engine_tests, global_country_config_tests, batch08_1, batch09_hsn, fifo, security, operations); .NET xUnit Release 14/14 PASS; MCP 2.0 15/15 PASS",
+      "screenshot_path": null,
+      "timestamp_utc": "2026-12-28T14:49:47.5621912\u002B00:00"
+    }
+  ],
+  "passed_count": 2,
+  "failed_count": 0
+}

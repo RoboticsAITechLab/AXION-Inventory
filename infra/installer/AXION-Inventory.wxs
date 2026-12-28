@@ -1,0 +1,43 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="AXION Inventory"
+           Manufacturer="KINETICLAB SOLUTIONS"
+           Version="1.0.1.0"
+           UpgradeCode="B9A8C7D6-E5F4-4321-8765-1234567890AB"
+           Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="CompanyFolder" Name="KINETICLAB">
+        <Directory Id="INSTALLFOLDER" Name="AXION Inventory" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="AXION Inventory" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="Main" Title="AXION Inventory" Level="1">
+      <Files Directory="INSTALLFOLDER" Include="D:\AXION-Inventory\releases\batch01-msi\publish\**" />
+      <ComponentRef Id="ApplicationShortcuts" />
+    </Feature>
+
+    <Component Id="ApplicationShortcuts" Directory="ApplicationProgramsFolder" Guid="C1D2E3F4-A5B6-4789-8012-34567890ABCD">
+      <Shortcut Id="StartMenuShortcut"
+                Name="AXION Inventory"
+                Description="Offline-first Windows inventory, billing and business management"
+                Target="[INSTALLFOLDER]Axion.Desktop.exe"
+                WorkingDirectory="INSTALLFOLDER" />
+      <Shortcut Id="DesktopShortcut"
+                Directory="DesktopFolder"
+                Name="AXION Inventory"
+                Description="Offline-first Windows inventory, billing and business management"
+                Target="[INSTALLFOLDER]Axion.Desktop.exe"
+                WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="CleanUpShortCut" Directory="ApplicationProgramsFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\KINETICLAB\AXION Inventory" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Package>
+</Wix>
