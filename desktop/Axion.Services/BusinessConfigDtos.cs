@@ -105,6 +105,7 @@ public sealed class TaxProfileDto
 {
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     [JsonPropertyName("region_code")] public string RegionCode { get; set; } = "";
+    [JsonPropertyName("country_code")] public string? CountryCode { get; set; }
     [JsonPropertyName("name")] public string Name { get; set; } = "";
     [JsonPropertyName("is_inclusive")] public bool IsInclusive { get; set; }
     [JsonPropertyName("is_exempt")] public bool IsExempt { get; set; }
@@ -112,11 +113,25 @@ public sealed class TaxProfileDto
     [JsonPropertyName("is_active")] public bool IsActive { get; set; }
     [JsonPropertyName("components")] public List<TaxComponentDto> Components { get; set; } = [];
 
+    public string CountryDisplay => string.IsNullOrWhiteSpace(CountryCode) ? "—" : CountryCode;
     public string SummaryDisplay => IsExempt
         ? "Exempt (0%)"
         : string.Join(" + ", Components.Select(c => $"{c.Code} {c.RateBps / 100.0m:0.##}%"));
     public string PricingModeDisplay => IsInclusive ? "Inclusive" : "Exclusive";
+    public long TotalRateBps => IsExempt ? 0 : Components.Sum(c => c.RateBps);
+    public string DisplayText => string.IsNullOrEmpty(Id)
+        ? "Manual / Flat Tax %"
+        : (string.IsNullOrWhiteSpace(CountryCode)
+            ? $"{Name} — {SummaryDisplay} ({PricingModeDisplay})"
+            : $"[{CountryCode}] {Name} — {SummaryDisplay} ({PricingModeDisplay})");
 }
+
+public sealed record TaxComponentInputDto(
+    string Code,
+    string Label,
+    long RateBps,
+    string? Jurisdiction = null,
+    string? HsnSacCode = null);
 
 public sealed class CloudConfigDto
 {

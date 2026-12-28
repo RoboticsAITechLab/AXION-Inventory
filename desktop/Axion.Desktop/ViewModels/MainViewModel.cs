@@ -69,14 +69,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _inventory = new InventoryViewModel(_inventoryService, _catalogService);
         _suppliers = new SuppliersViewModel(_commerceService, _catalogService);
         _customers = new CustomersViewModel(_commerceService);
-        _purchases = new PurchasesViewModel(_commerceService, _catalogService);
-        _sales = new SalesViewModel(_commerceService, _catalogService);
+        _purchases = new PurchasesViewModel(_commerceService, _catalogService, _businessConfigService);
+        _sales = new SalesViewModel(_commerceService, _catalogService, _businessConfigService);
         _reports = new ReportsViewModel(_commerceService, _inventoryService, _operationsService, _accountingService);
         _accounting = new AccountingViewModel(_accountingService);
         _security = new SecurityViewModel(_securityService);
         _dataProtection = new DataProtectionViewModel(_dataProtectionService);
         _operations = new OperationsViewModel(_operationsService, _catalogService);
-        _settings = new SettingsViewModel(theme => CurrentTheme = theme, _commerceService, _businessConfigService);
+        _settings = new SettingsViewModel(theme => CurrentTheme = theme, _commerceService, _businessConfigService, _accountingService);
         _runtimeStatus = CoreRuntimeInfo.CheckRuntime();
         _currentPage = _dashboard;
     }

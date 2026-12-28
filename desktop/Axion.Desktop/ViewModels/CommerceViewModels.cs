@@ -962,16 +962,75 @@ public sealed partial class PurchasesViewModel : ObservableObject
 {
     private readonly CommerceService _commerce;
     private readonly CatalogService _catalog;
+    private readonly BusinessConfigService _businessConfig;
     private bool _initialized;
 
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string? _statusMessage;
     [ObservableProperty] private string? _selectedSupplierId;
     [ObservableProperty] private string? _selectedProductId;
+    [ObservableProperty] private string? _selectedTaxProfileId = "";
+    [ObservableProperty] private string _taxBreakdownPreview = string.Empty;
+    [ObservableProperty] private bool _isManualTaxEditable = true;
     [ObservableProperty] private string _orderQtyText = "1";
     [ObservableProperty] private string _unitCostText = "0.00";
     [ObservableProperty] private string _discountPercentText = "0";
     [ObservableProperty] private string _taxPercentText = "0";
+
+    partial void OnSelectedTaxProfileIdChanged(string? value)
+    {
+        var profile = TaxProfiles.FirstOrDefault(p => p.Id == (value ?? "") && !string.IsNullOrEmpty(p.Id));
+        IsManualTaxEditable = profile is null;
+        if (profile is not null)
+        {
+            TaxPercentText = (profile.TotalRateBps / 100.0m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        }
+        _ = UpdateTaxPreviewAsync();
+    }
+
+    partial void OnOrderQtyTextChanged(string value) => _ = UpdateTaxPreviewAsync();
+    partial void OnUnitCostTextChanged(string value) => _ = UpdateTaxPreviewAsync();
+    partial void OnDiscountPercentTextChanged(string value) => _ = UpdateTaxPreviewAsync();
+
+    private async Task UpdateTaxPreviewAsync()
+    {
+        var profile = TaxProfiles.FirstOrDefault(p => p.Id == (SelectedTaxProfileId ?? "") && !string.IsNullOrEmpty(p.Id));
+        if (profile is null)
+        {
+            TaxBreakdownPreview = string.Empty;
+            return;
+        }
+        if (!decimal.TryParse(OrderQtyText, out var qty) || qty <= 0 ||
+            !decimal.TryParse(UnitCostText, out var cost) || cost < 0 ||
+            !decimal.TryParse(DiscountPercentText, out var discount) || discount < 0 || discount > 100)
+        {
+            TaxBreakdownPreview = $"{profile.SummaryDisplay} ({profile.PricingModeDisplay})";
+            return;
+        }
+        var qtyScaled = (long)Math.Round(qty * 10_000m);
+        var unitMinor = (long)Math.Round(cost * 100m);
+        var discBps = (long)Math.Round(discount * 100m);
+        var grossMinor = (long)(((Int128)qtyScaled * unitMinor + 5_000) / 10_000);
+        var discMinor = (long)(((Int128)grossMinor * discBps + 5_000) / 10_000);
+        var netMinor = Math.Max(0, grossMinor - discMinor);
+
+        var res = await _businessConfig.CalculateTaxPreviewAsync(profile.Id, netMinor, ActiveCurrencyContext.CurrencyCode);
+        if (!res.IsSuccess || res.Data is null)
+        {
+            TaxBreakdownPreview = $"{profile.SummaryDisplay} ({profile.PricingModeDisplay})";
+            return;
+        }
+        var calc = res.Data;
+        if (calc.IsExempt)
+        {
+            TaxBreakdownPreview = $"Exempt (0%) — Net: {ActiveCurrencyContext.FormatMinor(calc.TaxableMinor)}";
+            return;
+        }
+        var parts = calc.Components.Select(c =>
+            $"{c.Code} {c.RateBps / 100.0m:0.##}%: {ActiveCurrencyContext.FormatMinor(c.TaxMinor)}");
+        var mode = calc.IsInclusive ? "Inclusive" : "Exclusive";
+        TaxBreakdownPreview = $"{string.Join(" + ", parts)} = {ActiveCurrencyContext.FormatMinor(calc.TotalTaxMinor)} ({mode}) | Total: {ActiveCurrencyContext.FormatMinor(calc.TotalMinor)}";
+    }
     [ObservableProperty] private PurchaseOrderDto? _selectedOrder;
     [ObservableProperty] private string _reqQtyText = "1";
     [ObservableProperty] private string _reqJustification = string.Empty;
@@ -1074,6 +1133,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
     public ObservableCollection<PurchaseInvoiceDto> PurchaseInvoices { get; } = [];
     public ObservableCollection<LookupOption> SupplierOptions { get; } = [];
     public ObservableCollection<LookupOption> ProductOptions { get; } = [];
+    public ObservableCollection<TaxProfileDto> TaxProfiles { get; } = [];
 
     // Batch 06 Gap Closure: Supplier Payments, Allocations & Payables
     [ObservableProperty] private string? _paySupplierId;
@@ -1315,10 +1375,11 @@ public sealed partial class PurchasesViewModel : ObservableObject
         return CoreResult.Success((poRes.Data, biz, taxLines));
     }
 
-    public PurchasesViewModel(CommerceService commerce, CatalogService catalog)
+    public PurchasesViewModel(CommerceService commerce, CatalogService catalog, BusinessConfigService? businessConfig = null)
     {
         _commerce = commerce;
         _catalog = catalog;
+        _businessConfig = businessConfig ?? new BusinessConfigService(catalog);
     }
 
     public async Task EnsureLoadedAsync()
@@ -1356,6 +1417,8 @@ public sealed partial class PurchasesViewModel : ObservableObject
             }
             SelectedProductId ??= ProductOptions.FirstOrDefault()?.Id;
         }
+
+        await LoadTaxProfilesAsync();
 
         var res = await _commerce.ListPurchaseOrdersAsync();
         _allOrders.Clear();
@@ -1531,7 +1594,18 @@ public sealed partial class PurchasesViewModel : ObservableObject
             return;
         }
         SupInvNo = string.Empty;
-        StatusMessage = $"Recorded {res.Data.DocNumber} — 3-Way Match: {res.Data.MatchStatus}.";
+        var glSuffix = res.Data.GlPostStatus switch
+        {
+            "POSTED" => $" | GL: {res.Data.GlJournalDocNumber} (POSTED)",
+            "SKIPPED" => " | GL: skipped (auto-post disabled)",
+            "FAILED" => $" | GL FAILED: {res.Data.GlError}",
+            _ => string.Empty
+        };
+        if (res.Data.GlPostStatus == "FAILED")
+        {
+            ErrorMessage = $"Invoice {res.Data.DocNumber} created, but GL posting failed: {res.Data.GlError}";
+        }
+        StatusMessage = $"Recorded {res.Data.DocNumber} — 3-Way Match: {res.Data.MatchStatus}{glSuffix}.";
         await RefreshAsync();
     }
 
@@ -1553,6 +1627,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
             ErrorMessage = "Enter valid numeric quantity, cost, discount (0–100%), and tax %.";
             return;
         }
+        var selectedTaxProfile = TaxProfiles.FirstOrDefault(p => p.Id == (SelectedTaxProfileId ?? "") && !string.IsNullOrEmpty(p.Id));
 
         var res = await _commerce.CreatePurchaseOrderAsync(
             SelectedSupplierId,
@@ -1563,14 +1638,60 @@ public sealed partial class PurchasesViewModel : ObservableObject
             (long)Math.Round(qty * 10_000m),
             (long)Math.Round(cost * 100m),
             (long)Math.Round(discount * 100m),
-            (long)Math.Round(tax * 100m));
+            selectedTaxProfile is not null ? selectedTaxProfile.TotalRateBps : (long)Math.Round(tax * 100m));
         if (!res.IsSuccess || res.Data is null)
         {
             ErrorMessage = res.Error?.Message ?? "Failed to create purchase order.";
             return;
         }
-        StatusMessage = $"Created {res.Data.DocNumber} (Total: {ActiveCurrencyContext.FormatMinor(res.Data.TotalMinor)}).";
+        var breakdownNote = string.Empty;
+        if (selectedTaxProfile is not null)
+        {
+            var itemsRes = await _commerce.ListPoItemsAsync(res.Data.Id);
+            var firstLine = itemsRes.IsSuccess ? itemsRes.Data?.FirstOrDefault() : null;
+            if (firstLine is not null)
+            {
+                var qtyScaled = (long)Math.Round(qty * 10_000m);
+                var unitMinor = (long)Math.Round(cost * 100m);
+                var discBps = (long)Math.Round(discount * 100m);
+                var grossMinor = (long)(((Int128)qtyScaled * unitMinor + 5_000) / 10_000);
+                var discMinor = (long)(((Int128)grossMinor * discBps + 5_000) / 10_000);
+                var netMinor = Math.Max(0, grossMinor - discMinor);
+                var snapRes = await _businessConfig.SnapshotTaxBreakdownAsync(
+                    "PURCHASE_ORDER", res.Data.Id, firstLine.Id, selectedTaxProfile.Id, netMinor, ActiveCurrencyContext.CurrencyCode);
+                if (snapRes.IsSuccess && snapRes.Data is not null)
+                {
+                    breakdownNote = $" [{selectedTaxProfile.SummaryDisplay}]";
+                }
+            }
+        }
+        StatusMessage = $"Created {res.Data.DocNumber} (Total: {ActiveCurrencyContext.FormatMinor(res.Data.TotalMinor)}){breakdownNote}.";
         await RefreshAsync();
+    }
+
+    private async Task LoadTaxProfilesAsync()
+    {
+        var prevId = SelectedTaxProfileId;
+        TaxProfiles.Clear();
+        TaxProfiles.Add(new TaxProfileDto { Id = "", Name = "Manual / Flat Tax %", IsActive = true });
+        var tpRes = await _businessConfig.ListTaxProfilesAsync();
+        if (tpRes.IsSuccess && tpRes.Data is not null)
+        {
+            foreach (var tp in tpRes.Data.Where(t => t.IsActive))
+            {
+                TaxProfiles.Add(tp);
+            }
+        }
+        if (!string.IsNullOrEmpty(prevId) && TaxProfiles.Any(t => t.Id == prevId))
+        {
+            SelectedTaxProfileId = prevId;
+        }
+        else
+        {
+            var defaultProfile = TaxProfiles.FirstOrDefault(t => t.IsDefault && !string.IsNullOrEmpty(t.Id));
+            SelectedTaxProfileId = defaultProfile?.Id ?? "";
+        }
+        await UpdateTaxPreviewAsync();
     }
 
     [RelayCommand]
@@ -1650,12 +1771,96 @@ public sealed partial class SalesViewModel : ObservableObject
 {
     private readonly CommerceService _commerce;
     private readonly CatalogService _catalog;
+    private readonly BusinessConfigService _businessConfig;
     private bool _initialized;
 
     [ObservableProperty] private string? _errorMessage;
     [ObservableProperty] private string? _statusMessage;
     [ObservableProperty] private string? _selectedCustomerId;
     [ObservableProperty] private string? _selectedProductId;
+    [ObservableProperty] private string? _selectedTaxProfileId = "";
+    [ObservableProperty] private string _taxBreakdownPreview = string.Empty;
+    [ObservableProperty] private bool _isManualTaxEditable = true;
+
+    partial void OnSelectedTaxProfileIdChanged(string? value)
+    {
+        var profile = TaxProfiles.FirstOrDefault(p => p.Id == (value ?? "") && !string.IsNullOrEmpty(p.Id));
+        IsManualTaxEditable = profile is null;
+        if (profile is not null)
+        {
+            TaxPercentText = (profile.TotalRateBps / 100.0m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        }
+        _ = UpdateTaxPreviewAsync();
+    }
+
+    partial void OnOrderQtyTextChanged(string value) => _ = UpdateTaxPreviewAsync();
+    partial void OnUnitPriceTextChanged(string value) => _ = UpdateTaxPreviewAsync();
+    partial void OnDiscountPercentTextChanged(string value) => _ = UpdateTaxPreviewAsync();
+
+    private async Task UpdateTaxPreviewAsync()
+    {
+        var profile = TaxProfiles.FirstOrDefault(p => p.Id == (SelectedTaxProfileId ?? "") && !string.IsNullOrEmpty(p.Id));
+        if (profile is null)
+        {
+            TaxBreakdownPreview = string.Empty;
+            return;
+        }
+        if (!decimal.TryParse(OrderQtyText, out var qty) || qty <= 0 ||
+            !decimal.TryParse(UnitPriceText, out var price) || price < 0 ||
+            !decimal.TryParse(DiscountPercentText, out var discount) || discount < 0 || discount > 100)
+        {
+            TaxBreakdownPreview = $"{profile.SummaryDisplay} ({profile.PricingModeDisplay})";
+            return;
+        }
+        var qtyScaled = (long)Math.Round(qty * 10_000m);
+        var unitMinor = (long)Math.Round(price * 100m);
+        var discBps = (long)Math.Round(discount * 100m);
+        var grossMinor = (long)(((Int128)qtyScaled * unitMinor + 5_000) / 10_000);
+        var discMinor = (long)(((Int128)grossMinor * discBps + 5_000) / 10_000);
+        var netMinor = Math.Max(0, grossMinor - discMinor);
+
+        var res = await _businessConfig.CalculateTaxPreviewAsync(profile.Id, netMinor, ActiveCurrencyContext.CurrencyCode);
+        if (!res.IsSuccess || res.Data is null)
+        {
+            TaxBreakdownPreview = $"{profile.SummaryDisplay} ({profile.PricingModeDisplay})";
+            return;
+        }
+        var calc = res.Data;
+        if (calc.IsExempt)
+        {
+            TaxBreakdownPreview = $"Exempt (0%) — Net: {ActiveCurrencyContext.FormatMinor(calc.TaxableMinor)}";
+            return;
+        }
+        var parts = calc.Components.Select(c =>
+            $"{c.Code} {c.RateBps / 100.0m:0.##}%: {ActiveCurrencyContext.FormatMinor(c.TaxMinor)}");
+        var mode = calc.IsInclusive ? "Inclusive" : "Exclusive";
+        TaxBreakdownPreview = $"{string.Join(" + ", parts)} = {ActiveCurrencyContext.FormatMinor(calc.TotalTaxMinor)} ({mode}) | Total: {ActiveCurrencyContext.FormatMinor(calc.TotalMinor)}";
+    }
+
+    private async Task LoadTaxProfilesAsync()
+    {
+        var prevId = SelectedTaxProfileId;
+        TaxProfiles.Clear();
+        TaxProfiles.Add(new TaxProfileDto { Id = "", Name = "Manual / Flat Tax %", IsActive = true });
+        var tpRes = await _businessConfig.ListTaxProfilesAsync();
+        if (tpRes.IsSuccess && tpRes.Data is not null)
+        {
+            foreach (var tp in tpRes.Data.Where(t => t.IsActive))
+            {
+                TaxProfiles.Add(tp);
+            }
+        }
+        if (!string.IsNullOrEmpty(prevId) && TaxProfiles.Any(t => t.Id == prevId))
+        {
+            SelectedTaxProfileId = prevId;
+        }
+        else
+        {
+            var defaultProfile = TaxProfiles.FirstOrDefault(t => t.IsDefault && !string.IsNullOrEmpty(t.Id));
+            SelectedTaxProfileId = defaultProfile?.Id ?? "";
+        }
+        await UpdateTaxPreviewAsync();
+    }
 
     partial void OnSelectedCustomerIdChanged(string? value) => _ = TryAutoResolveSalesPriceAsync();
     partial void OnSelectedProductIdChanged(string? value) => _ = TryAutoResolveSalesPriceAsync();
@@ -1941,6 +2146,7 @@ public sealed partial class SalesViewModel : ObservableObject
     public ObservableCollection<SalesReturnDto> SalesReturns { get; } = [];
     public ObservableCollection<LookupOption> CustomerOptions { get; } = [];
     public ObservableCollection<LookupOption> ProductOptions { get; } = [];
+    public ObservableCollection<TaxProfileDto> TaxProfiles { get; } = [];
     public IReadOnlyList<string> PaymentMethods { get; } = ["CASH", "WALLET_UPI", "CARD", "BANK_TRANSFER"];
 
     public async Task<CoreResult<(Axion.Services.Documents.SalesInvoiceDocument Doc, Axion.Services.Documents.DocumentBusinessInfo Biz, IReadOnlyList<Axion.Services.Documents.DocumentTaxLine> Taxes)>> LoadInvoiceDocumentAsync(string invoiceId)
@@ -1960,10 +2166,11 @@ public sealed partial class SalesViewModel : ObservableObject
         return CoreResult.Success((invRes.Data, biz, taxLines));
     }
 
-    public SalesViewModel(CommerceService commerce, CatalogService catalog)
+    public SalesViewModel(CommerceService commerce, CatalogService catalog, BusinessConfigService? businessConfig = null)
     {
         _commerce = commerce;
         _catalog = catalog;
+        _businessConfig = businessConfig ?? new BusinessConfigService(catalog);
     }
 
     public async Task EnsureLoadedAsync()
@@ -2001,6 +2208,8 @@ public sealed partial class SalesViewModel : ObservableObject
             }
             SelectedProductId ??= ProductOptions.FirstOrDefault()?.Id;
         }
+
+        await LoadTaxProfilesAsync();
 
         var soRes = await _commerce.ListSalesOrdersAsync();
         _allOrders.Clear();
@@ -2155,6 +2364,7 @@ public sealed partial class SalesViewModel : ObservableObject
             ErrorMessage = "Enter valid numeric quantity, price, discount (0–100%), and tax %.";
             return;
         }
+        var selectedTaxProfile = TaxProfiles.FirstOrDefault(p => p.Id == (SelectedTaxProfileId ?? "") && !string.IsNullOrEmpty(p.Id));
 
         var res = await _commerce.CreateSalesOrderAsync(
             SelectedCustomerId,
@@ -2164,13 +2374,34 @@ public sealed partial class SalesViewModel : ObservableObject
             (long)Math.Round(qty * 10_000m),
             (long)Math.Round(price * 100m),
             (long)Math.Round(discount * 100m),
-            (long)Math.Round(tax * 100m));
+            selectedTaxProfile is not null ? selectedTaxProfile.TotalRateBps : (long)Math.Round(tax * 100m));
         if (!res.IsSuccess || res.Data is null)
         {
             ErrorMessage = res.Error?.Message ?? "Failed to create sales order.";
             return;
         }
-        StatusMessage = $"Created {res.Data.DocNumber} (Total: {ActiveCurrencyContext.FormatMinor(res.Data.TotalMinor)}). Stock reserved (no movement yet).";
+        var breakdownNote = string.Empty;
+        if (selectedTaxProfile is not null)
+        {
+            var itemsRes = await _commerce.ListSoItemsAsync(res.Data.Id);
+            var firstLine = itemsRes.IsSuccess ? itemsRes.Data?.FirstOrDefault() : null;
+            if (firstLine is not null)
+            {
+                var qtyScaled = (long)Math.Round(qty * 10_000m);
+                var unitMinor = (long)Math.Round(price * 100m);
+                var discBps = (long)Math.Round(discount * 100m);
+                var grossMinor = (long)(((Int128)qtyScaled * unitMinor + 5_000) / 10_000);
+                var discMinor = (long)(((Int128)grossMinor * discBps + 5_000) / 10_000);
+                var netMinor = Math.Max(0, grossMinor - discMinor);
+                var snapRes = await _businessConfig.SnapshotTaxBreakdownAsync(
+                    "SALES_ORDER", res.Data.Id, firstLine.Id, selectedTaxProfile.Id, netMinor, ActiveCurrencyContext.CurrencyCode);
+                if (snapRes.IsSuccess && snapRes.Data is not null)
+                {
+                    breakdownNote = $" [{selectedTaxProfile.SummaryDisplay}]";
+                }
+            }
+        }
+        StatusMessage = $"Created {res.Data.DocNumber} (Total: {ActiveCurrencyContext.FormatMinor(res.Data.TotalMinor)}){breakdownNote}. Stock reserved (no movement yet).";
         await RefreshAsync();
     }
 
@@ -2235,7 +2466,30 @@ public sealed partial class SalesViewModel : ObservableObject
             ErrorMessage = res.Error?.Message ?? "Failed to issue invoice.";
             return;
         }
-        StatusMessage = $"Issued immutable invoice {res.Data.DocNumber}.";
+        var soBreakdown = await _businessConfig.ListTaxBreakdownAsync("SALES_ORDER", SelectedOrder.Id);
+        if (soBreakdown.IsSuccess && soBreakdown.Data is { Count: > 0 } rows)
+        {
+            var grouped = rows
+                .Where(r => !string.IsNullOrEmpty(r.TaxProfileId))
+                .GroupBy(r => new { r.LineId, r.TaxProfileId, r.TaxableMinor, r.CurrencyCode });
+            foreach (var g in grouped)
+            {
+                await _businessConfig.SnapshotTaxBreakdownAsync(
+                    "SALES_INVOICE", res.Data.Id, g.Key.LineId, g.Key.TaxProfileId!, g.Key.TaxableMinor, g.Key.CurrencyCode);
+            }
+        }
+        var glSuffix = res.Data.GlPostStatus switch
+        {
+            "POSTED" => $" GL: {res.Data.GlJournalDocNumber} (POSTED).",
+            "SKIPPED" => " GL: skipped (auto-post disabled).",
+            "FAILED" => $" GL FAILED: {res.Data.GlError}",
+            _ => string.Empty
+        };
+        if (res.Data.GlPostStatus == "FAILED")
+        {
+            ErrorMessage = $"Invoice {res.Data.DocNumber} issued, but GL posting failed: {res.Data.GlError}";
+        }
+        StatusMessage = $"Issued immutable invoice {res.Data.DocNumber}.{glSuffix}";
         await RefreshAsync();
     }
 

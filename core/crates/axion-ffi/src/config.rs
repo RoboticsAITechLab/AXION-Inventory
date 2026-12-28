@@ -7,11 +7,12 @@ use axion_storage::{
     BusinessProfileRecord, BusinessTaxIdentifierInput, BusinessTaxIdentifierRecord,
     CloudConfigRecord, CountryMetadata, CurrencyMetadata, Database, RegionalSettingsRecord,
     TaxBreakdownLineRecord, TaxComponentInput, TaxComponentRecord, TaxIdTypeMetadata,
-    TaxProfileRecord, calculate_tax_preview, create_tax_profile, delete_business_tax_identifier,
-    find_country, get_business_profile, get_cloud_configuration, get_regional_settings,
-    list_business_tax_identifiers, list_countries, list_currencies,
+    TaxProfileRecord, calculate_tax_preview, create_tax_profile_with_country,
+    delete_business_tax_identifier, find_country, get_business_profile, get_cloud_configuration,
+    get_regional_settings, list_business_tax_identifiers, list_countries, list_currencies,
     list_tax_breakdown_for_document, list_tax_profiles, save_business_profile,
     save_business_tax_identifier, save_cloud_configuration, save_regional_settings,
+    snapshot_tax_breakdown_for_line,
 };
 use serde::{Deserialize, Serialize};
 
@@ -47,6 +48,8 @@ enum ConfigCommand {
     ListTaxProfiles,
     CreateTaxProfile {
         region_code: String,
+        #[serde(default)]
+        country_code: Option<String>,
         name: String,
         #[serde(default)]
         is_inclusive: bool,
@@ -90,6 +93,14 @@ enum ConfigCommand {
     ListTaxBreakdown {
         document_type: String,
         document_id: String,
+    },
+    SnapshotTaxBreakdown {
+        document_type: String,
+        document_id: String,
+        line_id: String,
+        tax_profile_id: String,
+        net_amount_minor: i64,
+        currency_code: String,
     },
 }
 
@@ -201,6 +212,7 @@ impl From<TaxComponentRecord> for TaxComponentDto {
 struct TaxProfileDto {
     id: String,
     region_code: String,
+    country_code: Option<String>,
     name: String,
     is_inclusive: bool,
     is_exempt: bool,
@@ -214,6 +226,7 @@ impl From<TaxProfileRecord> for TaxProfileDto {
         Self {
             id: r.id,
             region_code: r.region_code,
+            country_code: r.country_code,
             name: r.name,
             is_inclusive: r.is_inclusive,
             is_exempt: r.is_exempt,
@@ -479,6 +492,7 @@ const CONFIG_OPS: &[&str] = &[
     "delete_business_tax_identifier",
     "calculate_tax_preview",
     "list_tax_breakdown",
+    "snapshot_tax_breakdown",
 ];
 
 /// Handles Part 1 international configuration FFI commands.
@@ -575,6 +589,7 @@ pub(crate) fn try_dispatch_config(
         },
         ConfigCommand::CreateTaxProfile {
             region_code,
+            country_code,
             name,
             is_inclusive,
             is_exempt,
@@ -591,10 +606,11 @@ pub(crate) fn try_dispatch_config(
                     hsn_sac_code: c.hsn_sac_code,
                 })
                 .collect();
-            match create_tax_profile(
+            match create_tax_profile_with_country(
                 db,
                 bid,
                 &region_code,
+                country_code.as_deref(),
                 &name,
                 is_inclusive,
                 is_exempt,
@@ -736,6 +752,58 @@ pub(crate) fn try_dispatch_config(
                 format!("Invalid document_id: {e}"),
             ),
         },
+        ConfigCommand::SnapshotTaxBreakdown {
+            document_type,
+            document_id,
+            line_id,
+            tax_profile_id,
+            net_amount_minor,
+            currency_code,
+        } => {
+            let did = match EntityId::parse_str(&document_id) {
+                Ok(v) => v,
+                Err(e) => {
+                    return Some(err_json(
+                        STATUS_BAD_REQUEST,
+                        "BAD_REQUEST",
+                        format!("Invalid document_id: {e}"),
+                    ));
+                }
+            };
+            let lid = match EntityId::parse_str(&line_id) {
+                Ok(v) => v,
+                Err(e) => {
+                    return Some(err_json(
+                        STATUS_BAD_REQUEST,
+                        "BAD_REQUEST",
+                        format!("Invalid line_id: {e}"),
+                    ));
+                }
+            };
+            let pid = match EntityId::parse_str(&tax_profile_id) {
+                Ok(v) => v,
+                Err(e) => {
+                    return Some(err_json(
+                        STATUS_BAD_REQUEST,
+                        "BAD_REQUEST",
+                        format!("Invalid tax_profile_id: {e}"),
+                    ));
+                }
+            };
+            match snapshot_tax_breakdown_for_line(
+                db,
+                bid,
+                &document_type,
+                did,
+                lid,
+                pid,
+                net_amount_minor,
+                &currency_code,
+            ) {
+                Ok(calc) => ok_json(TaxCalculationResultDto::from(calc)),
+                Err(e) => map_storage_err(e),
+            }
+        }
     };
     Some(res)
 }

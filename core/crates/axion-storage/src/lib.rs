@@ -48,8 +48,9 @@ pub use accounting::{
     set_accounting_period_status,
 };
 pub use accounting_integration::{
-    GstSummaryReport, get_gst_summary, post_purchase_invoice_to_gl, post_sales_invoice_to_gl,
-    post_sales_payment_to_gl, post_supplier_payment_to_gl,
+    GstSummaryReport, get_auto_post_gl, get_gst_summary, post_purchase_invoice_to_gl,
+    post_sales_invoice_to_gl, post_sales_payment_to_gl, post_supplier_payment_to_gl,
+    set_auto_post_gl,
 };
 pub use backup::{
     BackupReport, create_verified_backup, restore_verified_backup, verify_backup_file,
@@ -81,9 +82,10 @@ pub use commerce_returns::{
 };
 pub use config::{
     BusinessProfileRecord, CloudConfigRecord, RegionalSettingsRecord, TaxComponentInput,
-    TaxComponentRecord, TaxProfileRecord, create_tax_profile, ensure_default_international_config,
-    get_business_profile, get_cloud_configuration, get_regional_settings, list_tax_profiles,
-    save_business_profile, save_cloud_configuration, save_regional_settings,
+    TaxComponentRecord, TaxProfileRecord, create_tax_profile, create_tax_profile_with_country,
+    ensure_default_international_config, get_business_profile, get_cloud_configuration,
+    get_regional_settings, list_tax_profiles, save_business_profile, save_cloud_configuration,
+    save_regional_settings,
 };
 pub use connection::{Database, DatabaseConfig, SynchronousMode};
 pub use country_registry::{

@@ -10,11 +10,11 @@
     <StackPanel DockPanel.Dock="Top">
       <Border Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,10"
               Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
-        <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" />
+        <TextBlock AutomationProperties.AutomationId="Sales_ErrorText" Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" />
       </Border>
       <Border Background="{DynamicResource SuccessSoftBrush}" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,10"
               Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
-        <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" />
+        <TextBlock AutomationProperties.AutomationId="Sales_StatusText" Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" />
       </Border>
       <UniformGrid Columns="5" Margin="0,0,0,12">
         <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
@@ -143,43 +143,56 @@
               <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Customer" Style="{StaticResource FieldLabelStyle}" />
-                  <ComboBox Width="165" Style="{StaticResource AxionComboBoxStyle}"
+                  <ComboBox AutomationProperties.AutomationId="Sales_CustomerCombo" Width="165" Style="{StaticResource AxionComboBoxStyle}"
                             ItemsSource="{Binding CustomerOptions}" SelectedValue="{Binding SelectedCustomerId}" SelectedValuePath="Id" DisplayMemberPath="Label"
                             ToolTip="Choose a customer or leave as Walk-in Customer" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Product *" Style="{StaticResource FieldLabelStyle}" />
-                  <ComboBox Width="200" Style="{StaticResource AxionComboBoxStyle}"
+                  <ComboBox AutomationProperties.AutomationId="Sales_ProductCombo" Width="200" Style="{StaticResource AxionComboBoxStyle}"
                             ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label"
                             ToolTip="Select the active product to sell" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Qty *" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding OrderQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to sell" />
+                  <TextBox AutomationProperties.AutomationId="Sales_QtyText" Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding OrderQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to sell" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Unit Price *" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="90" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Unit selling price" />
+                  <TextBox AutomationProperties.AutomationId="Sales_UnitPriceText" Width="90" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding UnitPriceText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Unit selling price" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Discount %" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding DiscountPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Line discount percentage (0–100)" />
+                  <TextBox AutomationProperties.AutomationId="Sales_DiscountText" Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding DiscountPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Line discount percentage (0–100)" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Tax Profile" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="210" Style="{StaticResource AxionComboBoxStyle}"
+                            AutomationProperties.AutomationId="Sales_TaxProfileCombo"
+                            ItemsSource="{Binding TaxProfiles}" SelectedValue="{Binding SelectedTaxProfileId}" SelectedValuePath="Id" DisplayMemberPath="DisplayText"
+                            ToolTip="Select a multi-component Tax Profile (e.g. CGST+SGST, State+Local, GST+PST, VAT) or choose Manual / Flat Tax %" />
                 </StackPanel>
                 <StackPanel Margin="0,0,10,4">
                   <TextBlock Text="Tax %" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="65" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Applicable tax rate %" />
+                  <TextBox Width="65" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}"
+                           IsEnabled="{Binding IsManualTaxEditable}" ToolTip="Applicable tax rate % (auto-filled when a Tax Profile is selected)" />
                 </StackPanel>
-                <Button Content="+ Create SO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                <Button AutomationProperties.AutomationId="Sales_CreateOrderBtn" Content="+ Create SO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom"
                         ToolTip="Create a new Sales Order and reserve stock" />
-                <Button Content="Fulfil" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding FulfilSelectedOrderCommand}"
+                <Button AutomationProperties.AutomationId="Sales_FulfilBtn" Content="Fulfil" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding FulfilSelectedOrderCommand}"
                         IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom"
                         ToolTip="Fulfil all remaining lines on the selected Sales Order and deduct stock via FIFO" />
-                <Button Content="Issue Invoice" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding IssueInvoiceForSelectedOrderCommand}"
+                <Button AutomationProperties.AutomationId="Sales_IssueInvoiceBtn" Content="Issue Invoice" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding IssueInvoiceForSelectedOrderCommand}"
                         IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom"
                         ToolTip="Issue an immutable Sales Invoice linked to this Sales Order and its customer" />
                 <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom"
                         ToolTip="Reload sales orders, invoices, returns, and KPIs" />
               </WrapPanel>
+              <TextBlock AutomationProperties.AutomationId="Sales_TaxBreakdownPreview"
+                         Text="{Binding TaxBreakdownPreview}"
+                         Style="{StaticResource CaptionTextStyle}"
+                         Foreground="{DynamicResource AccentBrush}"
+                         Margin="0,0,0,6" />
               <WrapPanel VerticalAlignment="Bottom">
                 <StackPanel Margin="0,0,8,0">
                   <TextBlock Text="Search Orders" Style="{StaticResource FieldLabelStyle}" />

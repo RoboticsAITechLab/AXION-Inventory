@@ -71,15 +71,27 @@ public sealed class V2Tools(
     [McpServerTool(Name = "diagnostics_health_check"), Description("Returns compact MCP 2.0 health, emergency-stop state, process status, log path, and saved workflow count.")]
     public string DiagnosticsHealthCheck()
     {
+        bool appRunning = false;
+        int? pid = null;
+        string? isolatedDir = null;
+        string logFile = "";
+        int workflowCount = 0;
+        bool emergencyStopped = false;
+
+        try { emergencyStopped = sta.IsEmergencyStopped; } catch { }
+        try { appRunning = session.IsRunning; pid = session.ProcessId; isolatedDir = session.IsolatedDataDir; } catch { }
+        try { logFile = logger.LogFilePath; } catch { }
+        try { workflowCount = workflows.ListWorkflowIds().Count; } catch { }
+
         var data = new
         {
-            status = sta.IsEmergencyStopped ? "STOPPED" : "HEALTHY",
-            app_running = session.IsRunning,
-            pid = session.ProcessId,
-            isolated_data_dir = session.IsolatedDataDir,
-            log_file = logger.LogFilePath,
-            workflow_count = workflows.ListWorkflowIds().Count,
-            emergency_stopped = sta.IsEmergencyStopped,
+            status = emergencyStopped ? "STOPPED" : "HEALTHY",
+            app_running = appRunning,
+            pid,
+            isolated_data_dir = isolatedDir,
+            log_file = logFile,
+            workflow_count = workflowCount,
+            emergency_stopped = emergencyStopped,
             redaction_enabled = true
         };
         return ToolResult.Ok("diagnostics_health_check", $"MCP health: {data.status}.", data).ToJson();

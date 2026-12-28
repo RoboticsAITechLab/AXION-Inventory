@@ -17,6 +17,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly Action<string> _onThemeChanged;
     private readonly CommerceService _commerce;
     private readonly BusinessConfigService _config;
+    private readonly AccountingService? _accounting;
+    private bool _isLoadingAutoPostGl;
 
     public ObservableCollection<TaxProfileDto> TaxProfiles { get; } = [];
     public ObservableCollection<CountryMetadataDto> AllCountries { get; } = [];
@@ -101,6 +103,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // Tax Profile Creator
     [ObservableProperty] private string _newTaxRegion = "US";
+    [ObservableProperty] private string _newTaxCountryCode = "US";
     [ObservableProperty] private string _newTaxName = "";
     [ObservableProperty] private string _newTaxComponentCode = "SALES_TAX";
     [ObservableProperty] private string _newTaxComponentLabel = "Sales Tax";
@@ -110,21 +113,41 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _newTaxInclusive;
     [ObservableProperty] private bool _newTaxExempt;
     [ObservableProperty] private bool _newTaxDefault;
+    [ObservableProperty] private bool _autoPostGl = true;
 
     // Cloud Readiness
     [ObservableProperty] private string _operatingMode = "DESKTOP_ONLY";
     [ObservableProperty] private string _syncEndpointUrl = "";
     [ObservableProperty] private string _tenantId = "";
 
-    public SettingsViewModel(Action<string> onThemeChanged, CommerceService commerce, BusinessConfigService config)
+    public SettingsViewModel(Action<string> onThemeChanged, CommerceService commerce, BusinessConfigService config, AccountingService? accounting = null)
     {
         _onThemeChanged = onThemeChanged;
         _commerce = commerce;
         _config = config;
+        _accounting = accounting;
         _selectedTheme = ThemeManager.CurrentTheme;
         _runtimeStatus = CoreRuntimeInfo.CheckRuntime();
         LoadDocumentSettings();
         _ = LoadConfigurationAsync();
+    }
+
+    partial void OnAutoPostGlChanged(bool value) => _ = SaveAutoPostGlAsync(value);
+
+    private async Task SaveAutoPostGlAsync(bool value)
+    {
+        if (_accounting is null || _isLoadingAutoPostGl) { return; }
+        var res = await _accounting.SaveAccountingSettingsAsync(value);
+        if (!res.IsSuccess)
+        {
+            ConfigStatus = res.Error?.Message ?? "Failed to update Auto-Post GL setting.";
+        }
+        else
+        {
+            ConfigStatus = value
+                ? "Auto-post invoices to General Ledger: ENABLED."
+                : "Auto-post invoices to General Ledger: DISABLED (invoices can still be posted manually).";
+        }
     }
 
     private void LoadDocumentSettings()
@@ -370,6 +393,21 @@ public sealed partial class SettingsViewModel : ObservableObject
             foreach (var t in taxes) { TaxProfiles.Add(t); }
         }
 
+        if (_accounting is not null)
+        {
+            var acctCfgRes = await _accounting.GetAccountingSettingsAsync();
+            if (acctCfgRes.IsSuccess && acctCfgRes.Data is not null)
+            {
+                _isLoadingAutoPostGl = true;
+                try { AutoPostGl = acctCfgRes.Data.AutoPostGl; }
+                finally { _isLoadingAutoPostGl = false; }
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(ProfileCountryCode))
+        {
+            NewTaxCountryCode = ProfileCountryCode;
+        }
+
         var idRes = await _config.ListTaxIdentifiersAsync();
         if (idRes.IsSuccess && idRes.Data is { } ids)
         {
@@ -505,7 +543,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             NewTaxComponentLabel.Trim(),
             bps,
             NullIfEmpty(NewTaxJurisdiction),
-            NullIfEmpty(NewTaxHsnSac));
+            NullIfEmpty(NewTaxHsnSac),
+            NullIfEmpty(NewTaxCountryCode));
         if (!res.IsSuccess)
         {
             ConfigStatus = res.Error?.Message ?? "Failed to create tax profile.";

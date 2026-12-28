@@ -10,11 +10,11 @@
     <StackPanel DockPanel.Dock="Top">
       <Border Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,10"
               Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
-        <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" />
+        <TextBlock AutomationProperties.AutomationId="Purchases_ErrorText" Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" />
       </Border>
       <Border Background="{DynamicResource SuccessSoftBrush}" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,0,0,10"
               Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
-        <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" />
+        <TextBlock AutomationProperties.AutomationId="Purchases_StatusText" Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" />
       </Border>
       <UniformGrid Columns="4" Margin="0,0,0,12">
         <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
@@ -74,9 +74,17 @@
                   <TextBlock Text="Discount %" Style="{StaticResource FieldLabelStyle}" />
                   <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding DiscountPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Line discount percentage (0–100)" />
                 </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Tax Profile" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox Width="210" Style="{StaticResource AxionComboBoxStyle}"
+                            AutomationProperties.AutomationId="Purchases_TaxProfileCombo"
+                            ItemsSource="{Binding TaxProfiles}" SelectedValue="{Binding SelectedTaxProfileId}" SelectedValuePath="Id" DisplayMemberPath="DisplayText"
+                            ToolTip="Select a multi-component Tax Profile (e.g. CGST+SGST, State+Local, GST+PST, VAT) or choose Manual / Flat Tax %" />
+                </StackPanel>
                 <StackPanel Margin="0,0,10,4">
                   <TextBlock Text="Tax %" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="60" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Applicable tax rate %" />
+                  <TextBox Width="60" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}"
+                           IsEnabled="{Binding IsManualTaxEditable}" ToolTip="Applicable tax rate % (auto-filled when a Tax Profile is selected)" />
                 </StackPanel>
                 <Button Content="+ Create PO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom"
                         ToolTip="Create a new draft Purchase Order" />
@@ -104,6 +112,11 @@
                 <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom"
                         ToolTip="Reload purchase orders, requisitions, GRNs, and supplier invoices" />
               </WrapPanel>
+              <TextBlock AutomationProperties.AutomationId="Purchases_TaxBreakdownPreview"
+                         Text="{Binding TaxBreakdownPreview}"
+                         Style="{StaticResource CaptionTextStyle}"
+                         Foreground="{DynamicResource AccentBrush}"
+                         Margin="0,0,0,6" />
               <WrapPanel VerticalAlignment="Bottom">
                 <StackPanel Margin="0,0,8,0">
                   <TextBlock Text="Search Purchase Orders" Style="{StaticResource FieldLabelStyle}" />
@@ -225,21 +238,21 @@
               <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Supplier *" Style="{StaticResource FieldLabelStyle}" />
-                  <ComboBox Width="170" Style="{StaticResource AxionComboBoxStyle}"
+                  <ComboBox AutomationProperties.AutomationId="Purchases_InvSupplierCombo" Width="170" Style="{StaticResource AxionComboBoxStyle}"
                             ItemsSource="{Binding SupplierOptions}" SelectedValue="{Binding SelectedSupplierId}" SelectedValuePath="Id" DisplayMemberPath="Label"
                             ToolTip="Select the supplier who issued this invoice" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Supplier Invoice # *" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="160" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SupInvNo, UpdateSourceTrigger=PropertyChanged}"
+                  <TextBox AutomationProperties.AutomationId="Purchases_InvNoText" Width="160" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SupInvNo, UpdateSourceTrigger=PropertyChanged}"
                            ToolTip="Unique invoice number from supplier (duplicates rejected)" />
                 </StackPanel>
                 <StackPanel Margin="0,0,10,4">
                   <TextBlock Text="Total Amount *" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="115" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SupInvTotalText, UpdateSourceTrigger=PropertyChanged}"
+                  <TextBox AutomationProperties.AutomationId="Purchases_InvTotalText" Width="115" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SupInvTotalText, UpdateSourceTrigger=PropertyChanged}"
                            ToolTip="Total invoice amount for 3-way PO/GRN matching" />
                 </StackPanel>
-                <Button Content="+ Register Invoice" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreatePurchaseInvoiceCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom"
+                <Button AutomationProperties.AutomationId="Purchases_RegisterInvoiceBtn" Content="+ Register Invoice" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreatePurchaseInvoiceCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom"
                         ToolTip="Register supplier invoice and run automatic 3-way match against selected PO" />
               </WrapPanel>
               <WrapPanel VerticalAlignment="Bottom">
