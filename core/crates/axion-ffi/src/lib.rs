@@ -31,16 +31,17 @@ use axion_storage::{
     create_customer, create_multiline_sales_return, create_product, create_purchase_invoice,
     create_purchase_order, create_purchase_return, create_requisition, create_sales_order,
     create_sales_return_for_fulfilment, create_supplier, create_unit, create_verified_backup,
-    delete_product, ensure_default_business, fulfil_sales_order_line, get_inventory_overview,
-    get_product, get_product_stock_detail, get_sales_return_detail, issue_sales_invoice,
-    list_brands, list_categories, list_customers, list_grn_items, list_inventory, list_po_items,
-    list_products, list_purchase_invoices, list_purchase_orders, list_requisitions,
-    list_returnable_fulfilments, list_sales_invoices, list_sales_orders, list_sales_returns,
-    list_so_items, list_stock_movements, list_suppliers, list_units, receive_po_goods,
-    reconcile_inventory, record_damaged_goods, record_expired_goods, record_opening_stock,
-    record_sales_invoice_payment, record_stock_adjustment, record_stock_in, record_stock_out,
-    restore_category, restore_product, run_migrations, update_brand, update_category,
-    update_product, update_requisition_status, verify_backup_file,
+    delete_product, ensure_default_business, fulfil_sales_order_line, get_auto_post_gl,
+    get_inventory_overview, get_product, get_product_stock_detail, get_sales_return_detail,
+    issue_sales_invoice, list_brands, list_categories, list_customers, list_grn_items,
+    list_inventory, list_po_items, list_products, list_purchase_invoices, list_purchase_orders,
+    list_requisitions, list_returnable_fulfilments, list_sales_invoices, list_sales_orders,
+    list_sales_returns, list_so_items, list_stock_movements, list_suppliers, list_units,
+    post_purchase_invoice_to_gl, post_sales_invoice_to_gl, receive_po_goods, reconcile_inventory,
+    record_damaged_goods, record_expired_goods, record_opening_stock, record_sales_invoice_payment,
+    record_stock_adjustment, record_stock_in, record_stock_out, restore_category, restore_product,
+    run_migrations, update_brand, update_category, update_product, update_requisition_status,
+    verify_backup_file,
 };
 use serde::{Deserialize, Serialize};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -1197,6 +1198,12 @@ struct CreatedDocDto {
     id: String,
     doc_number: String,
     total_minor: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_post_status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_journal_doc_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_error: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -1283,6 +1290,12 @@ struct PurchaseInvoiceDto {
     currency_code: String,
     total_minor: i64,
     paid_minor: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_post_status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_journal_doc_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_error: Option<String>,
 }
 
 impl From<PurchaseInvoiceSummary> for PurchaseInvoiceDto {
@@ -1297,6 +1310,9 @@ impl From<PurchaseInvoiceSummary> for PurchaseInvoiceDto {
             currency_code: p.currency_code,
             total_minor: p.total_minor,
             paid_minor: p.paid_minor,
+            gl_post_status: None,
+            gl_journal_doc_number: None,
+            gl_error: None,
         }
     }
 }
@@ -2165,6 +2181,9 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                     id: id.to_string(),
                     doc_number,
                     total_minor,
+                    gl_post_status: None,
+                    gl_journal_doc_number: None,
+                    gl_error: None,
                 }),
                 Err(e) => map_storage_err(e),
             }
@@ -2258,6 +2277,9 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                     id: id.to_string(),
                     doc_number,
                     total_minor,
+                    gl_post_status: None,
+                    gl_journal_doc_number: None,
+                    gl_error: None,
                 }),
                 Err(e) => map_storage_err(e),
             }
@@ -2332,11 +2354,25 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 total_minor,
                 tax_minor,
             ) {
-                Ok((id, doc_number)) => ok_json(CreatedDocDto {
-                    id: id.to_string(),
-                    doc_number,
-                    total_minor,
-                }),
+                Ok((id, doc_number)) => {
+                    let (gl_post_status, gl_journal_doc_number, gl_error) =
+                        match get_auto_post_gl(&state.db, bid) {
+                            Ok(true) => match post_sales_invoice_to_gl(&mut state.db, bid, id) {
+                                Ok(je) => (Some("POSTED".to_string()), Some(je.doc_number), None),
+                                Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+                            },
+                            Ok(false) => (Some("SKIPPED".to_string()), None, None),
+                            Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+                        };
+                    ok_json(CreatedDocDto {
+                        id: id.to_string(),
+                        doc_number,
+                        total_minor,
+                        gl_post_status,
+                        gl_journal_doc_number,
+                        gl_error,
+                    })
+                }
                 Err(e) => map_storage_err(e),
             }
         }
@@ -2462,7 +2498,22 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 total_minor,
                 tax_minor,
             ) {
-                Ok(inv) => ok_json(PurchaseInvoiceDto::from(inv)),
+                Ok(inv) => {
+                    let inv_id = inv.id;
+                    let mut dto = PurchaseInvoiceDto::from(inv);
+                    let (status, je_no, err) = match get_auto_post_gl(&state.db, bid) {
+                        Ok(true) => match post_purchase_invoice_to_gl(&mut state.db, bid, inv_id) {
+                            Ok(je) => (Some("POSTED".to_string()), Some(je.doc_number), None),
+                            Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+                        },
+                        Ok(false) => (Some("SKIPPED".to_string()), None, None),
+                        Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+                    };
+                    dto.gl_post_status = status;
+                    dto.gl_journal_doc_number = je_no;
+                    dto.gl_error = err;
+                    ok_json(dto)
+                }
                 Err(e) => map_storage_err(e),
             }
         }

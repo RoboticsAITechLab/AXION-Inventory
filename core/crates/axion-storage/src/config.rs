@@ -102,8 +102,10 @@ pub struct TaxComponentRecord {
 pub struct TaxProfileRecord {
     /// Profile UUID.
     pub id: String,
-    /// Region code (`US`, `CA`, `EU`, `IN`, `CUSTOM`).
+    /// Legacy regional classification (`US`, `CA`, `EU`, `IN`, `CUSTOM`).
     pub region_code: String,
+    /// Optional ISO 3166-1 alpha-2 country identity (e.g. `GB`, `DE`, `IN`, `US`, `CA`).
+    pub country_code: Option<String>,
     /// Display name.
     pub name: String,
     /// Whether prices include tax (e.g. EU VAT-inclusive).
@@ -489,19 +491,29 @@ pub fn list_tax_profiles(
     business_id: EntityId,
 ) -> Result<Vec<TaxProfileRecord>, StorageError> {
     let mut stmt = db.connection().prepare(
-        "SELECT id, region_code, name, is_inclusive, is_exempt, is_default, is_active
+        "SELECT id, region_code, country_code, name, is_inclusive, is_exempt, is_default, is_active
          FROM tax_profiles WHERE business_id = ?1 ORDER BY is_default DESC, region_code ASC, name ASC",
     )?;
-    let profiles: Vec<(Vec<u8>, String, String, bool, bool, bool, bool)> = stmt
+    let profiles: Vec<(
+        Vec<u8>,
+        String,
+        Option<String>,
+        String,
+        bool,
+        bool,
+        bool,
+        bool,
+    )> = stmt
         .query_map([business_id.as_bytes().as_slice()], |r| {
             Ok((
                 r.get(0)?,
                 r.get(1)?,
                 r.get(2)?,
-                r.get::<_, i64>(3)? != 0,
+                r.get(3)?,
                 r.get::<_, i64>(4)? != 0,
                 r.get::<_, i64>(5)? != 0,
                 r.get::<_, i64>(6)? != 0,
+                r.get::<_, i64>(7)? != 0,
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
@@ -512,7 +524,9 @@ pub fn list_tax_profiles(
     )?;
 
     let mut out = Vec::new();
-    for (id_b, region_code, name, is_inclusive, is_exempt, is_default, is_active) in profiles {
+    for (id_b, region_code, country_code, name, is_inclusive, is_exempt, is_default, is_active) in
+        profiles
+    {
         let components = comp_stmt
             .query_map([id_b.as_slice()], |r| {
                 Ok(TaxComponentRecord {
@@ -528,6 +542,7 @@ pub fn list_tax_profiles(
         out.push(TaxProfileRecord {
             id: EntityId::from_slice(&id_b)?.to_string(),
             region_code,
+            country_code,
             name,
             is_inclusive,
             is_exempt,
@@ -540,11 +555,40 @@ pub fn list_tax_profiles(
 }
 
 /// Creates a custom regional tax profile with one or more tax components.
+/// Preserves legacy `region_code` compatibility and delegates to
+/// `create_tax_profile_with_country` with `country_code = None`.
 #[allow(clippy::too_many_arguments)]
 pub fn create_tax_profile(
     db: &mut Database,
     business_id: EntityId,
     region_code: &str,
+    name: &str,
+    is_inclusive: bool,
+    is_exempt: bool,
+    is_default: bool,
+    components: &[TaxComponentInput],
+) -> Result<TaxProfileRecord, StorageError> {
+    create_tax_profile_with_country(
+        db,
+        business_id,
+        region_code,
+        None,
+        name,
+        is_inclusive,
+        is_exempt,
+        is_default,
+        components,
+    )
+}
+
+/// Creates a tax profile with explicit optional ISO 3166-1 alpha-2 `country_code`
+/// while preserving legacy `region_code` (`US`, `CA`, `EU`, `IN`, `CUSTOM`).
+#[allow(clippy::too_many_arguments)]
+pub fn create_tax_profile_with_country(
+    db: &mut Database,
+    business_id: EntityId,
+    region_code: &str,
+    country_code: Option<&str>,
     name: &str,
     is_inclusive: bool,
     is_exempt: bool,
@@ -557,6 +601,24 @@ pub fn create_tax_profile(
             "unsupported tax region: {region}"
         )));
     }
+    let resolved_country = match country_code.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(raw) => {
+            let code = raw.to_ascii_uppercase();
+            if code.len() != 2 || !code.chars().all(|c| c.is_ascii_alphabetic()) {
+                return Err(StorageError::Conflict(format!(
+                    "invalid ISO country_code: {code}"
+                )));
+            }
+            if crate::country_registry::find_country(&code).is_none() {
+                return Err(StorageError::Conflict(format!(
+                    "unsupported ISO country_code: {code}"
+                )));
+            }
+            Some(code)
+        }
+        None if matches!(region.as_str(), "US" | "CA" | "IN") => Some(region.clone()),
+        None => None,
+    };
     let clean_name = name.trim();
     if clean_name.is_empty() {
         return Err(StorageError::Conflict(
@@ -583,12 +645,13 @@ pub fn create_tax_profile(
         }
         tx.execute(
             "INSERT INTO tax_profiles (
-                id, business_id, region_code, name, is_inclusive, is_exempt, is_default, is_active, created_at
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8)",
+                id, business_id, region_code, country_code, name, is_inclusive, is_exempt, is_default, is_active, created_at
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1, ?9)",
             params![
                 pid.as_bytes().as_slice(),
                 business_id.as_bytes().as_slice(),
                 region,
+                resolved_country,
                 clean_name,
                 i64::from(is_inclusive),
                 i64::from(is_exempt),
@@ -627,6 +690,7 @@ pub fn create_tax_profile(
     Ok(TaxProfileRecord {
         id: pid.to_string(),
         region_code: region,
+        country_code: resolved_country,
         name: clean_name.to_string(),
         is_inclusive,
         is_exempt,

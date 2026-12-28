@@ -1594,7 +1594,18 @@ public sealed partial class PurchasesViewModel : ObservableObject
             return;
         }
         SupInvNo = string.Empty;
-        StatusMessage = $"Recorded {res.Data.DocNumber} — 3-Way Match: {res.Data.MatchStatus}.";
+        var glSuffix = res.Data.GlPostStatus switch
+        {
+            "POSTED" => $" | GL: {res.Data.GlJournalDocNumber} (POSTED)",
+            "SKIPPED" => " | GL: skipped (auto-post disabled)",
+            "FAILED" => $" | GL FAILED: {res.Data.GlError}",
+            _ => string.Empty
+        };
+        if (res.Data.GlPostStatus == "FAILED")
+        {
+            ErrorMessage = $"Invoice {res.Data.DocNumber} created, but GL posting failed: {res.Data.GlError}";
+        }
+        StatusMessage = $"Recorded {res.Data.DocNumber} — 3-Way Match: {res.Data.MatchStatus}{glSuffix}.";
         await RefreshAsync();
     }
 
@@ -2467,7 +2478,18 @@ public sealed partial class SalesViewModel : ObservableObject
                     "SALES_INVOICE", res.Data.Id, g.Key.LineId, g.Key.TaxProfileId!, g.Key.TaxableMinor, g.Key.CurrencyCode);
             }
         }
-        StatusMessage = $"Issued immutable invoice {res.Data.DocNumber}.";
+        var glSuffix = res.Data.GlPostStatus switch
+        {
+            "POSTED" => $" GL: {res.Data.GlJournalDocNumber} (POSTED).",
+            "SKIPPED" => " GL: skipped (auto-post disabled).",
+            "FAILED" => $" GL FAILED: {res.Data.GlError}",
+            _ => string.Empty
+        };
+        if (res.Data.GlPostStatus == "FAILED")
+        {
+            ErrorMessage = $"Invoice {res.Data.DocNumber} issued, but GL posting failed: {res.Data.GlError}";
+        }
+        StatusMessage = $"Issued immutable invoice {res.Data.DocNumber}.{glSuffix}";
         await RefreshAsync();
     }
 

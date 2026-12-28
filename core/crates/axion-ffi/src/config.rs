@@ -7,9 +7,9 @@ use axion_storage::{
     BusinessProfileRecord, BusinessTaxIdentifierInput, BusinessTaxIdentifierRecord,
     CloudConfigRecord, CountryMetadata, CurrencyMetadata, Database, RegionalSettingsRecord,
     TaxBreakdownLineRecord, TaxComponentInput, TaxComponentRecord, TaxIdTypeMetadata,
-    TaxProfileRecord, calculate_tax_preview, create_tax_profile, delete_business_tax_identifier,
-    find_country, get_business_profile, get_cloud_configuration, get_regional_settings,
-    list_business_tax_identifiers, list_countries, list_currencies,
+    TaxProfileRecord, calculate_tax_preview, create_tax_profile_with_country,
+    delete_business_tax_identifier, find_country, get_business_profile, get_cloud_configuration,
+    get_regional_settings, list_business_tax_identifiers, list_countries, list_currencies,
     list_tax_breakdown_for_document, list_tax_profiles, save_business_profile,
     save_business_tax_identifier, save_cloud_configuration, save_regional_settings,
     snapshot_tax_breakdown_for_line,
@@ -48,6 +48,8 @@ enum ConfigCommand {
     ListTaxProfiles,
     CreateTaxProfile {
         region_code: String,
+        #[serde(default)]
+        country_code: Option<String>,
         name: String,
         #[serde(default)]
         is_inclusive: bool,
@@ -210,6 +212,7 @@ impl From<TaxComponentRecord> for TaxComponentDto {
 struct TaxProfileDto {
     id: String,
     region_code: String,
+    country_code: Option<String>,
     name: String,
     is_inclusive: bool,
     is_exempt: bool,
@@ -223,6 +226,7 @@ impl From<TaxProfileRecord> for TaxProfileDto {
         Self {
             id: r.id,
             region_code: r.region_code,
+            country_code: r.country_code,
             name: r.name,
             is_inclusive: r.is_inclusive,
             is_exempt: r.is_exempt,
@@ -585,6 +589,7 @@ pub(crate) fn try_dispatch_config(
         },
         ConfigCommand::CreateTaxProfile {
             region_code,
+            country_code,
             name,
             is_inclusive,
             is_exempt,
@@ -601,10 +606,11 @@ pub(crate) fn try_dispatch_config(
                     hsn_sac_code: c.hsn_sac_code,
                 })
                 .collect();
-            match create_tax_profile(
+            match create_tax_profile_with_country(
                 db,
                 bid,
                 &region_code,
+                country_code.as_deref(),
                 &name,
                 is_inclusive,
                 is_exempt,

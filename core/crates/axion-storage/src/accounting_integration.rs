@@ -99,6 +99,39 @@ fn find_existing_journal(
     Ok(row)
 }
 
+/// Reads the `auto_post_gl` setting for a business (defaults to `true` for new installations).
+pub fn get_auto_post_gl(db: &Database, business_id: EntityId) -> Result<bool, StorageError> {
+    let val: Option<i64> = db
+        .connection()
+        .query_row(
+            "SELECT auto_post_gl FROM accounting_settings WHERE business_id = ?1",
+            [business_id.as_bytes().as_slice()],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(val.map(|v| v != 0).unwrap_or(true))
+}
+
+/// Persists the `auto_post_gl` setting for a business.
+pub fn set_auto_post_gl(
+    db: &mut Database,
+    business_id: EntityId,
+    enabled: bool,
+) -> Result<bool, StorageError> {
+    let now = UtcTimestamp::now().epoch_millis();
+    db.with_write_tx(|tx| {
+        tx.execute(
+            "INSERT INTO accounting_settings (business_id, auto_post_gl, updated_at)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT(business_id) DO UPDATE SET
+                 auto_post_gl = excluded.auto_post_gl,
+                 updated_at = excluded.updated_at",
+            params![business_id.as_bytes().as_slice(), i64::from(enabled), now],
+        )?;
+        Ok(enabled)
+    })
+}
+
 /// Automatically posts an issued Sales Invoice to the General Ledger (idempotent).
 ///
 /// Mapping:

@@ -3,8 +3,9 @@
 use crate::{STATUS_BAD_REQUEST, err_json, map_storage_err, ok_json};
 use axion_domain::EntityId;
 use axion_storage::{
-    Database, get_gst_summary, post_purchase_invoice_to_gl, post_sales_invoice_to_gl,
-    post_sales_payment_to_gl, post_supplier_payment_to_gl,
+    Database, get_auto_post_gl, get_gst_summary, post_purchase_invoice_to_gl,
+    post_sales_invoice_to_gl, post_sales_payment_to_gl, post_supplier_payment_to_gl,
+    set_auto_post_gl,
 };
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +28,15 @@ enum IntegrationCommand {
         from_ms: Option<i64>,
         to_ms: Option<i64>,
     },
+    GetAccountingSettings,
+    SaveAccountingSettings {
+        auto_post_gl: bool,
+    },
+}
+
+#[derive(Serialize)]
+struct AccountingSettingsDto {
+    auto_post_gl: bool,
 }
 
 #[derive(Serialize)]
@@ -69,6 +79,8 @@ const INTEGRATION_OPS: &[&str] = &[
     "post_purchase_invoice_to_gl",
     "post_supplier_payment_to_gl",
     "get_gst_summary",
+    "get_accounting_settings",
+    "save_accounting_settings",
 ];
 
 pub fn try_dispatch_accounting_integration(
@@ -197,6 +209,20 @@ pub fn try_dispatch_accounting_integration(
                     gl_input_tax_minor: r.gl_input_tax_minor,
                     is_reconciled: r.is_reconciled,
                     basis_note: r.basis_note,
+                }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        IntegrationCommand::GetAccountingSettings => match get_auto_post_gl(db, business_id) {
+            Ok(enabled) => ok_json(AccountingSettingsDto {
+                auto_post_gl: enabled,
+            }),
+            Err(e) => map_storage_err(e),
+        },
+        IntegrationCommand::SaveAccountingSettings { auto_post_gl } => {
+            match set_auto_post_gl(db, business_id, auto_post_gl) {
+                Ok(enabled) => ok_json(AccountingSettingsDto {
+                    auto_post_gl: enabled,
                 }),
                 Err(e) => map_storage_err(e),
             }

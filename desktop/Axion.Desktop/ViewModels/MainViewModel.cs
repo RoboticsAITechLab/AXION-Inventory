@@ -76,7 +76,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _security = new SecurityViewModel(_securityService);
         _dataProtection = new DataProtectionViewModel(_dataProtectionService);
         _operations = new OperationsViewModel(_operationsService, _catalogService);
-        _settings = new SettingsViewModel(theme => CurrentTheme = theme, _commerceService, _businessConfigService);
+        _settings = new SettingsViewModel(theme => CurrentTheme = theme, _commerceService, _businessConfigService, _accountingService);
         _runtimeStatus = CoreRuntimeInfo.CheckRuntime();
         _currentPage = _dashboard;
     }

@@ -208,6 +208,18 @@
               </StackPanel>
             </Border>
 
+            <!-- Accounting Automation Setting (Fix 2) -->
+            <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+              <StackPanel>
+                <TextBlock Text="Accounting Automation (General Ledger)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,2" />
+                <CheckBox AutomationProperties.AutomationId="Settings_AutoPostGlCheck"
+                          Content="Automatically post issued Sales Invoices &amp; Purchase Invoices to the General Ledger"
+                          IsChecked="{Binding AutoPostGl}"
+                          Margin="0,6,0,2"
+                          ToolTip="Enabled by default for new installations. Disable to post manually via Accounting or retry APIs." />
+              </StackPanel>
+            </Border>
+
             <!-- Tax Profiles Foundation -->
             <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
               <StackPanel>
@@ -216,8 +228,18 @@
                            Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,8" />
                 <WrapPanel>
                   <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Country (ISO)" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,2" />
+                    <ComboBox Width="115"
+                              AutomationProperties.AutomationId="Settings_TaxCountryCombo"
+                              ItemsSource="{Binding AllCountries}"
+                              SelectedValue="{Binding NewTaxCountryCode}"
+                              SelectedValuePath="Code"
+                              DisplayMemberPath="Code"
+                              ToolTip="ISO 3166-1 alpha-2 country identity (e.g. GB, DE, IN, US, CA)" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Region" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,2" />
-                    <ComboBox Width="90" ItemsSource="{Binding TaxRegions}" SelectedItem="{Binding NewTaxRegion}" ToolTip="Region: US, CA, EU, IN, CUSTOM" />
+                    <ComboBox Width="90" ItemsSource="{Binding TaxRegions}" SelectedItem="{Binding NewTaxRegion}" ToolTip="Legacy regional classification: US, CA, EU, IN, CUSTOM" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Profile Name" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,2" />
@@ -248,6 +270,7 @@
             </Border>
             <DataGrid ItemsSource="{Binding TaxProfiles}" Style="{StaticResource AxionDataGridStyle}" MaxHeight="260">
               <DataGrid.Columns>
+                <DataGridTextColumn Header="Country" Binding="{Binding CountryDisplay}" Width="75" />
                 <DataGridTextColumn Header="Region" Binding="{Binding RegionCode}" Width="80" />
                 <DataGridTextColumn Header="Profile Name" Binding="{Binding Name}" Width="1.5*" />
                 <DataGridTextColumn Header="Components / Rate" Binding="{Binding SummaryDisplay}" Width="1.4*" />

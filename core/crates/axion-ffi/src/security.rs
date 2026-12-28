@@ -478,6 +478,7 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "post_sales_payment_to_gl"
         | "post_purchase_invoice_to_gl"
         | "post_supplier_payment_to_gl"
+        | "save_accounting_settings"
         | "set_product_hsn_sac"
         | "create_requisition"
         | "create_purchase_return"
@@ -510,6 +511,7 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
 
         // Accounting & BI
         "list_accounts"
+        | "get_accounting_settings"
         | "list_accounting_periods"
         | "list_journal_entries"
         | "get_journal_entry_lines"

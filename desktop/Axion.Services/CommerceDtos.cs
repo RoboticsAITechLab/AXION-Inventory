@@ -123,7 +123,10 @@ public sealed record SalesInvoiceDto(
 public sealed record CreatedDocDto(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("doc_number")] string DocNumber,
-    [property: JsonPropertyName("total_minor")] long TotalMinor);
+    [property: JsonPropertyName("total_minor")] long TotalMinor,
+    [property: JsonPropertyName("gl_post_status")] string? GlPostStatus = null,
+    [property: JsonPropertyName("gl_journal_doc_number")] string? GlJournalDocNumber = null,
+    [property: JsonPropertyName("gl_error")] string? GlError = null);
 
 public sealed record PoItemDto(
     [property: JsonPropertyName("id")] string Id,
@@ -183,7 +186,10 @@ public sealed record PurchaseInvoiceDto(
     [property: JsonPropertyName("match_status")] string MatchStatus,
     [property: JsonPropertyName("currency_code")] string CurrencyCode,
     [property: JsonPropertyName("total_minor")] long TotalMinor,
-    [property: JsonPropertyName("paid_minor")] long PaidMinor)
+    [property: JsonPropertyName("paid_minor")] long PaidMinor,
+    [property: JsonPropertyName("gl_post_status")] string? GlPostStatus = null,
+    [property: JsonPropertyName("gl_journal_doc_number")] string? GlJournalDocNumber = null,
+    [property: JsonPropertyName("gl_error")] string? GlError = null)
 {
     public string FormattedTotal => $"{CurrencyCode} {TotalMinor / 100.0m:F2}";
     public string FormattedPaid => $"{CurrencyCode} {PaidMinor / 100.0m:F2}";

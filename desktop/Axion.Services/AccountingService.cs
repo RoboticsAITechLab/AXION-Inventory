@@ -183,6 +183,12 @@ public sealed class AccountingService
     public Task<CoreResult<JournalEntryDto>> PostPurchaseInvoiceToGlAsync(string purchaseInvoiceId, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<JournalEntryDto>(new { op = "post_purchase_invoice_to_gl", purchase_invoice_id = purchaseInvoiceId }, ct);
 
+    public Task<CoreResult<AccountingSettingsDto>> GetAccountingSettingsAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<AccountingSettingsDto>(new { op = "get_accounting_settings" }, ct);
+
+    public Task<CoreResult<AccountingSettingsDto>> SaveAccountingSettingsAsync(bool autoPostGl, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<AccountingSettingsDto>(new { op = "save_accounting_settings", auto_post_gl = autoPostGl }, ct);
+
     public Task<CoreResult<CashFlowStatementDto>> GetCashFlowAsync(long? fromMs = null, long? toMs = null, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<CashFlowStatementDto>(new { op = "get_cash_flow_statement", from_ms = fromMs, to_ms = toMs }, ct);
 
@@ -201,3 +207,6 @@ public sealed class AccountingService
     public Task<CoreResult<List<HsnSacSummaryRowDto>>> GetHsnSacOutwardSummaryAsync(long? fromMs = null, long? toMs = null, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<HsnSacSummaryRowDto>>(new { op = "get_hsn_sac_outward_summary", from_ms = fromMs, to_ms = toMs }, ct);
 }
+
+public sealed record AccountingSettingsDto(
+    [property: System.Text.Json.Serialization.JsonPropertyName("auto_post_gl")] bool AutoPostGl);

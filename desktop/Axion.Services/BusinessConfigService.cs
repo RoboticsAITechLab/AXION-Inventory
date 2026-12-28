@@ -83,11 +83,13 @@ public sealed class BusinessConfigService
         long rateBps,
         string? jurisdiction,
         string? hsnSacCode,
+        string? countryCode = null,
         CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<TaxProfileDto>(new
         {
             op = "create_tax_profile",
             region_code = regionCode,
+            country_code = string.IsNullOrWhiteSpace(countryCode) ? null : countryCode.Trim().ToUpperInvariant(),
             name,
             is_inclusive = isInclusive,
             is_exempt = isExempt,
@@ -189,11 +191,13 @@ public sealed class BusinessConfigService
         bool isExempt,
         bool isDefault,
         IReadOnlyList<TaxComponentInputDto> components,
+        string? countryCode = null,
         CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<TaxProfileDto>(new
         {
             op = "create_tax_profile",
             region_code = regionCode,
+            country_code = string.IsNullOrWhiteSpace(countryCode) ? null : countryCode.Trim().ToUpperInvariant(),
             name,
             is_inclusive = isInclusive,
             is_exempt = isExempt,
