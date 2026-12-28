@@ -106,6 +106,7 @@
           <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                        Command="{Binding NavigateCommand}" CommandParameter="Security"
                        ToolTip="Security &amp; Users"
+                       AutomationProperties.AutomationId="Nav_Security"
                        AutomationProperties.Name="Security and Users">
             <StackPanel Orientation="Horizontal">
               <Path Data="{StaticResource IconSecurity}" Style="{StaticResource NavIconStyle}" />
@@ -116,6 +117,7 @@
           <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                        Command="{Binding NavigateCommand}" CommandParameter="DataProtection"
                        ToolTip="Data Protection Center"
+                       AutomationProperties.AutomationId="Nav_DataProtection"
                        AutomationProperties.Name="Data Protection Center">
             <StackPanel Orientation="Horizontal">
               <Path Data="{StaticResource IconDataProtection}" Style="{StaticResource NavIconStyle}" />
@@ -126,6 +128,7 @@
           <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                        Command="{Binding NavigateCommand}" CommandParameter="Settings"
                        ToolTip="Settings"
+                       AutomationProperties.AutomationId="Nav_Settings"
                        AutomationProperties.Name="Settings">
             <StackPanel Orientation="Horizontal">
               <Path Data="{StaticResource IconSettings}" Style="{StaticResource NavIconStyle}" />
@@ -136,6 +139,7 @@
           <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                        Command="{Binding NavigateCommand}" CommandParameter="Help"
                        ToolTip="Help &amp; Support"
+                       AutomationProperties.AutomationId="Nav_Help"
                        AutomationProperties.Name="Help and Support">
             <StackPanel Orientation="Horizontal">
               <Path Data="{StaticResource IconHelp}" Style="{StaticResource NavIconStyle}" />
@@ -153,6 +157,7 @@
             <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav" IsChecked="True"
                          Command="{Binding NavigateCommand}" CommandParameter="Dashboard"
                          ToolTip="Dashboard (Ctrl+1)"
+                         AutomationProperties.AutomationId="Nav_Dashboard"
                          AutomationProperties.Name="Dashboard">
               <StackPanel Orientation="Horizontal">
                 <Path Data="{StaticResource IconDashboard}" Style="{StaticResource NavIconStyle}" />
@@ -163,6 +168,7 @@
             <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                          Command="{Binding NavigateCommand}" CommandParameter="Products"
                          ToolTip="Products (Ctrl+2)"
+                         AutomationProperties.AutomationId="Nav_Products"
                          AutomationProperties.Name="Products">
               <StackPanel Orientation="Horizontal">
                 <Path Data="{StaticResource IconProducts}" Style="{StaticResource NavIconStyle}" />
@@ -173,6 +179,7 @@
             <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                          Command="{Binding NavigateCommand}" CommandParameter="Inventory"
                          ToolTip="Inventory (Ctrl+3)"
+                         AutomationProperties.AutomationId="Nav_Inventory"
                          AutomationProperties.Name="Inventory">
               <StackPanel Orientation="Horizontal">
                 <Path Data="{StaticResource IconInventory}" Style="{StaticResource NavIconStyle}" />
@@ -185,6 +192,7 @@
 
             <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                          Command="{Binding NavigateCommand}" CommandParameter="Warehouses"
+                         AutomationProperties.AutomationId="Nav_Warehouses"
                          AutomationProperties.Name="Warehouses and Stock Verification">
               <Grid>
                 <Grid.ColumnDefinitions>
@@ -198,6 +206,7 @@
             <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                          Command="{Binding NavigateCommand}" CommandParameter="Purchases"
                          ToolTip="Purchases (Ctrl+4)"
+                         AutomationProperties.AutomationId="Nav_Purchases"
                          AutomationProperties.Name="Purchases">
               <StackPanel Orientation="Horizontal">
                 <Path Data="{StaticResource IconPurchases}" Style="{StaticResource NavIconStyle}" />
@@ -208,6 +217,7 @@
             <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                          Command="{Binding NavigateCommand}" CommandParameter="Sales"
                          ToolTip="Sales (Ctrl+5)"
+                         AutomationProperties.AutomationId="Nav_Sales"
                          AutomationProperties.Name="Sales">
               <StackPanel Orientation="Horizontal">
                 <Path Data="{StaticResource IconSales}" Style="{StaticResource NavIconStyle}" />
@@ -218,6 +228,7 @@
             <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                          Command="{Binding NavigateCommand}" CommandParameter="Customers"
                          ToolTip="Customers (Ctrl+6)"
+                         AutomationProperties.AutomationId="Nav_Customers"
                          AutomationProperties.Name="Customers">
               <StackPanel Orientation="Horizontal">
                 <Path Data="{StaticResource IconCustomers}" Style="{StaticResource NavIconStyle}" />
@@ -228,6 +239,7 @@
             <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                          Command="{Binding NavigateCommand}" CommandParameter="Suppliers"
                          ToolTip="Suppliers (Ctrl+7)"
+                         AutomationProperties.AutomationId="Nav_Suppliers"
                          AutomationProperties.Name="Suppliers">
               <StackPanel Orientation="Horizontal">
                 <Path Data="{StaticResource IconSuppliers}" Style="{StaticResource NavIconStyle}" />
@@ -241,6 +253,7 @@
             <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                          Command="{Binding NavigateCommand}" CommandParameter="Accounting"
                          ToolTip="Accounting (Ctrl+8)"
+                         AutomationProperties.AutomationId="Nav_Accounting"
                          AutomationProperties.Name="Accounting">
               <StackPanel Orientation="Horizontal">
                 <Path Data="{StaticResource IconAccounting}" Style="{StaticResource NavIconStyle}" />
@@ -251,6 +264,7 @@
             <RadioButton Style="{StaticResource NavButtonStyle}" GroupName="Nav"
                          Command="{Binding NavigateCommand}" CommandParameter="Reports"
                          ToolTip="Reports (Ctrl+9)"
+                         AutomationProperties.AutomationId="Nav_Reports"
                          AutomationProperties.Name="Reports">
               <StackPanel Orientation="Horizontal">
                 <Path Data="{StaticResource IconReports}" Style="{StaticResource NavIconStyle}" />
