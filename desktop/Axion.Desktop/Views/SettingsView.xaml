@@ -91,7 +91,12 @@
                 </StackPanel>
                 <StackPanel Margin="8,0,0,8">
                   <TextBlock Text="Timezone (IANA)" Style="{StaticResource CaptionTextStyle}" Margin="0,0,0,4" />
-                  <ComboBox ItemsSource="{Binding SupportedTimezones}" SelectedItem="{Binding Timezone}" IsEditable="True" />
+                  <ComboBox AutomationProperties.AutomationId="Settings_TimezoneCombo"
+                            ItemsSource="{Binding SupportedTimezones}"
+                            SelectedItem="{Binding Timezone}"
+                            Text="{Binding Timezone, UpdateSourceTrigger=PropertyChanged}"
+                            IsEditable="True"
+                            ToolTip="IANA timezone identifier (Ex: UTC, America/New_York, Europe/Berlin, Asia/Kolkata)" />
                 </StackPanel>
               </UniformGrid>
               <Button Content="Save Business Profile" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" Command="{Binding SaveBusinessProfileCommand}" />
