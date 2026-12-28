@@ -346,3 +346,29 @@ public sealed record CashFlowStatementDto(
     [property: JsonPropertyName("total_inflow_minor")] long TotalInflowMinor,
     [property: JsonPropertyName("total_outflow_minor")] long TotalOutflowMinor,
     [property: JsonPropertyName("net_cash_movement_minor")] long NetCashMovementMinor);
+
+public sealed record ProductHsnSacDto(
+    [property: JsonPropertyName("product_id")] string ProductId,
+    [property: JsonPropertyName("sku")] string Sku,
+    [property: JsonPropertyName("product_name")] string ProductName,
+    [property: JsonPropertyName("hsn_sac_code")] string? HsnSacCode,
+    [property: JsonPropertyName("description")] string? Description)
+{
+    public string CodeDisplay => string.IsNullOrWhiteSpace(HsnSacCode) ? "UNCLASSIFIED" : HsnSacCode;
+    public string Label => $"{Sku} — {ProductName} ({CodeDisplay})";
+}
+
+public sealed record HsnSacSummaryRowDto(
+    [property: JsonPropertyName("hsn_sac_code")] string HsnSacCode,
+    [property: JsonPropertyName("description")] string? Description,
+    [property: JsonPropertyName("line_count")] long LineCount,
+    [property: JsonPropertyName("total_qty_scaled")] long TotalQtyScaled,
+    [property: JsonPropertyName("taxable_minor")] long TaxableMinor,
+    [property: JsonPropertyName("tax_minor")] long TaxMinor,
+    [property: JsonPropertyName("total_minor")] long TotalMinor)
+{
+    public string QtyDisplay => (TotalQtyScaled / 10_000m).ToString("0.####", CultureInfo.InvariantCulture);
+    public string TaxableDisplay => AccountingFormat.Money(TaxableMinor);
+    public string TaxDisplay => AccountingFormat.Money(TaxMinor);
+    public string TotalDisplay => AccountingFormat.Money(TotalMinor);
+}

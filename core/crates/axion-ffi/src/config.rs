@@ -2,12 +2,16 @@
 //! Extensible Tax Configuration, and Cloud-Readiness Configuration.
 
 use crate::{STATUS_BAD_REQUEST, err_json, map_storage_err, ok_json};
-use axion_domain::EntityId;
+use axion_domain::{ComputedTaxComponent, EntityId, TaxCalculationResult};
 use axion_storage::{
-    BusinessProfileRecord, CloudConfigRecord, Database, RegionalSettingsRecord, TaxComponentInput,
-    TaxComponentRecord, TaxProfileRecord, create_tax_profile, get_business_profile,
-    get_cloud_configuration, get_regional_settings, list_tax_profiles, save_business_profile,
-    save_cloud_configuration, save_regional_settings,
+    BusinessProfileRecord, BusinessTaxIdentifierInput, BusinessTaxIdentifierRecord,
+    CloudConfigRecord, CountryMetadata, CurrencyMetadata, Database, RegionalSettingsRecord,
+    TaxBreakdownLineRecord, TaxComponentInput, TaxComponentRecord, TaxIdTypeMetadata,
+    TaxProfileRecord, calculate_tax_preview, create_tax_profile, delete_business_tax_identifier,
+    find_country, get_business_profile, get_cloud_configuration, get_regional_settings,
+    list_business_tax_identifiers, list_countries, list_currencies,
+    list_tax_breakdown_for_document, list_tax_profiles, save_business_profile,
+    save_business_tax_identifier, save_cloud_configuration, save_regional_settings,
 };
 use serde::{Deserialize, Serialize};
 
@@ -57,6 +61,35 @@ enum ConfigCommand {
         operating_mode: String,
         sync_endpoint_url: Option<String>,
         tenant_id: Option<String>,
+    },
+    ListCountries,
+    ListCurrencies,
+    GetCountryMetadata {
+        country_code: String,
+    },
+    ListBusinessTaxIdentifiers,
+    SaveBusinessTaxIdentifier {
+        id: Option<String>,
+        identifier_type: String,
+        label: String,
+        value: String,
+        jurisdiction: Option<String>,
+        #[serde(default)]
+        is_primary: bool,
+        #[serde(default)]
+        is_required: bool,
+    },
+    DeleteBusinessTaxIdentifier {
+        id: String,
+    },
+    CalculateTaxPreview {
+        tax_profile_id: String,
+        net_amount_minor: i64,
+        currency_code: String,
+    },
+    ListTaxBreakdown {
+        document_type: String,
+        document_id: String,
     },
 }
 
@@ -214,6 +247,221 @@ impl From<CloudConfigRecord> for CloudConfigDto {
     }
 }
 
+#[derive(Serialize)]
+struct TaxIdTypeMetadataDto {
+    code: &'static str,
+    label: &'static str,
+    commonly_required: bool,
+    format_hint: &'static str,
+}
+
+impl From<&TaxIdTypeMetadata> for TaxIdTypeMetadataDto {
+    fn from(m: &TaxIdTypeMetadata) -> Self {
+        Self {
+            code: m.code,
+            label: m.label,
+            commonly_required: m.commonly_required,
+            format_hint: m.format_hint,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct CountryMetadataDto {
+    code: &'static str,
+    name: &'static str,
+    region: &'static str,
+    default_currency: &'static str,
+    default_timezone: &'static str,
+    supported_timezones: &'static [&'static str],
+    date_format: &'static str,
+    time_format: &'static str,
+    decimal_separator: &'static str,
+    thousands_separator: &'static str,
+    measurement_system: &'static str,
+    phone_dial_code: &'static str,
+    address_format: &'static str,
+    subdivision_label: &'static str,
+    postal_code_label: &'static str,
+    tax_regime_code: &'static str,
+    tax_regime_name: &'static str,
+    primary_tax_id_type: &'static str,
+    primary_tax_id_label: &'static str,
+    tax_id_types: Vec<TaxIdTypeMetadataDto>,
+}
+
+impl From<&CountryMetadata> for CountryMetadataDto {
+    fn from(m: &CountryMetadata) -> Self {
+        Self {
+            code: m.code,
+            name: m.name,
+            region: m.region,
+            default_currency: m.default_currency,
+            default_timezone: m.default_timezone,
+            supported_timezones: m.supported_timezones,
+            date_format: m.date_format,
+            time_format: m.time_format,
+            decimal_separator: m.decimal_separator,
+            thousands_separator: m.thousands_separator,
+            measurement_system: m.measurement_system,
+            phone_dial_code: m.phone_dial_code,
+            address_format: m.address_format,
+            subdivision_label: m.subdivision_label,
+            postal_code_label: m.postal_code_label,
+            tax_regime_code: m.tax_regime_code,
+            tax_regime_name: m.tax_regime_name,
+            primary_tax_id_type: m.primary_tax_id_type,
+            primary_tax_id_label: m.primary_tax_id_label,
+            tax_id_types: m
+                .tax_id_types
+                .iter()
+                .map(TaxIdTypeMetadataDto::from)
+                .collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct CurrencyMetadataDto {
+    code: &'static str,
+    name: &'static str,
+    symbol: &'static str,
+    minor_unit_exponent: u8,
+}
+
+impl From<&CurrencyMetadata> for CurrencyMetadataDto {
+    fn from(m: &CurrencyMetadata) -> Self {
+        Self {
+            code: m.code,
+            name: m.name,
+            symbol: m.symbol,
+            minor_unit_exponent: m.minor_unit_exponent,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct BusinessTaxIdentifierDto {
+    id: String,
+    identifier_type: String,
+    label: String,
+    value: String,
+    jurisdiction: Option<String>,
+    is_primary: bool,
+    is_required: bool,
+    created_at: i64,
+    updated_at: i64,
+}
+
+impl From<BusinessTaxIdentifierRecord> for BusinessTaxIdentifierDto {
+    fn from(r: BusinessTaxIdentifierRecord) -> Self {
+        Self {
+            id: r.id,
+            identifier_type: r.identifier_type,
+            label: r.label,
+            value: r.value,
+            jurisdiction: r.jurisdiction,
+            is_primary: r.is_primary,
+            is_required: r.is_required,
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct ComputedTaxComponentDto {
+    code: String,
+    label: String,
+    jurisdiction: Option<String>,
+    rate_bps: i64,
+    taxable_minor: i64,
+    tax_minor: i64,
+}
+
+impl From<ComputedTaxComponent> for ComputedTaxComponentDto {
+    fn from(c: ComputedTaxComponent) -> Self {
+        Self {
+            code: c.code,
+            label: c.label,
+            jurisdiction: c.jurisdiction,
+            rate_bps: c.rate_bps,
+            taxable_minor: c.taxable_minor,
+            tax_minor: c.tax_minor,
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct TaxCalculationResultDto {
+    currency_code: String,
+    is_inclusive: bool,
+    is_exempt: bool,
+    total_rate_bps: i64,
+    taxable_minor: i64,
+    total_tax_minor: i64,
+    total_minor: i64,
+    components: Vec<ComputedTaxComponentDto>,
+}
+
+impl From<TaxCalculationResult> for TaxCalculationResultDto {
+    fn from(r: TaxCalculationResult) -> Self {
+        Self {
+            currency_code: r.currency_code,
+            is_inclusive: r.is_inclusive,
+            is_exempt: r.is_exempt,
+            total_rate_bps: r.total_rate_bps,
+            taxable_minor: r.taxable_minor,
+            total_tax_minor: r.total_tax_minor,
+            total_minor: r.total_minor,
+            components: r
+                .components
+                .into_iter()
+                .map(ComputedTaxComponentDto::from)
+                .collect(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct TaxBreakdownLineDto {
+    id: String,
+    document_type: String,
+    document_id: String,
+    line_id: String,
+    tax_profile_id: Option<String>,
+    component_code: String,
+    component_label: String,
+    jurisdiction: Option<String>,
+    rate_bps: i64,
+    is_inclusive: bool,
+    taxable_minor: i64,
+    tax_minor: i64,
+    currency_code: String,
+    created_at: i64,
+}
+
+impl From<TaxBreakdownLineRecord> for TaxBreakdownLineDto {
+    fn from(r: TaxBreakdownLineRecord) -> Self {
+        Self {
+            id: r.id,
+            document_type: r.document_type,
+            document_id: r.document_id,
+            line_id: r.line_id,
+            tax_profile_id: r.tax_profile_id,
+            component_code: r.component_code,
+            component_label: r.component_label,
+            jurisdiction: r.jurisdiction,
+            rate_bps: r.rate_bps,
+            is_inclusive: r.is_inclusive,
+            taxable_minor: r.taxable_minor,
+            tax_minor: r.tax_minor,
+            currency_code: r.currency_code,
+            created_at: r.created_at,
+        }
+    }
+}
+
 const CONFIG_OPS: &[&str] = &[
     "get_business_profile",
     "save_business_profile",
@@ -223,6 +471,14 @@ const CONFIG_OPS: &[&str] = &[
     "create_tax_profile",
     "get_cloud_configuration",
     "save_cloud_configuration",
+    "list_countries",
+    "list_currencies",
+    "get_country_metadata",
+    "list_business_tax_identifiers",
+    "save_business_tax_identifier",
+    "delete_business_tax_identifier",
+    "calculate_tax_preview",
+    "list_tax_breakdown",
 ];
 
 /// Handles Part 1 international configuration FFI commands.
@@ -366,6 +622,119 @@ pub(crate) fn try_dispatch_config(
         ) {
             Ok(v) => ok_json(CloudConfigDto::from(v)),
             Err(e) => map_storage_err(e),
+        },
+        ConfigCommand::ListCountries => ok_json(
+            list_countries()
+                .iter()
+                .map(CountryMetadataDto::from)
+                .collect::<Vec<_>>(),
+        ),
+        ConfigCommand::ListCurrencies => ok_json(
+            list_currencies()
+                .iter()
+                .map(CurrencyMetadataDto::from)
+                .collect::<Vec<_>>(),
+        ),
+        ConfigCommand::GetCountryMetadata { country_code } => match find_country(&country_code) {
+            Some(c) => ok_json(CountryMetadataDto::from(c)),
+            None => err_json(
+                STATUS_BAD_REQUEST,
+                "NOT_FOUND",
+                format!("Country '{country_code}' is not in the metadata registry."),
+            ),
+        },
+        ConfigCommand::ListBusinessTaxIdentifiers => match list_business_tax_identifiers(db, bid) {
+            Ok(v) => ok_json(
+                v.into_iter()
+                    .map(BusinessTaxIdentifierDto::from)
+                    .collect::<Vec<_>>(),
+            ),
+            Err(e) => map_storage_err(e),
+        },
+        ConfigCommand::SaveBusinessTaxIdentifier {
+            id,
+            identifier_type,
+            label,
+            value,
+            jurisdiction,
+            is_primary,
+            is_required,
+        } => {
+            let parsed_id = match id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                Some(raw) => match EntityId::parse_str(raw) {
+                    Ok(eid) => Some(eid),
+                    Err(e) => {
+                        return Some(err_json(
+                            STATUS_BAD_REQUEST,
+                            "BAD_REQUEST",
+                            format!("Invalid tax identifier id: {e}"),
+                        ));
+                    }
+                },
+                None => None,
+            };
+            match save_business_tax_identifier(
+                db,
+                bid,
+                BusinessTaxIdentifierInput {
+                    id: parsed_id,
+                    identifier_type,
+                    label,
+                    value,
+                    jurisdiction,
+                    is_primary,
+                    is_required,
+                },
+            ) {
+                Ok(v) => ok_json(BusinessTaxIdentifierDto::from(v)),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        ConfigCommand::DeleteBusinessTaxIdentifier { id } => match EntityId::parse_str(&id) {
+            Ok(eid) => match delete_business_tax_identifier(db, bid, eid) {
+                Ok(deleted) => ok_json(deleted),
+                Err(e) => map_storage_err(e),
+            },
+            Err(e) => err_json(
+                STATUS_BAD_REQUEST,
+                "BAD_REQUEST",
+                format!("Invalid tax identifier id: {e}"),
+            ),
+        },
+        ConfigCommand::CalculateTaxPreview {
+            tax_profile_id,
+            net_amount_minor,
+            currency_code,
+        } => match EntityId::parse_str(&tax_profile_id) {
+            Ok(pid) => {
+                match calculate_tax_preview(db, bid, pid, net_amount_minor, &currency_code) {
+                    Ok(calc) => ok_json(TaxCalculationResultDto::from(calc)),
+                    Err(e) => map_storage_err(e),
+                }
+            }
+            Err(e) => err_json(
+                STATUS_BAD_REQUEST,
+                "BAD_REQUEST",
+                format!("Invalid tax_profile_id: {e}"),
+            ),
+        },
+        ConfigCommand::ListTaxBreakdown {
+            document_type,
+            document_id,
+        } => match EntityId::parse_str(&document_id) {
+            Ok(did) => match list_tax_breakdown_for_document(db, bid, &document_type, did) {
+                Ok(rows) => ok_json(
+                    rows.into_iter()
+                        .map(TaxBreakdownLineDto::from)
+                        .collect::<Vec<_>>(),
+                ),
+                Err(e) => map_storage_err(e),
+            },
+            Err(e) => err_json(
+                STATUS_BAD_REQUEST,
+                "BAD_REQUEST",
+                format!("Invalid document_id: {e}"),
+            ),
         },
     };
     Some(res)

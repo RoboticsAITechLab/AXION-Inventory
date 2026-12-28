@@ -185,4 +185,19 @@ public sealed class AccountingService
 
     public Task<CoreResult<CashFlowStatementDto>> GetCashFlowAsync(long? fromMs = null, long? toMs = null, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<CashFlowStatementDto>(new { op = "get_cash_flow_statement", from_ms = fromMs, to_ms = toMs }, ct);
+
+    public Task<CoreResult<string?>> SetProductHsnSacAsync(string productId, string? hsnSacCode, string? description, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<string?>(new
+        {
+            op = "set_product_hsn_sac",
+            product_id = productId,
+            hsn_sac_code = hsnSacCode,
+            description
+        }, ct);
+
+    public Task<CoreResult<List<ProductHsnSacDto>>> ListProductHsnSacAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<ProductHsnSacDto>>(new { op = "list_product_hsn_sac" }, ct);
+
+    public Task<CoreResult<List<HsnSacSummaryRowDto>>> GetHsnSacOutwardSummaryAsync(long? fromMs = null, long? toMs = null, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<HsnSacSummaryRowDto>>(new { op = "get_hsn_sac_outward_summary", from_ms = fromMs, to_ms = toMs }, ct);
 }

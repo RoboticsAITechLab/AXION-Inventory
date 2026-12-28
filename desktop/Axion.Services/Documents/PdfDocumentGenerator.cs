@@ -287,7 +287,7 @@ public static class PdfDocumentGenerator
                         string.IsNullOrWhiteSpace(business.Website) ? null : business.Website
                     }.Where(s => s is not null));
                     if (!string.IsNullOrEmpty(contact)) { b.Item().Text(contact).FontSize(8).FontColor(Colors.Grey.Darken1); }
-                    if (!string.IsNullOrWhiteSpace(business.TaxRegistrationId)) { b.Item().Text($"Tax Reg / GSTIN: {business.TaxRegistrationId}").FontSize(8).SemiBold().FontColor(Colors.Grey.Darken3); }
+                    if (!string.IsNullOrWhiteSpace(business.TaxRegistrationId)) { b.Item().Text($"{ActiveCurrencyContext.PrimaryTaxIdLabel}: {business.TaxRegistrationId}").FontSize(8).SemiBold().FontColor(Colors.Grey.Darken3); }
                 });
 
                 row.ConstantItem(180).AlignRight().Column(d =>

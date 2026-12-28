@@ -202,7 +202,7 @@ public static class DocumentPrintService
         if (!string.IsNullOrWhiteSpace(business.AddressLine)) { bizCell.Blocks.Add(new Paragraph(new Run(business.AddressLine)) { FontSize = 9.5, Foreground = mutedBrush, Margin = new Thickness(0, 2, 0, 0) }); }
         var contact = string.Join("  |  ", new[] { business.Phone, business.Email, business.Website }.Where(s => !string.IsNullOrWhiteSpace(s)));
         if (!string.IsNullOrEmpty(contact)) { bizCell.Blocks.Add(new Paragraph(new Run(contact)) { FontSize = 9, Foreground = mutedBrush, Margin = new Thickness(0, 2, 0, 0) }); }
-        if (!string.IsNullOrWhiteSpace(business.TaxRegistrationId)) { bizCell.Blocks.Add(new Paragraph(new Run($"Tax Reg / GSTIN: {business.TaxRegistrationId}")) { FontSize = 9, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 0) }); }
+        if (!string.IsNullOrWhiteSpace(business.TaxRegistrationId)) { bizCell.Blocks.Add(new Paragraph(new Run($"{ActiveCurrencyContext.PrimaryTaxIdLabel}: {business.TaxRegistrationId}")) { FontSize = 9, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 2, 0, 0) }); }
 
         var metaCell = new TableCell { Padding = new Thickness(0, 0, 0, 8), BorderBrush = accentBrush, BorderThickness = new Thickness(0, 0, 0, 1.5) };
         metaCell.Blocks.Add(new Paragraph(new Run(docTitle)) { FontSize = 15, FontWeight = FontWeights.Bold, Foreground = accentBrush, TextAlignment = TextAlignment.Right, Margin = new Thickness(0) });

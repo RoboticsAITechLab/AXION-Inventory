@@ -14,12 +14,16 @@ pub mod ledger;
 pub mod money;
 pub mod quantity;
 pub mod security;
+pub mod tax_engine;
 
 pub use error::DomainError;
 pub use ids::{EntityId, UtcTimestamp};
 pub use ledger::MovementType;
 pub use money::{Currency, Money, RoundingMode};
 pub use quantity::{QUANTITY_SCALE, Quantity};
+pub use tax_engine::{
+    ComputedTaxComponent, TaxCalculationResult, TaxComponentSpec, calculate_universal_tax,
+};
 
 /// Semantic identifier of the core engine.
 pub const CORE_ENGINE_NAME: &str = "axion-core";

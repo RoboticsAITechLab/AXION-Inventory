@@ -430,14 +430,14 @@
         </ScrollViewer>
       </TabItem>
 
-      <!-- 11. GST Summary & Financial PDF Exports -->
-      <TabItem Header="GST &amp; PDF Reports">
+      <!-- 11. Tax Summary & Financial PDF Exports -->
+      <TabItem Header="Tax &amp; PDF Reports">
         <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
           <StackPanel>
             <Border Style="{StaticResource CardStyle}" Margin="0,0,0,12" Padding="14">
               <WrapPanel VerticalAlignment="Center">
-                <Button Content="Load GST Summary" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RefreshGstCommand}" Margin="0,0,8,4" />
-                <Button Content="GST PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportGstPdfClick" Margin="0,0,6,4" />
+                <Button Content="Load Tax Summary" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RefreshGstCommand}" Margin="0,0,8,4" />
+                <Button Content="Tax PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportGstPdfClick" Margin="0,0,6,4" />
                 <Button Content="Trial Balance PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportTrialBalancePdfClick" Margin="0,0,6,4" />
                 <Button Content="Trial Balance CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportTrialBalanceCsvClick" Margin="0,0,6,4" />
                 <Button Content="P&amp;L PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportPnlPdfClick" Margin="0,0,6,4" />
@@ -458,13 +458,13 @@
               </Border>
               <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="12">
                 <StackPanel>
-                  <TextBlock Text="OUTPUT GST (2100)" Style="{StaticResource KpiLabelStyle}" />
+                  <TextBlock Text="OUTPUT TAX (2100)" Style="{StaticResource KpiLabelStyle}" />
                   <TextBlock Text="{Binding GstSummary.OutputTaxDisplay, FallbackValue=0.00}" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource WarningBrush}" />
                 </StackPanel>
               </Border>
               <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="12">
                 <StackPanel>
-                  <TextBlock Text="INPUT GST CREDIT (1400)" Style="{StaticResource KpiLabelStyle}" />
+                  <TextBlock Text="INPUT TAX CREDIT (1400)" Style="{StaticResource KpiLabelStyle}" />
                   <TextBlock Text="{Binding GstSummary.InputTaxDisplay, FallbackValue=0.00}" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource SuccessBrush}" />
                 </StackPanel>
               </Border>
@@ -477,13 +477,51 @@
             </UniformGrid>
             <Border Style="{StaticResource CardStyle}" Padding="14">
               <StackPanel>
-                <TextBlock Text="{Binding GstSummary.ReconciliationDisplay, FallbackValue=Click Load GST Summary}" FontSize="14" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding GstSummary.ReconciliationDisplay, FallbackValue=Click Load Tax Summary}" FontSize="14" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding GstSummary.BasisNote, FallbackValue=Preparation/reconciliation summary derived from stored invoice tax snapshots and GL accounts 2100/1400.}"
                            Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,6,0,0" />
               </StackPanel>
             </Border>
           </StackPanel>
         </ScrollViewer>
+      </TabItem>
+
+      <!-- 12. Product Tax Classification (HSN / SAC / HS) & Outward Tax Summary -->
+      <TabItem Header="Tax Codes (HSN/HS)">
+        <DockPanel Margin="0,12,0,0">
+          <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10" Padding="14">
+            <WrapPanel VerticalAlignment="Bottom">
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="Product" Style="{StaticResource FieldLabelStyle}" />
+                <ComboBox Width="250" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding ProductHsnList}" SelectedItem="{Binding SelectedHsnProduct}" DisplayMemberPath="Label" />
+              </StackPanel>
+              <StackPanel Margin="0,0,8,4">
+                <TextBlock Text="HSN / SAC Code" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="120" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding HsnCodeText, UpdateSourceTrigger=PropertyChanged}" ToolTip="2–12 alphanumeric characters (e.g. 8471, 998314)" />
+              </StackPanel>
+              <StackPanel Margin="0,0,10,4">
+                <TextBlock Text="Classification Description" Style="{StaticResource FieldLabelStyle}" />
+                <TextBox Width="190" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding HsnDescText, UpdateSourceTrigger=PropertyChanged}" />
+              </StackPanel>
+              <Button Content="Save Code" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding SaveHsnCodeCommand}" Margin="0,0,6,4" VerticalAlignment="Bottom" />
+              <Button Content="Clear" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ClearHsnCodeCommand}" Margin="0,0,12,4" VerticalAlignment="Bottom" />
+              <Button Content="Load / Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshHsnCommand}" Margin="0,0,6,4" VerticalAlignment="Bottom" />
+              <Button Content="Export CSV" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportHsnCsvClick" Margin="0,0,6,4" VerticalAlignment="Bottom" />
+              <Button Content="Export PDF" Style="{StaticResource SecondaryButtonStyle}" Click="OnExportHsnPdfClick" Margin="0,0,0,4" VerticalAlignment="Bottom" />
+            </WrapPanel>
+          </Border>
+          <DataGrid ItemsSource="{Binding HsnSummaryRows}" Style="{StaticResource AxionDataGridStyle}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="HSN / SAC" Binding="{Binding HsnSacCode}" Width="125" />
+              <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="1.6*" />
+              <DataGridTextColumn Header="Lines" Binding="{Binding LineCount}" Width="70" />
+              <DataGridTextColumn Header="Qty" Binding="{Binding QtyDisplay}" Width="85" />
+              <DataGridTextColumn Header="Taxable Value" Binding="{Binding TaxableDisplay}" Width="125" />
+              <DataGridTextColumn Header="Tax" Binding="{Binding TaxDisplay}" Width="115" />
+              <DataGridTextColumn Header="Total" Binding="{Binding TotalDisplay}" Width="125" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
       </TabItem>
     </TabControl>
   </DockPanel>

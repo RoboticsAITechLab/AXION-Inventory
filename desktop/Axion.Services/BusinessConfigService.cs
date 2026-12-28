@@ -122,4 +122,74 @@ public sealed class BusinessConfigService
             sync_endpoint_url = syncEndpointUrl,
             tenant_id = tenantId
         }, ct);
+
+    public Task<CoreResult<List<CountryMetadataDto>>> ListCountriesAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CountryMetadataDto>>(new { op = "list_countries" }, ct);
+
+    public Task<CoreResult<List<CurrencyMetadataDto>>> ListCurrenciesAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<CurrencyMetadataDto>>(new { op = "list_currencies" }, ct);
+
+    public async Task<CoreResult<CountryMetadataDto>> GetCountryMetadataAsync(
+        string countryCode,
+        CancellationToken ct = default)
+    {
+        var res = await _session.ExecuteCommandAsync<CountryMetadataDto>(
+            new { op = "get_country_metadata", country_code = countryCode }, ct);
+        if (res.IsSuccess && res.Data is not null)
+        {
+            ActiveCurrencyContext.ApplyCountryMetadata(res.Data);
+        }
+        return res;
+    }
+
+    public Task<CoreResult<List<BusinessTaxIdentifierDto>>> ListTaxIdentifiersAsync(CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<BusinessTaxIdentifierDto>>(new { op = "list_business_tax_identifiers" }, ct);
+
+    public Task<CoreResult<BusinessTaxIdentifierDto>> SaveTaxIdentifierAsync(
+        string? id,
+        string identifierType,
+        string label,
+        string value,
+        string? jurisdiction,
+        bool isPrimary,
+        bool isRequired,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<BusinessTaxIdentifierDto>(new
+        {
+            op = "save_business_tax_identifier",
+            id,
+            identifier_type = identifierType,
+            label,
+            value,
+            jurisdiction,
+            is_primary = isPrimary,
+            is_required = isRequired
+        }, ct);
+
+    public Task<CoreResult<bool>> DeleteTaxIdentifierAsync(string id, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<bool>(new { op = "delete_business_tax_identifier", id }, ct);
+
+    public Task<CoreResult<TaxCalculationResultDto>> CalculateTaxPreviewAsync(
+        string taxProfileId,
+        long netAmountMinor,
+        string currencyCode,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<TaxCalculationResultDto>(new
+        {
+            op = "calculate_tax_preview",
+            tax_profile_id = taxProfileId,
+            net_amount_minor = netAmountMinor,
+            currency_code = currencyCode
+        }, ct);
+
+    public Task<CoreResult<List<TaxBreakdownLineDto>>> ListTaxBreakdownAsync(
+        string documentType,
+        string documentId,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<List<TaxBreakdownLineDto>>(new
+        {
+            op = "list_tax_breakdown",
+            document_type = documentType,
+            document_id = documentId
+        }, ct);
 }

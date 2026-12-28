@@ -65,11 +65,7 @@ public static class UiSettingsService
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    private static string SettingsPath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "AXION",
-            "ui-settings.json");
+    private static string SettingsPath => AxionPaths.UiSettingsPath;
 
     /// <summary>
     /// Loads saved UI settings, falling back to safe defaults if missing or unreadable.

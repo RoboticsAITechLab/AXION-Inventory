@@ -19,18 +19,50 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly BusinessConfigService _config;
 
     public ObservableCollection<TaxProfileDto> TaxProfiles { get; } = [];
+    public ObservableCollection<CountryMetadataDto> AllCountries { get; } = [];
+    public ObservableCollection<CountryMetadataDto> FilteredCountries { get; } = [];
+    public ObservableCollection<CurrencyMetadataDto> AllCurrencies { get; } = [];
+    public ObservableCollection<CurrencyMetadataDto> FilteredCurrencies { get; } = [];
+    public ObservableCollection<TaxIdTypeMetadataDto> AvailableTaxIdTypes { get; } = [];
+    public ObservableCollection<BusinessTaxIdentifierDto> TaxIdentifiers { get; } = [];
 
-    public string[] SupportedCurrencies { get; } = ["USD", "CAD", "EUR", "GBP", "INR"];
-    public string[] SupportedCountries { get; } = ["US", "CA", "DE", "FR", "GB", "IN"];
-    public string[] SupportedTimezones { get; } =
+    public string[] SupportedCurrencies { get; } = ["USD", "CAD", "EUR", "GBP", "INR", "AUD", "NZD", "SGD", "JPY", "CHF", "MXN", "KWD"];
+    public string[] SupportedCountries { get; } = ["US", "CA", "MX", "GB", "DE", "FR", "IN", "AU", "NZ", "SG", "JP", "CH"];
+    public ObservableCollection<string> SupportedTimezones { get; } =
     [
-        "UTC", "America/New_York", "America/Chicago", "America/Los_Angeles",
-        "America/Toronto", "Europe/London", "Europe/Berlin", "Europe/Paris", "Asia/Kolkata"
+        "UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
+        "America/Toronto", "America/Vancouver", "Europe/London", "Europe/Berlin", "Europe/Paris",
+        "Europe/Zurich", "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo", "Asia/Dubai",
+        "Australia/Sydney", "Pacific/Auckland"
     ];
     public string[] MeasurementSystems { get; } = ["IMPERIAL", "METRIC"];
     public string[] TaxRegions { get; } = ["US", "CA", "EU", "IN", "CUSTOM"];
     public string[] OperatingModes { get; } = ["DESKTOP_ONLY", "CLOUD_READY"];
     public string[] DocumentPageFormats { get; } = ["A4", "Letter"];
+
+    // Searchable selectors & contextual metadata (Phase 2)
+    [ObservableProperty] private string _countrySearchText = "";
+    [ObservableProperty] private CountryMetadataDto? _selectedCountry;
+    [ObservableProperty] private string _currencySearchText = "";
+    [ObservableProperty] private CurrencyMetadataDto? _selectedCurrency;
+    [ObservableProperty] private string _activeTaxRegimeDisplay = "Custom Tax Regime";
+    [ObservableProperty] private string _activeTaxIdLabel = "Tax Registration ID";
+    [ObservableProperty] private string _activeSubdivisionLabel = "State / Province";
+    [ObservableProperty] private string _activePostalLabel = "Postal / ZIP Code";
+    [ObservableProperty] private string _activePhoneDialCode = "";
+    [ObservableProperty] private string _activeAddressFormatHint = "";
+    [ObservableProperty] private string _sampleCurrencyPreview = "$1,234.56";
+    [ObservableProperty] private string _sampleDatePreview = "";
+
+    // Universal Business Tax Identifiers CRUD (Phase 2)
+    [ObservableProperty] private TaxIdTypeMetadataDto? _selectedTaxIdType;
+    [ObservableProperty] private string _newTaxIdType = "TAX_ID";
+    [ObservableProperty] private string _newTaxIdLabel = "";
+    [ObservableProperty] private string _newTaxIdValue = "";
+    [ObservableProperty] private string _newTaxIdJurisdiction = "";
+    [ObservableProperty] private bool _newTaxIdPrimary = true;
+    [ObservableProperty] private bool _newTaxIdRequired;
+    [ObservableProperty] private BusinessTaxIdentifierDto? _selectedTaxIdentifier;
 
     // Document & Print Settings (persisted via UiSettingsService)
     [ObservableProperty] private string _documentPageFormat = "A4";
@@ -133,9 +165,166 @@ public sealed partial class SettingsViewModel : ObservableObject
         _onThemeChanged(value);
     }
 
+    partial void OnCountrySearchTextChanged(string value) => ApplyCountryFilter();
+
+    partial void OnCurrencySearchTextChanged(string value) => ApplyCurrencyFilter();
+
+    partial void OnSelectedCountryChanged(CountryMetadataDto? value)
+    {
+        if (value is null) { return; }
+        ProfileCountryCode = value.Code;
+        ApplyCountryMetadataContext(value);
+        // Merge country timezones into dropdown without removing user's custom entry
+        foreach (var tz in value.SupportedTimezones)
+        {
+            if (!SupportedTimezones.Contains(tz)) { SupportedTimezones.Add(tz); }
+        }
+    }
+
+    partial void OnSelectedCurrencyChanged(CurrencyMetadataDto? value)
+    {
+        if (value is null) { return; }
+        CurrencyCode = value.Code;
+        UpdateFormattingPreviews();
+    }
+
+    partial void OnSelectedTaxIdTypeChanged(TaxIdTypeMetadataDto? value)
+    {
+        if (value is null) { return; }
+        NewTaxIdType = value.Code;
+        NewTaxIdLabel = value.Label;
+        NewTaxIdRequired = value.CommonlyRequired;
+    }
+
+    partial void OnDateFormatChanged(string value) => UpdateFormattingPreviews();
+    partial void OnDecimalSeparatorChanged(string value) => UpdateFormattingPreviews();
+    partial void OnThousandsSeparatorChanged(string value) => UpdateFormattingPreviews();
+
+    private void ApplyCountryFilter()
+    {
+        var q = CountrySearchText.Trim();
+        FilteredCountries.Clear();
+        foreach (var c in AllCountries)
+        {
+            if (string.IsNullOrEmpty(q)
+                || c.Code.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || c.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || c.Region.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                FilteredCountries.Add(c);
+            }
+        }
+    }
+
+    private void ApplyCurrencyFilter()
+    {
+        var q = CurrencySearchText.Trim();
+        FilteredCurrencies.Clear();
+        foreach (var cur in AllCurrencies)
+        {
+            if (string.IsNullOrEmpty(q)
+                || cur.Code.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || cur.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || cur.Symbol.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                FilteredCurrencies.Add(cur);
+            }
+        }
+    }
+
+    private void ApplyCountryMetadataContext(CountryMetadataDto meta)
+    {
+        ActiveTaxRegimeDisplay = $"{meta.TaxRegimeName} ({meta.TaxRegimeCode})";
+        ActiveTaxIdLabel = meta.PrimaryTaxIdLabel;
+        ActiveSubdivisionLabel = meta.SubdivisionLabel;
+        ActivePostalLabel = meta.PostalCodeLabel;
+        ActivePhoneDialCode = meta.PhoneDialCode;
+        ActiveAddressFormatHint = meta.AddressFormat.Replace("\n", " | ");
+
+        AvailableTaxIdTypes.Clear();
+        foreach (var t in meta.TaxIdTypes) { AvailableTaxIdTypes.Add(t); }
+        AvailableTaxIdTypes.Add(new TaxIdTypeMetadataDto
+        {
+            Code = "CUSTOM",
+            Label = "Custom Tax Identifier",
+            CommonlyRequired = false,
+            FormatHint = "Any tax authority ID"
+        });
+        SelectedTaxIdType = AvailableTaxIdTypes.FirstOrDefault();
+    }
+
+    private void UpdateFormattingPreviews()
+    {
+        try
+        {
+            var cur = AllCurrencies.FirstOrDefault(c => string.Equals(c.Code, CurrencyCode, StringComparison.OrdinalIgnoreCase));
+            var exp = cur?.MinorUnitExponent ?? ActiveCurrencyContext.MinorUnitExponent;
+            var sym = cur?.Symbol ?? ActiveCurrencyContext.CurrencySymbol;
+            var nfi = new NumberFormatInfo
+            {
+                NumberDecimalDigits = exp,
+                NumberDecimalSeparator = string.IsNullOrEmpty(DecimalSeparator) ? "." : DecimalSeparator,
+                NumberGroupSeparator = ThousandsSeparator ?? ","
+            };
+            var sampleVal = exp == 0 ? 12345m : (exp == 3 ? 1234.567m : 1234.56m);
+            SampleCurrencyPreview = $"{sym}{sampleVal.ToString("N", nfi)}";
+            SampleDatePreview = DateTime.Now.ToString(string.IsNullOrWhiteSpace(DateFormat) ? "yyyy-MM-dd" : DateFormat, CultureInfo.InvariantCulture);
+        }
+        catch
+        {
+            SampleDatePreview = DateFormat;
+        }
+    }
+
+    [RelayCommand]
+    private void ApplySuggestedCountryDefaults()
+    {
+        if (SelectedCountry is null)
+        {
+            ConfigStatus = "Select a country first to apply suggested defaults.";
+            return;
+        }
+        var m = SelectedCountry;
+        CurrencyCode = m.DefaultCurrency;
+        SelectedCurrency = AllCurrencies.FirstOrDefault(c => string.Equals(c.Code, m.DefaultCurrency, StringComparison.OrdinalIgnoreCase));
+        Timezone = m.DefaultTimezone;
+        DateFormat = m.DateFormat;
+        TimeFormat = m.TimeFormat;
+        DecimalSeparator = m.DecimalSeparator;
+        ThousandsSeparator = m.ThousandsSeparator;
+        MeasurementSystem = m.MeasurementSystem;
+        UpdateFormattingPreviews();
+        ConfigStatus = $"Suggested defaults applied for {m.Name} ({m.DefaultCurrency}, {m.DefaultTimezone}). Click Save to persist. Historical documents are never modified.";
+    }
+
     [RelayCommand]
     private async Task LoadConfigurationAsync()
     {
+        var warnings = new List<string>();
+        var countriesRes = await _config.ListCountriesAsync();
+        if (countriesRes.IsSuccess && countriesRes.Data is { } countries)
+        {
+            AllCountries.Clear();
+            foreach (var country in countries) { AllCountries.Add(country); }
+            ApplyCountryFilter();
+        }
+        else if (!countriesRes.IsSuccess)
+        {
+            warnings.Add($"Countries unavailable: {countriesRes.Error?.Message ?? "core error"}");
+        }
+
+        var currenciesRes = await _config.ListCurrenciesAsync();
+        if (currenciesRes.IsSuccess && currenciesRes.Data is { } currencies)
+        {
+            AllCurrencies.Clear();
+            foreach (var cur in currencies) { AllCurrencies.Add(cur); }
+            ApplyCurrencyFilter();
+        }
+        else if (!currenciesRes.IsSuccess)
+        {
+            warnings.Add($"Currencies unavailable: {currenciesRes.Error?.Message ?? "core error"}");
+        }
+
         var profRes = await _config.GetBusinessProfileAsync();
         if (profRes.IsSuccess && profRes.Data is { } p)
         {
@@ -166,11 +355,26 @@ public sealed partial class SettingsViewModel : ObservableObject
             ProfileCountryCode = r.CountryCode;
         }
 
+        SelectedCountry = AllCountries.FirstOrDefault(c => string.Equals(c.Code, ProfileCountryCode, StringComparison.OrdinalIgnoreCase));
+        if (SelectedCountry is not null)
+        {
+            ApplyCountryMetadataContext(SelectedCountry);
+            ActiveCurrencyContext.ApplyCountryMetadata(SelectedCountry);
+        }
+        SelectedCurrency = AllCurrencies.FirstOrDefault(c => string.Equals(c.Code, CurrencyCode, StringComparison.OrdinalIgnoreCase));
+
         var taxRes = await _config.ListTaxProfilesAsync();
         if (taxRes.IsSuccess && taxRes.Data is { } taxes)
         {
             TaxProfiles.Clear();
             foreach (var t in taxes) { TaxProfiles.Add(t); }
+        }
+
+        var idRes = await _config.ListTaxIdentifiersAsync();
+        if (idRes.IsSuccess && idRes.Data is { } ids)
+        {
+            TaxIdentifiers.Clear();
+            foreach (var item in ids) { TaxIdentifiers.Add(item); }
         }
 
         var cloudRes = await _config.GetCloudConfigAsync();
@@ -181,7 +385,65 @@ public sealed partial class SettingsViewModel : ObservableObject
             TenantId = c.TenantId ?? "";
         }
 
-        ConfigStatus = $"Active currency: {ActiveCurrencyContext.CurrencyCode} ({ActiveCurrencyContext.CurrencySymbol}) | Timezone: {ActiveCurrencyContext.Timezone}";
+        UpdateFormattingPreviews();
+        var summary = $"Country: {ProfileCountryCode} | Currency: {ActiveCurrencyContext.CurrencyCode} ({ActiveCurrencyContext.CurrencySymbol}) | Tax Regime: {ActiveTaxRegimeDisplay} | Timezone: {ActiveCurrencyContext.Timezone}";
+        ConfigStatus = warnings.Count > 0 ? $"{summary} — WARNING: {string.Join("; ", warnings)}" : summary;
+    }
+
+    [RelayCommand]
+    private async Task SaveTaxIdentifierAsync()
+    {
+        if (string.IsNullOrWhiteSpace(NewTaxIdValue))
+        {
+            ConfigStatus = "Enter a tax identifier value.";
+            return;
+        }
+        var label = string.IsNullOrWhiteSpace(NewTaxIdLabel) ? NewTaxIdType : NewTaxIdLabel.Trim();
+        var res = await _config.SaveTaxIdentifierAsync(
+            null,
+            NewTaxIdType.Trim(),
+            label,
+            NewTaxIdValue.Trim(),
+            NullIfEmpty(NewTaxIdJurisdiction),
+            NewTaxIdPrimary,
+            NewTaxIdRequired);
+        if (!res.IsSuccess)
+        {
+            ConfigStatus = res.Error?.Message ?? "Failed to save tax identifier.";
+            return;
+        }
+        NewTaxIdValue = "";
+        NewTaxIdJurisdiction = "";
+        ConfigStatus = $"Saved tax identifier '{res.Data?.Label}'.";
+        var idRes = await _config.ListTaxIdentifiersAsync();
+        if (idRes.IsSuccess && idRes.Data is { } ids)
+        {
+            TaxIdentifiers.Clear();
+            foreach (var item in ids) { TaxIdentifiers.Add(item); }
+        }
+        if (NewTaxIdPrimary)
+        {
+            TaxRegistrationId = res.Data?.Value ?? TaxRegistrationId;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteTaxIdentifierAsync()
+    {
+        if (SelectedTaxIdentifier is null)
+        {
+            ConfigStatus = "Select a tax identifier row to remove.";
+            return;
+        }
+        var res = await _config.DeleteTaxIdentifierAsync(SelectedTaxIdentifier.Id);
+        if (!res.IsSuccess)
+        {
+            ConfigStatus = res.Error?.Message ?? "Failed to remove tax identifier.";
+            return;
+        }
+        ConfigStatus = $"Removed tax identifier '{SelectedTaxIdentifier.Label}'.";
+        TaxIdentifiers.Remove(SelectedTaxIdentifier);
+        SelectedTaxIdentifier = null;
     }
 
     [RelayCommand]

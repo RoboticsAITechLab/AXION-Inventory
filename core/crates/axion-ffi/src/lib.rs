@@ -12,6 +12,7 @@ mod accounting_integration;
 mod config;
 mod customer_crm;
 mod dataprotection;
+mod hsn_sac;
 mod operations;
 mod security;
 mod supplier_payments;
@@ -1522,6 +1523,10 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
         state.business.id,
         req_json,
     ) {
+        return result;
+    }
+    if let Some(result) = hsn_sac::try_dispatch_hsn_sac(&mut state.db, state.business.id, req_json)
+    {
         return result;
     }
     if let Some(result) = accounting_integration::try_dispatch_accounting_integration(

@@ -13,11 +13,13 @@ pub mod commerce;
 pub mod commerce_returns;
 pub mod config;
 pub mod connection;
+pub mod country_registry;
 pub mod customer_crm;
 pub mod customer_pricing;
 pub mod dataprotection;
 pub mod error;
 pub mod fifo_reports;
+pub mod hsn_sac;
 pub mod inventory;
 pub mod ledger;
 pub mod migrations;
@@ -27,6 +29,7 @@ pub mod sales_analytics;
 pub mod security;
 pub mod supplier_payments;
 pub mod supplier_profile;
+pub mod tax_engine;
 
 pub use accounting::{
     AccountRecord, AccountingPeriodRecord, AgingInvoiceRow, AgingReport, BalanceSheetReport,
@@ -83,6 +86,12 @@ pub use config::{
     save_business_profile, save_cloud_configuration, save_regional_settings,
 };
 pub use connection::{Database, DatabaseConfig, SynchronousMode};
+pub use country_registry::{
+    BusinessTaxIdentifierInput, BusinessTaxIdentifierRecord, COUNTRIES, CURRENCIES,
+    CountryMetadata, CurrencyMetadata, TaxIdTypeMetadata, delete_business_tax_identifier,
+    find_country, list_business_tax_identifiers, list_countries, list_currencies,
+    resolve_currency_metadata, save_business_tax_identifier,
+};
 pub use customer_crm::{
     CrmActivityRecord, CustomerDashboardSummary, CustomerGroupRecord, CustomerProfileRecord,
     CustomerReceivableRow, CustomerTransactionRow, UpdateCustomerProfileInput, archive_customer,
@@ -107,6 +116,10 @@ pub use error::StorageError;
 pub use fifo_reports::{
     FifoLayerConsumptionReportRow, FifoLayerReturnReportRow, FifoLayerTransferReportRow,
     get_fifo_layer_consumptions, get_fifo_layer_returns, get_fifo_layer_transfers,
+};
+pub use hsn_sac::{
+    HsnSacSummaryRow, ProductHsnSacRecord, get_hsn_sac_outward_summary, list_product_hsn_sac,
+    set_product_hsn_sac,
 };
 pub use inventory::{
     InventoryItemRecord, InventoryMovementInput, InventoryOverview, InventoryPage, InventoryQuery,
@@ -162,4 +175,8 @@ pub use supplier_profile::{
     SupplierProductInput, SupplierProductRecord, SupplierProfile, SupplierProfileInput,
     create_supplier_product, create_supplier_profile, delete_supplier_product,
     get_supplier_profile, list_supplier_products, update_supplier_product, update_supplier_profile,
+};
+pub use tax_engine::{
+    TaxBreakdownLineRecord, calculate_tax_preview, list_tax_breakdown_for_document,
+    snapshot_tax_breakdown_for_line,
 };

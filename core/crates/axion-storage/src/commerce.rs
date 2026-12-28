@@ -1889,13 +1889,23 @@ pub fn create_purchase_return(
             }
         }
 
-        let (grn_id_b, supplier_id_b, product_id_b, accepted, returned): (Vec<u8>, Vec<u8>, Vec<u8>, i64, i64) = tx.query_row(
-            "SELECT g.id, g.supplier_id, gi.product_id, gi.accepted_scaled, gi.returned_scaled
+        let (grn_id_b, supplier_id_b, product_id_b, accepted, returned, currency_code): (
+            Vec<u8>,
+            Vec<u8>,
+            Vec<u8>,
+            i64,
+            i64,
+            String,
+        ) = tx.query_row(
+            "SELECT g.id, g.supplier_id, gi.product_id, gi.accepted_scaled, gi.returned_scaled,
+                    COALESCE(po.currency_code, b.default_currency)
              FROM goods_receipt_items gi
              INNER JOIN goods_receipts g ON g.id = gi.grn_id
+             LEFT JOIN purchase_orders po ON po.id = g.po_id
+             INNER JOIN businesses b ON b.id = g.business_id
              WHERE gi.id = ?1 AND g.business_id = ?2",
             params![grn_item_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
         )?;
         let eligible = accepted.saturating_sub(returned);
         if quantity_scaled > eligible {
@@ -1916,13 +1926,14 @@ pub fn create_purchase_return(
 
         tx.execute(
             "INSERT INTO purchase_returns (id, business_id, grn_id, supplier_id, doc_number, currency_code, credit_total_minor, reason, idempotency_key, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, 'INR', ?6, ?7, ?8, ?9)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 ret_id.as_bytes().as_slice(),
                 business_id.as_bytes().as_slice(),
                 grn_id.as_bytes().as_slice(),
                 supplier_id_b.as_slice(),
                 doc_no,
+                currency_code,
                 line_total,
                 reason.trim(),
                 idempotency_key,
