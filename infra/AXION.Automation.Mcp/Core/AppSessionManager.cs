@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Axion.Automation.Mcp.Adapters;
 using FlaUI.Core;
 using FlaUI.Core.AutomationElements;
 using FlaUI.UIA3;
@@ -14,6 +16,47 @@ public sealed class AppSessionManager : IDisposable
     private readonly object _lock = new();
     private FlaUI.Core.Application? _app;
     private UIA3Automation? _automation;
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
+
+    private const int SM_CXSCREEN = 0;
+    private const int SM_CYSCREEN = 1;
+
+    private static void EnsureWindowOnPrimaryScreen(Window? win)
+    {
+        if (win is null) { return; }
+        try
+        {
+            var hwnd = win.Properties.NativeWindowHandle.ValueOrDefault;
+            if (hwnd == IntPtr.Zero) { return; }
+
+            var win32 = new Win32Adapter();
+            var screenW = GetSystemMetrics(SM_CXSCREEN);
+            var screenH = GetSystemMetrics(SM_CYSCREEN);
+            var rect = win.BoundingRectangle;
+
+            bool isOffScreen = rect.Left < 0 || rect.Top < 0 ||
+                               (screenW > 0 && rect.Left >= screenW - 100) ||
+                               (screenH > 0 && rect.Top >= screenH - 100);
+
+            if (isOffScreen && screenW > 400 && screenH > 300)
+            {
+                var targetW = Math.Clamp(rect.Width > 0 ? rect.Width : 1280, 900, screenW - 40);
+                var targetH = Math.Clamp(rect.Height > 0 ? rect.Height : 760, 640, screenH - 60);
+                win32.RestoreAndActivate(hwnd);
+                win32.ResizeAndMove(hwnd, 20, 20, targetW, targetH);
+            }
+            else
+            {
+                win32.RestoreAndActivate(hwnd);
+            }
+        }
+        catch
+        {
+            // Best-effort initial placement; never fail launch.
+        }
+    }
 
     public string? ActiveExecutablePath { get; private set; }
     public string? IsolatedDataDir { get; private set; }
@@ -98,6 +141,7 @@ public sealed class AppSessionManager : IDisposable
             IsolatedDataDir = dataDir;
 
             var win = GetMainWindowInternal(TimeSpan.FromMilliseconds(waitTimeoutMs));
+            EnsureWindowOnPrimaryScreen(win);
             return (_app.ProcessId, exe, dataDir, win?.Title ?? "");
         }
     }

@@ -116,7 +116,18 @@ public sealed class TaxProfileDto
         ? "Exempt (0%)"
         : string.Join(" + ", Components.Select(c => $"{c.Code} {c.RateBps / 100.0m:0.##}%"));
     public string PricingModeDisplay => IsInclusive ? "Inclusive" : "Exclusive";
+    public long TotalRateBps => IsExempt ? 0 : Components.Sum(c => c.RateBps);
+    public string DisplayText => string.IsNullOrEmpty(Id)
+        ? "Manual / Flat Tax %"
+        : $"{Name} — {SummaryDisplay} ({PricingModeDisplay})";
 }
+
+public sealed record TaxComponentInputDto(
+    string Code,
+    string Label,
+    long RateBps,
+    string? Jurisdiction = null,
+    string? HsnSacCode = null);
 
 public sealed class CloudConfigDto
 {

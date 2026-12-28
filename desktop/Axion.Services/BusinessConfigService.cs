@@ -182,6 +182,34 @@ public sealed class BusinessConfigService
             currency_code = currencyCode
         }, ct);
 
+    public Task<CoreResult<TaxProfileDto>> CreateMultiComponentTaxProfileAsync(
+        string regionCode,
+        string name,
+        bool isInclusive,
+        bool isExempt,
+        bool isDefault,
+        IReadOnlyList<TaxComponentInputDto> components,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<TaxProfileDto>(new
+        {
+            op = "create_tax_profile",
+            region_code = regionCode,
+            name,
+            is_inclusive = isInclusive,
+            is_exempt = isExempt,
+            is_default = isDefault,
+            components = isExempt
+                ? Array.Empty<object>()
+                : components.Select(c => (object)new
+                {
+                    code = c.Code,
+                    label = c.Label,
+                    rate_bps = c.RateBps,
+                    jurisdiction = c.Jurisdiction,
+                    hsn_sac_code = c.HsnSacCode
+                }).ToArray()
+        }, ct);
+
     public Task<CoreResult<List<TaxBreakdownLineDto>>> ListTaxBreakdownAsync(
         string documentType,
         string documentId,
@@ -191,5 +219,24 @@ public sealed class BusinessConfigService
             op = "list_tax_breakdown",
             document_type = documentType,
             document_id = documentId
+        }, ct);
+
+    public Task<CoreResult<TaxCalculationResultDto>> SnapshotTaxBreakdownAsync(
+        string documentType,
+        string documentId,
+        string lineId,
+        string taxProfileId,
+        long netAmountMinor,
+        string currencyCode,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<TaxCalculationResultDto>(new
+        {
+            op = "snapshot_tax_breakdown",
+            document_type = documentType,
+            document_id = documentId,
+            line_id = lineId,
+            tax_profile_id = taxProfileId,
+            net_amount_minor = netAmountMinor,
+            currency_code = currencyCode
         }, ct);
 }
