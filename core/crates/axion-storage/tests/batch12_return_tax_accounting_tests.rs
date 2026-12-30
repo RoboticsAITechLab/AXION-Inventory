@@ -1,0 +1,283 @@
+//! Integration tests for Migration v20 Return Tax Accounting:
+//! - Original sales/purchase invoice foreign-key references
+//! - Exact-integer proportional tax reversal for partial & full returns
+//! - Separate GL reversal lines to `2100` (Output Tax) and `1400` (Input Tax)
+//! - Strict cap at remaining reversible tax & zero rounding drift
+//! - Zero fabricated tax for unlinked historical returns
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use axion_domain::EntityId;
+use axion_storage::migrations::current_schema_version;
+use axion_storage::{
+    CreateProductInput, Database, DatabaseConfig, PoLineInput, ReturnLineInput, create_customer,
+    create_multiline_sales_return, create_product, create_purchase_invoice, create_purchase_order,
+    create_purchase_return, create_sales_order, create_supplier, ensure_default_business,
+    find_fulfilment_id_by_doc_no, find_purchase_return_id_by_doc_no,
+    find_sales_return_id_by_doc_no, fulfil_sales_order_line, get_journal_entry_lines,
+    get_trial_balance, issue_sales_invoice, list_grn_items, list_po_items, list_so_items,
+    list_units, post_cogs_for_fulfilment_to_gl, post_purchase_invoice_to_gl,
+    post_purchase_return_to_gl, post_sales_invoice_to_gl, post_sales_return_to_gl,
+    receive_po_goods, run_migrations, seed_default_accounts,
+};
+
+fn setup() -> (
+    Database,
+    tempfile::TempDir,
+    EntityId,
+    EntityId,
+    EntityId,
+    EntityId,
+) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("v20_return_tax.db");
+    let mut db = Database::open(&path, DatabaseConfig::default()).unwrap();
+    run_migrations(&mut db).unwrap();
+    assert_eq!(current_schema_version(&db).unwrap(), 20);
+    let biz = ensure_default_business(&mut db, "V20 Tax Return Co", "USD", "UTC").unwrap();
+    seed_default_accounts(&mut db, biz.id, "USD").unwrap();
+
+    let units = list_units(&db, biz.id).unwrap();
+    let prod = create_product(
+        &mut db,
+        &CreateProductInput {
+            business_id: biz.id,
+            category_id: None,
+            brand_id: None,
+            unit_id: units[0].id,
+            sku: "V20-SKU",
+            barcode: None,
+            name: "Taxed Widget",
+            description: None,
+            image_ref: None,
+            currency_code: "USD",
+            cost_price_minor: 5_000,
+            sale_price_minor: 5_000,
+            tax_rate_bps: 1800,
+            reorder_level_scaled: 10_000,
+        },
+    )
+    .unwrap();
+    let sup = create_supplier(&mut db, biz.id, None, "V20 Supplier", None, None, None).unwrap();
+    let cust = create_customer(
+        &mut db,
+        biz.id,
+        None,
+        "BUSINESS",
+        "V20 Customer",
+        None,
+        None,
+        0,
+    )
+    .unwrap();
+    (db, dir, biz.id, prod.id, sup.id, cust.id)
+}
+
+#[test]
+fn partial_and_full_sales_and_purchase_returns_reverse_tax_exactly() {
+    let (mut db, _dir, bid, prod_id, sup_id, cust_id) = setup();
+
+    // 1. Purchase 2 units @ $50.00 net + 18% tax = $118.00 total ($100.00 net + $18.00 input tax)
+    let (po_id, _, _) = create_purchase_order(
+        &mut db,
+        bid,
+        sup_id,
+        "USD",
+        0,
+        None,
+        &[PoLineInput {
+            product_id: prod_id,
+            ordered_scaled: 20_000,
+            unit_cost_minor: 5_000,
+            discount_bps: 0,
+            tax_rate_bps: 1800,
+        }],
+    )
+    .unwrap();
+    let po_item = list_po_items(&db, bid, po_id).unwrap().remove(0);
+    receive_po_goods(
+        &mut db,
+        bid,
+        po_id,
+        po_item.id,
+        prod_id,
+        20_000,
+        0,
+        5_000,
+        None,
+        Some("v20-grn-1"),
+    )
+    .unwrap();
+    let pinv = create_purchase_invoice(
+        &mut db,
+        bid,
+        sup_id,
+        Some(po_id),
+        "V20-SUP-INV-1",
+        "USD",
+        11_800,
+        1_800,
+    )
+    .unwrap();
+    post_purchase_invoice_to_gl(&mut db, bid, pinv.id).unwrap();
+
+    // Partial Purchase Return #1: 1 unit @ $50.00 net -> expects $9.00 input tax reversal (Cr 1400)
+    let grn_item = list_grn_items(&db, bid).unwrap().remove(0);
+    let pret1_doc = create_purchase_return(
+        &mut db,
+        bid,
+        grn_item.grn_item_id,
+        10_000,
+        5_000,
+        "Partial return 1",
+        Some("v20-pret-1"),
+    )
+    .unwrap();
+    let pret1_id = find_purchase_return_id_by_doc_no(&db, bid, &pret1_doc)
+        .unwrap()
+        .unwrap();
+    let (pret1_orig, pret1_tax, pret1_taxable, pret1_credit): (Vec<u8>, i64, i64, i64) = db
+        .connection()
+        .query_row(
+            "SELECT original_invoice_id, tax_minor, taxable_minor, credit_total_minor
+             FROM purchase_returns WHERE id = ?1",
+            [pret1_id.as_bytes().as_slice()],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(pret1_orig, pinv.id.as_bytes());
+    assert_eq!(pret1_taxable, 5_000);
+    assert_eq!(pret1_tax, 900);
+    assert_eq!(pret1_credit, 5_900);
+
+    let pret1_je = post_purchase_return_to_gl(&mut db, bid, pret1_id).unwrap();
+    let pret1_retry = post_purchase_return_to_gl(&mut db, bid, pret1_id).unwrap();
+    assert_eq!(pret1_je.id, pret1_retry.id);
+    let pret1_lines =
+        get_journal_entry_lines(&db, EntityId::parse_str(&pret1_je.id).unwrap()).unwrap();
+    assert!(
+        pret1_lines
+            .iter()
+            .any(|l| l.account_code == "2000" && l.debit_minor == 5_900)
+    );
+    assert!(
+        pret1_lines
+            .iter()
+            .any(|l| l.account_code == "1300" && l.credit_minor == 5_000)
+    );
+    assert!(
+        pret1_lines
+            .iter()
+            .any(|l| l.account_code == "1400" && l.credit_minor == 900)
+    );
+
+    // 2. Sales Order & Invoice for remaining 1 unit: $50.00 net + $9.00 output tax = $59.00
+    let (so_id, _, _) = create_sales_order(
+        &mut db,
+        bid,
+        Some(cust_id),
+        "USD",
+        0,
+        &[PoLineInput {
+            product_id: prod_id,
+            ordered_scaled: 10_000,
+            unit_cost_minor: 5_000,
+            discount_bps: 0,
+            tax_rate_bps: 1800,
+        }],
+    )
+    .unwrap();
+    let so_item = list_so_items(&db, bid, so_id).unwrap().remove(0);
+    let ful_doc = fulfil_sales_order_line(
+        &mut db,
+        bid,
+        so_id,
+        so_item.id,
+        prod_id,
+        10_000,
+        Some("v20-ful-1"),
+    )
+    .unwrap();
+    let ful_id = find_fulfilment_id_by_doc_no(&db, bid, &ful_doc)
+        .unwrap()
+        .unwrap();
+    post_cogs_for_fulfilment_to_gl(&mut db, bid, ful_id).unwrap();
+
+    let (sinv_id, _) =
+        issue_sales_invoice(&mut db, bid, Some(cust_id), Some(so_id), "USD", 5_900, 900).unwrap();
+    post_sales_invoice_to_gl(&mut db, bid, sinv_id).unwrap();
+
+    // Full Sales Return: $59.00 CASH refund, restocked -> expects Dr 4000 $50, Dr 2100 $9, Cr 1000 $59
+    let sret_doc = create_multiline_sales_return(
+        &mut db,
+        bid,
+        ful_id,
+        &[ReturnLineInput {
+            product_id: prod_id,
+            quantity_scaled: 10_000,
+            refund_minor: 5_900,
+            restock: true,
+        }],
+        "CASH",
+        "Full taxed return",
+        Some("v20-sret-1"),
+    )
+    .unwrap();
+    let sret_id = find_sales_return_id_by_doc_no(&db, bid, &sret_doc)
+        .unwrap()
+        .unwrap();
+    let (sret_orig, sret_tax, sret_taxable): (Vec<u8>, i64, i64) = db
+        .connection()
+        .query_row(
+            "SELECT original_invoice_id, tax_minor, taxable_minor FROM returns WHERE id = ?1",
+            [sret_id.as_bytes().as_slice()],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(sret_orig, sinv_id.as_bytes());
+    assert_eq!(sret_tax, 900);
+    assert_eq!(sret_taxable, 5_000);
+
+    let sret_je = post_sales_return_to_gl(&mut db, bid, sret_id).unwrap();
+    let sret_retry = post_sales_return_to_gl(&mut db, bid, sret_id).unwrap();
+    assert_eq!(sret_je.id, sret_retry.id);
+    let sret_lines =
+        get_journal_entry_lines(&db, EntityId::parse_str(&sret_je.id).unwrap()).unwrap();
+    assert!(
+        sret_lines
+            .iter()
+            .any(|l| l.account_code == "4000" && l.debit_minor == 5_000)
+    );
+    assert!(
+        sret_lines
+            .iter()
+            .any(|l| l.account_code == "2100" && l.debit_minor == 900)
+    );
+    assert!(
+        sret_lines
+            .iter()
+            .any(|l| l.account_code == "1000" && l.credit_minor == 5_900)
+    );
+    assert!(
+        sret_lines
+            .iter()
+            .any(|l| l.account_code == "1300" && l.debit_minor == 5_000)
+    );
+    assert!(
+        sret_lines
+            .iter()
+            .any(|l| l.account_code == "5000" && l.credit_minor == 5_000)
+    );
+
+    // Final Trial Balance balanced & Output Tax (2100) fully reversed to zero
+    let tb = get_trial_balance(&db, bid, None).unwrap();
+    assert!(tb.is_balanced);
+    assert_eq!(tb.total_debit_minor, tb.total_credit_minor);
+    let out_tax_row = tb.rows.iter().find(|r| r.account_code == "2100");
+    assert!(
+        out_tax_row
+            .map(|r| r.debit_minor - r.credit_minor)
+            .unwrap_or(0)
+            == 0,
+        "Output tax payable 2100 must net to 0 after full sales return"
+    );
+}

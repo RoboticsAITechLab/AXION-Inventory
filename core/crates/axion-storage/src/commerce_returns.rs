@@ -474,9 +474,56 @@ pub fn create_multiline_sales_return(
             now,
         )?;
 
+        // Resolve linked sales invoice (via sales_fulfilments.so_id) for exact proportional tax reversal.
+        let linked_inv: Option<(Vec<u8>, i64, i64)> = tx
+            .query_row(
+                "SELECT si.id, si.total_minor, si.tax_minor
+                 FROM sales_fulfilments sf
+                 INNER JOIN sales_invoices si ON si.so_id = sf.so_id AND si.business_id = sf.business_id
+                 WHERE sf.id = ?1 AND sf.business_id = ?2 AND si.status NOT IN ('CANCELLED', 'VOID')
+                 ORDER BY si.created_at DESC, si.rowid DESC
+                 LIMIT 1",
+                params![
+                    fulfilment_id.as_bytes().as_slice(),
+                    business_id.as_bytes().as_slice()
+                ],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .optional()?;
+
+        let (original_invoice_id_b, tax_minor, taxable_minor): (Option<Vec<u8>>, i64, i64) =
+            if let Some((inv_b, inv_total, inv_tax)) = linked_inv {
+                if inv_tax > 0 && inv_total > 0 && total_refund_minor > 0 {
+                    let (already_refunded, already_tax): (i64, i64) = tx.query_row(
+                        "SELECT COALESCE(SUM(total_return_minor), 0), COALESCE(SUM(tax_minor), 0)
+                         FROM returns
+                         WHERE business_id = ?1 AND original_invoice_id = ?2",
+                        params![business_id.as_bytes().as_slice(), inv_b.as_slice()],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )?;
+                    let rem_tax = inv_tax.saturating_sub(already_tax).max(0);
+                    let rem_total = inv_total.saturating_sub(already_refunded).max(0);
+                    let rev_tax = if total_refund_minor >= rem_total && rem_total > 0 {
+                        rem_tax
+                    } else {
+                        let num = i128::from(total_refund_minor) * i128::from(inv_tax)
+                            + i128::from(inv_total) / 2;
+                        i64::try_from(num / i128::from(inv_total))
+                            .unwrap_or(0)
+                            .clamp(0, rem_tax)
+                            .min(total_refund_minor)
+                    };
+                    (Some(inv_b), rev_tax, total_refund_minor.saturating_sub(rev_tax))
+                } else {
+                    (Some(inv_b), 0, total_refund_minor)
+                }
+            } else {
+                (None, 0, total_refund_minor)
+            };
+
         tx.execute(
-            "INSERT INTO returns (id, business_id, sale_id, document_number, reason, currency_code, total_return_minor, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT INTO returns (id, business_id, sale_id, document_number, reason, currency_code, total_return_minor, original_invoice_id, tax_minor, taxable_minor, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 ret_id.as_bytes().as_slice(),
                 business_id.as_bytes().as_slice(),
@@ -485,9 +532,64 @@ pub fn create_multiline_sales_return(
                 reason.trim(),
                 biz_currency,
                 total_refund_minor,
+                original_invoice_id_b.as_deref(),
+                tax_minor,
+                taxable_minor,
                 now
             ],
         )?;
+
+        if let Some(ref inv_b) = original_invoice_id_b
+            && tax_minor > 0
+        {
+            let mut comp_stmt = tx.prepare(
+                "SELECT component_code, component_label, rate_bps, tax_minor
+                 FROM tax_breakdown_lines
+                 WHERE business_id = ?1 AND document_type = 'SALES_INVOICE' AND document_id = ?2
+                 ORDER BY rowid ASC",
+            )?;
+            let comps: Vec<(String, String, i64, i64)> = comp_stmt
+                .query_map(
+                    params![business_id.as_bytes().as_slice(), inv_b.as_slice()],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )?
+                .collect::<Result<Vec<_>, _>>()?;
+            let comp_sum: i64 = comps.iter().map(|c| c.3.max(0)).sum();
+            if comp_sum > 0 {
+                let mut allocated = 0i64;
+                for (i, (code, label, rate_bps, c_tax)) in comps.iter().enumerate() {
+                    let share = if i + 1 == comps.len() {
+                        tax_minor.saturating_sub(allocated).max(0)
+                    } else {
+                        let num = i128::from(tax_minor) * i128::from((*c_tax).max(0))
+                            + i128::from(comp_sum) / 2;
+                        i64::try_from(num / i128::from(comp_sum))
+                            .unwrap_or(0)
+                            .min(tax_minor.saturating_sub(allocated).max(0))
+                    };
+                    allocated = allocated.saturating_add(share);
+                    tx.execute(
+                        "INSERT INTO return_tax_snapshot_lines (
+                            id, business_id, return_type, return_id, original_invoice_id,
+                            component_code, component_label, rate_bps, reversed_tax_minor,
+                            currency_code, created_at
+                         ) VALUES (?1, ?2, 'SALES_RETURN', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                        params![
+                            EntityId::new_v7().as_bytes().as_slice(),
+                            business_id.as_bytes().as_slice(),
+                            ret_id.as_bytes().as_slice(),
+                            inv_b.as_slice(),
+                            code,
+                            label,
+                            rate_bps,
+                            share,
+                            biz_currency,
+                            now,
+                        ],
+                    )?;
+                }
+            }
+        }
 
         let mut first_layer_idem = clean_idem;
         for l in lines {

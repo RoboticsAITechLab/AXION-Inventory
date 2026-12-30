@@ -113,6 +113,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "country_identity_and_auto_gl",
         sql: include_str!("../migrations/0019_country_identity_and_auto_gl.sql"),
     },
+    Migration {
+        version: 20,
+        name: "return_tax_accounting",
+        sql: include_str!("../migrations/0020_return_tax_accounting.sql"),
+    },
 ];
 
 /// Metadata describing an applied migration row.

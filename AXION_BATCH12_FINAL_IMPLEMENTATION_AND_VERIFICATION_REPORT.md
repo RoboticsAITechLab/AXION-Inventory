@@ -4,7 +4,7 @@
 **Implementation Commit:** `cbb5d79`  
 **Main Baseline:** `2de4845` (untouched)  
 **Frozen Barcode Branch:** `feat/barcode-scanner-engine @ 8523509` (untouched)  
-**Schema Version:** `v19` (`0001`–`0019`, no schema changes required)  
+**Schema Version:** `v20` (`0001`–`0020`, additive migration `0020_return_tax_accounting.sql`)  
 **Production DB:** `C:\Users\Matrics\AppData\Local\AXION\data\axion.db` (`1,306,624` bytes, `2026-12-28 14:12:03 UTC` — **UNTOUCHED**)  
 **Automation Engine:** AXION Automation MCP `Release-v4` (`infra\AXION.Automation.Mcp\bin\Release-v4\AXION.Automation.Mcp.exe`)
 
@@ -96,7 +96,7 @@ All verified Trial Balances balance to exact integer minor units (`Total Debits 
 
 | Suite | Result |
 | --- | --- |
-| `.\scripts\validate-rust.ps1` (`cargo fmt`, `cargo clippy -D warnings`, `cargo build`, `cargo test`) | **PASS** (0 warnings; includes `batch12_returns_cogs_gl_tests`) |
+| `.\scripts\validate-rust.ps1` (`cargo fmt`, `cargo clippy -D warnings`, `cargo build`, `cargo test`) | **PASS** (0 warnings; includes `batch12_return_tax_accounting_tests`, `batch12_returns_cogs_gl_tests`, `database_tests` v20) |
 | `cargo build --release -p axion-ffi` | **PASS** |
 | `dotnet build desktop\Axion.Inventory.slnx -c Debug` | **PASS** (0 warnings, 0 errors) |
 | `dotnet build desktop\Axion.Inventory.slnx -c Release` | **PASS** (0 warnings, 0 errors) |

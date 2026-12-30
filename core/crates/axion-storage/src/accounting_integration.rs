@@ -733,19 +733,19 @@ pub fn post_sales_return_to_gl(
         return Ok(existing);
     }
 
-    let row: Option<(String, i64, i64)> = db
+    let row: Option<(String, i64, i64, i64)> = db
         .connection()
         .query_row(
-            "SELECT document_number, total_return_minor, created_at
+            "SELECT document_number, total_return_minor, tax_minor, created_at
              FROM returns WHERE id = ?1 AND business_id = ?2",
             params![
                 return_id.as_bytes().as_slice(),
                 business_id.as_bytes().as_slice()
             ],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .optional()?;
-    let Some((doc_no, total_return_minor, created_at)) = row else {
+    let Some((doc_no, total_return_minor, tax_minor, created_at)) = row else {
         return Err(StorageError::NotFound("Sales return not found.".to_owned()));
     };
 
@@ -765,6 +765,8 @@ pub fn post_sales_return_to_gl(
 
     let restored_cost_minor = compute_sales_return_restored_cost_minor(db, business_id, return_id)?;
     let refund_minor = total_return_minor.max(0);
+    let rev_tax_minor = tax_minor.max(0).min(refund_minor);
+    let net_revenue_minor = refund_minor.saturating_sub(rev_tax_minor);
     if refund_minor <= 0 && restored_cost_minor <= 0 {
         return Err(StorageError::Conflict(format!(
             "Sales return '{doc_no}' has zero refund and zero restored FIFO cost."
@@ -773,7 +775,6 @@ pub fn post_sales_return_to_gl(
 
     let mut lines = Vec::new();
     if refund_minor > 0 {
-        let rev_acct = find_account_id_str(db, business_id, "4000")?;
         let credit_acct = match refund_method.as_deref() {
             Some(m) if m.eq_ignore_ascii_case("CASH") => {
                 find_account_id_str(db, business_id, "1000")?
@@ -785,12 +786,24 @@ pub fn post_sales_return_to_gl(
             Some(m) => format!("Refund via {m} ({doc_no})"),
             None => format!("AR credit for {doc_no}"),
         };
-        lines.push(JournalLineInput {
-            account_id: rev_acct,
-            debit_minor: refund_minor,
-            credit_minor: 0,
-            memo: Some(format!("Sales return revenue reversal ({doc_no})")),
-        });
+        if net_revenue_minor > 0 {
+            let rev_acct = find_account_id_str(db, business_id, "4000")?;
+            lines.push(JournalLineInput {
+                account_id: rev_acct,
+                debit_minor: net_revenue_minor,
+                credit_minor: 0,
+                memo: Some(format!("Sales return revenue reversal ({doc_no})")),
+            });
+        }
+        if rev_tax_minor > 0 {
+            let out_tax_acct = find_account_id_str(db, business_id, "2100")?;
+            lines.push(JournalLineInput {
+                account_id: out_tax_acct,
+                debit_minor: rev_tax_minor,
+                credit_minor: 0,
+                memo: Some(format!("Output tax reversal ({doc_no})")),
+            });
+        }
         lines.push(JournalLineInput {
             account_id: credit_acct,
             debit_minor: 0,
@@ -861,19 +874,19 @@ pub fn post_purchase_return_to_gl(
         return Ok(existing);
     }
 
-    let row: Option<(String, i64, i64)> = db
+    let row: Option<(String, i64, i64, i64)> = db
         .connection()
         .query_row(
-            "SELECT doc_number, credit_total_minor, created_at
+            "SELECT doc_number, credit_total_minor, tax_minor, created_at
              FROM purchase_returns WHERE id = ?1 AND business_id = ?2",
             params![
                 purchase_return_id.as_bytes().as_slice(),
                 business_id.as_bytes().as_slice()
             ],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )
         .optional()?;
-    let Some((doc_no, credit_total_minor, created_at)) = row else {
+    let Some((doc_no, credit_total_minor, tax_minor, created_at)) = row else {
         return Err(StorageError::NotFound(
             "Purchase return not found.".to_owned(),
         ));
@@ -884,8 +897,34 @@ pub fn post_purchase_return_to_gl(
         )));
     }
 
+    let rev_tax_minor = tax_minor.max(0).min(credit_total_minor);
+    let net_inv_minor = credit_total_minor.saturating_sub(rev_tax_minor);
+
     let ap_acct = find_account_id_str(db, business_id, "2000")?;
-    let inv_acct = find_account_id_str(db, business_id, "1300")?;
+    let mut lines = vec![JournalLineInput {
+        account_id: ap_acct,
+        debit_minor: credit_total_minor,
+        credit_minor: 0,
+        memo: Some(format!("AP credit for {doc_no}")),
+    }];
+    if net_inv_minor > 0 {
+        let inv_acct = find_account_id_str(db, business_id, "1300")?;
+        lines.push(JournalLineInput {
+            account_id: inv_acct,
+            debit_minor: 0,
+            credit_minor: net_inv_minor,
+            memo: Some(format!("Inventory returned ({doc_no})")),
+        });
+    }
+    if rev_tax_minor > 0 {
+        let in_tax_acct = find_account_id_str(db, business_id, "1400")?;
+        lines.push(JournalLineInput {
+            account_id: in_tax_acct,
+            debit_minor: 0,
+            credit_minor: rev_tax_minor,
+            memo: Some(format!("Input tax reversal ({doc_no})")),
+        });
+    }
 
     create_and_post_journal(
         db,
@@ -895,19 +934,6 @@ pub fn post_purchase_return_to_gl(
         "PURCHASE_RETURN",
         Some(&purchase_return_id.to_string()),
         Some(&idem_key),
-        &[
-            JournalLineInput {
-                account_id: ap_acct,
-                debit_minor: credit_total_minor,
-                credit_minor: 0,
-                memo: Some(format!("AP credit for {doc_no}")),
-            },
-            JournalLineInput {
-                account_id: inv_acct,
-                debit_minor: 0,
-                credit_minor: credit_total_minor,
-                memo: Some(format!("Inventory returned ({doc_no})")),
-            },
-        ],
+        &lines,
     )
 }
