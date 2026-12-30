@@ -1889,23 +1889,26 @@ pub fn create_purchase_return(
             }
         }
 
-        let (grn_id_b, supplier_id_b, product_id_b, accepted, returned, currency_code): (
+        let (grn_id_b, supplier_id_b, product_id_b, accepted, returned, currency_code, po_unit_cost): (
             Vec<u8>,
             Vec<u8>,
             Vec<u8>,
             i64,
             i64,
             String,
+            i64,
         ) = tx.query_row(
             "SELECT g.id, g.supplier_id, gi.product_id, gi.accepted_scaled, gi.returned_scaled,
-                    COALESCE(po.currency_code, b.default_currency)
+                    COALESCE(po.currency_code, b.default_currency),
+                    COALESCE(poi.unit_cost_minor, 0)
              FROM goods_receipt_items gi
              INNER JOIN goods_receipts g ON g.id = gi.grn_id
+             LEFT JOIN purchase_order_items poi ON poi.id = gi.po_item_id
              LEFT JOIN purchase_orders po ON po.id = g.po_id
              INNER JOIN businesses b ON b.id = g.business_id
              WHERE gi.id = ?1 AND g.business_id = ?2",
             params![grn_item_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
         )?;
         let eligible = accepted.saturating_sub(returned);
         if quantity_scaled > eligible {
@@ -1916,8 +1919,13 @@ pub fn create_purchase_return(
 
         let grn_id = read_id(grn_id_b)?;
         let product_id = read_id(product_id_b)?;
+        let effective_unit_cost = if unit_cost_minor > 0 {
+            unit_cost_minor
+        } else {
+            po_unit_cost.max(0)
+        };
         let line_total = i64::try_from(
-            (i128::from(quantity_scaled) * i128::from(unit_cost_minor.max(0))) / 10_000,
+            (i128::from(quantity_scaled) * i128::from(effective_unit_cost)) / 10_000,
         )
         .unwrap_or(0);
         let ret_id = EntityId::new_v7();
@@ -1949,7 +1957,7 @@ pub fn create_purchase_return(
                 grn_item_id.as_bytes().as_slice(),
                 product_id.as_bytes().as_slice(),
                 quantity_scaled,
-                unit_cost_minor.max(0),
+                effective_unit_cost,
                 line_total,
             ],
         )?;
@@ -1965,7 +1973,7 @@ pub fn create_purchase_return(
             product_id,
             MovementType::SupplierReturn,
             neg,
-            Some(unit_cost_minor.max(0)),
+            Some(effective_unit_cost),
             "PURCHASE_RETURN",
             ret_id,
             &doc_no,

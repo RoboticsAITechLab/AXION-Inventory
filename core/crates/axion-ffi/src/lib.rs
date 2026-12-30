@@ -1495,17 +1495,20 @@ fn err_json(status: i32, code: &'static str, message: String) -> (i32, String) {
 }
 
 fn map_storage_err(err: StorageError) -> (i32, String) {
-    let code = match &err {
-        StorageError::Domain(_) => "VALIDATION_ERROR",
-        StorageError::NotFound(_) => "NOT_FOUND",
-        StorageError::Conflict(_) => "CONFLICT",
-        StorageError::MigrationChecksumMismatch { .. } => "MIGRATION_ERROR",
-        StorageError::BackupVerificationFailed(_) | StorageError::BackupAlreadyExists(_) => {
-            "BACKUP_ERROR"
+    let (code, message) = match &err {
+        StorageError::Domain(axion_domain::DomainError::Validation { message, .. }) => {
+            ("VALIDATION_ERROR", message.clone())
         }
-        StorageError::Sqlite(_) | StorageError::Io(_) => "STORAGE_ERROR",
+        StorageError::Domain(_) => ("VALIDATION_ERROR", err.to_string()),
+        StorageError::NotFound(_) => ("NOT_FOUND", err.to_string()),
+        StorageError::Conflict(_) => ("CONFLICT", err.to_string()),
+        StorageError::MigrationChecksumMismatch { .. } => ("MIGRATION_ERROR", err.to_string()),
+        StorageError::BackupVerificationFailed(_) | StorageError::BackupAlreadyExists(_) => {
+            ("BACKUP_ERROR", err.to_string())
+        }
+        StorageError::Sqlite(_) | StorageError::Io(_) => ("STORAGE_ERROR", err.to_string()),
     };
-    err_json(STATUS_ERROR, code, err.to_string())
+    err_json(STATUS_ERROR, code, message)
 }
 
 /// Resolves the sales payment ID written by `record_sales_invoice_payment` (preferring
