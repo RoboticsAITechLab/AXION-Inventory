@@ -48,8 +48,11 @@ pub use accounting::{
     set_accounting_period_status,
 };
 pub use accounting_integration::{
-    GstSummaryReport, find_sales_payment_id, get_auto_post_gl, get_gst_summary,
-    post_purchase_invoice_to_gl, post_sales_invoice_to_gl, post_sales_payment_to_gl,
+    GstSummaryReport, compute_fulfilment_fifo_cogs_minor, compute_sales_return_restored_cost_minor,
+    find_fulfilment_id_by_doc_no, find_purchase_return_id_by_doc_no, find_sales_payment_id,
+    find_sales_return_id_by_doc_no, get_auto_post_gl, get_gst_summary,
+    post_cogs_for_fulfilment_to_gl, post_purchase_invoice_to_gl, post_purchase_return_to_gl,
+    post_sales_invoice_to_gl, post_sales_payment_to_gl, post_sales_return_to_gl,
     post_supplier_payment_to_gl, set_auto_post_gl,
 };
 pub use backup::{

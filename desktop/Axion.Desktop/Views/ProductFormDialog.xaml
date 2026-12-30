@@ -44,15 +44,18 @@
                 Padding="10,6"
                 Margin="0,0,12,0"
                 Visibility="{Binding ErrorMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
-          <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" MaxWidth="420" />
+          <TextBlock AutomationProperties.AutomationId="ProductForm_ErrorText"
+                     Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" MaxWidth="420" />
         </Border>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-          <Button Content="Cancel"
+          <Button AutomationProperties.AutomationId="ProductForm_CancelButton"
+                  Content="Cancel"
                   Style="{StaticResource SecondaryButtonStyle}"
                   Click="OnCancelClick"
                   Margin="0,0,10,0"
                   MinWidth="90" />
-          <Button Content="Save Product"
+          <Button AutomationProperties.AutomationId="ProductForm_SaveButton"
+                  Content="Save Product"
                   Style="{StaticResource PrimaryButtonStyle}"
                   Click="OnSaveClick"
                   IsDefault="True"
@@ -68,7 +71,7 @@
           <StackPanel>
             <TextBlock Text="Basic Information" Style="{StaticResource SectionTitleStyle}" Margin="0,0,0,12" />
             <TextBlock Text="Product Name *" Style="{StaticResource FieldLabelStyle}" />
-            <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,0,12" />
+            <TextBox x:Name="NameBox" AutomationProperties.AutomationId="ProductForm_NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" Margin="0,0,0,12" />
             <Grid Margin="0,0,0,12">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -77,15 +80,16 @@
               </Grid.ColumnDefinitions>
               <StackPanel Grid.Column="0">
                 <TextBlock Text="SKU *" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox Text="{Binding Sku, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
+                <TextBox AutomationProperties.AutomationId="ProductForm_SkuBox" Text="{Binding Sku, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock Text="Barcode (leading zeros preserved)" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox Text="{Binding Barcode, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
+                <TextBox AutomationProperties.AutomationId="ProductForm_BarcodeBox" Text="{Binding Barcode, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
               </StackPanel>
             </Grid>
             <TextBlock Text="Description" Style="{StaticResource FieldLabelStyle}" />
-            <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
+            <TextBox AutomationProperties.AutomationId="ProductForm_DescriptionBox"
+                     Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
                      Style="{StaticResource AxionTextBoxStyle}"
                      AcceptsReturn="True"
                      VerticalContentAlignment="Top"
@@ -109,15 +113,15 @@
               </Grid.ColumnDefinitions>
               <StackPanel Grid.Column="0">
                 <TextBlock Text="Category" Style="{StaticResource FieldLabelStyle}" />
-                <ComboBox ItemsSource="{Binding Categories}" SelectedValue="{Binding SelectedCategoryId}" SelectedValuePath="Id" DisplayMemberPath="Label" Style="{StaticResource AxionComboBoxStyle}" />
+                <ComboBox AutomationProperties.AutomationId="ProductForm_CategoryCombo" ItemsSource="{Binding Categories}" SelectedValue="{Binding SelectedCategoryId}" SelectedValuePath="Id" DisplayMemberPath="Label" Style="{StaticResource AxionComboBoxStyle}" />
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock Text="Brand" Style="{StaticResource FieldLabelStyle}" />
-                <ComboBox ItemsSource="{Binding Brands}" SelectedValue="{Binding SelectedBrandId}" SelectedValuePath="Id" DisplayMemberPath="Label" Style="{StaticResource AxionComboBoxStyle}" />
+                <ComboBox AutomationProperties.AutomationId="ProductForm_BrandCombo" ItemsSource="{Binding Brands}" SelectedValue="{Binding SelectedBrandId}" SelectedValuePath="Id" DisplayMemberPath="Label" Style="{StaticResource AxionComboBoxStyle}" />
               </StackPanel>
               <StackPanel Grid.Column="4">
                 <TextBlock Text="Unit *" Style="{StaticResource FieldLabelStyle}" />
-                <ComboBox ItemsSource="{Binding Units}" SelectedValue="{Binding SelectedUnitId}" SelectedValuePath="Id" DisplayMemberPath="Label" Style="{StaticResource AxionComboBoxStyle}" />
+                <ComboBox AutomationProperties.AutomationId="ProductForm_UnitCombo" ItemsSource="{Binding Units}" SelectedValue="{Binding SelectedUnitId}" SelectedValuePath="Id" DisplayMemberPath="Label" Style="{StaticResource AxionComboBoxStyle}" />
               </StackPanel>
             </Grid>
           </StackPanel>
@@ -141,19 +145,19 @@
               </Grid.ColumnDefinitions>
               <StackPanel Grid.Column="0">
                 <TextBlock Text="Purchase Cost" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox Text="{Binding CostPriceText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
+                <TextBox AutomationProperties.AutomationId="ProductForm_CostPriceBox" Text="{Binding CostPriceText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock Text="Selling Price" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox Text="{Binding SalePriceText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
+                <TextBox AutomationProperties.AutomationId="ProductForm_SalePriceBox" Text="{Binding SalePriceText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
               </StackPanel>
               <StackPanel Grid.Column="4">
                 <TextBlock Text="Tax Rate (%)" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
+                <TextBox AutomationProperties.AutomationId="ProductForm_TaxPercentBox" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
               </StackPanel>
               <StackPanel Grid.Column="6">
                 <TextBlock Text="Reorder Level" Style="{StaticResource FieldLabelStyle}" />
-                <TextBox Text="{Binding ReorderText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
+                <TextBox AutomationProperties.AutomationId="ProductForm_ReorderBox" Text="{Binding ReorderText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource AxionTextBoxStyle}" />
               </StackPanel>
             </Grid>
           </StackPanel>
@@ -201,8 +205,8 @@
             </StackPanel>
 
             <StackPanel Grid.Column="3" Orientation="Vertical" VerticalAlignment="Center" Margin="12,0,0,0">
-              <Button Content="Select / Replace..." Style="{StaticResource SecondaryButtonStyle}" Click="OnBrowseImageClick" Margin="0,0,0,8" MinWidth="128" />
-              <Button Content="Remove Image" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding RemoveImageCommand}" MinWidth="128"
+              <Button AutomationProperties.AutomationId="ProductForm_BrowseImageButton" Content="Select / Replace..." Style="{StaticResource SecondaryButtonStyle}" Click="OnBrowseImageClick" Margin="0,0,0,8" MinWidth="128" />
+              <Button AutomationProperties.AutomationId="ProductForm_RemoveImageButton" Content="Remove Image" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding RemoveImageCommand}" MinWidth="128"
                       Visibility="{Binding ImageRef, Converter={StaticResource StringNotEmptyToVisibilityConverter}}" />
             </StackPanel>
           </Grid>

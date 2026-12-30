@@ -38,6 +38,7 @@ public sealed class JournalEntryDto
     [JsonPropertyName("entry_date_ms")] public long EntryDateMs { get; set; }
     [JsonPropertyName("status")] public string Status { get; set; } = "";
     [JsonPropertyName("source_type")] public string SourceType { get; set; } = "";
+    [JsonPropertyName("source_id")] public string? SourceId { get; set; }
     [JsonPropertyName("description")] public string Description { get; set; } = "";
     [JsonPropertyName("total_minor")] public long TotalMinor { get; set; }
 
@@ -63,6 +64,7 @@ public sealed class GeneralLedgerRowDto
     [JsonPropertyName("doc_number")] public string DocNumber { get; set; } = "";
     [JsonPropertyName("entry_date_ms")] public long EntryDateMs { get; set; }
     [JsonPropertyName("source_type")] public string SourceType { get; set; } = "";
+    [JsonPropertyName("source_id")] public string? SourceId { get; set; }
     [JsonPropertyName("description")] public string Description { get; set; } = "";
     [JsonPropertyName("debit_minor")] public long DebitMinor { get; set; }
     [JsonPropertyName("credit_minor")] public long CreditMinor { get; set; }

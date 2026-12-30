@@ -538,6 +538,9 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "archive_account"
         | "create_and_post_journal"
         | "reverse_journal_entry"
+        | "post_cogs_for_fulfilment_to_gl"
+        | "post_sales_return_to_gl"
+        | "post_purchase_return_to_gl"
         | "record_cash_bank_transfer"
         | "import_bank_statement_lines"
         | "match_bank_statement_line" => Some("accounting.journal.post"),

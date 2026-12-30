@@ -3,8 +3,9 @@
 use crate::{STATUS_BAD_REQUEST, err_json, map_storage_err, ok_json};
 use axion_domain::EntityId;
 use axion_storage::{
-    Database, get_auto_post_gl, get_gst_summary, post_purchase_invoice_to_gl,
-    post_sales_invoice_to_gl, post_sales_payment_to_gl, post_supplier_payment_to_gl,
+    Database, get_auto_post_gl, get_gst_summary, post_cogs_for_fulfilment_to_gl,
+    post_purchase_invoice_to_gl, post_purchase_return_to_gl, post_sales_invoice_to_gl,
+    post_sales_payment_to_gl, post_sales_return_to_gl, post_supplier_payment_to_gl,
     set_auto_post_gl,
 };
 use serde::{Deserialize, Serialize};
@@ -23,6 +24,15 @@ enum IntegrationCommand {
     },
     PostSupplierPaymentToGl {
         supplier_payment_id: String,
+    },
+    PostCogsForFulfilmentToGl {
+        fulfilment_id: String,
+    },
+    PostSalesReturnToGl {
+        return_id: String,
+    },
+    PostPurchaseReturnToGl {
+        purchase_return_id: String,
     },
     GetGstSummary {
         from_ms: Option<i64>,
@@ -78,6 +88,9 @@ const INTEGRATION_OPS: &[&str] = &[
     "post_sales_payment_to_gl",
     "post_purchase_invoice_to_gl",
     "post_supplier_payment_to_gl",
+    "post_cogs_for_fulfilment_to_gl",
+    "post_sales_return_to_gl",
+    "post_purchase_return_to_gl",
     "get_gst_summary",
     "get_accounting_settings",
     "save_accounting_settings",
@@ -179,6 +192,66 @@ pub fn try_dispatch_accounting_integration(
                 Err(e) => return Some(err_json(STATUS_BAD_REQUEST, "BAD_REQUEST", e)),
             };
             match post_supplier_payment_to_gl(db, business_id, id) {
+                Ok(j) => ok_json(JournalDto {
+                    id: j.id,
+                    doc_number: j.doc_number,
+                    entry_date_ms: j.entry_date_ms,
+                    status: j.status,
+                    source_type: j.source_type,
+                    source_id: j.source_id,
+                    description: j.description,
+                    total_minor: j.total_minor,
+                    reverses_entry_id: j.reverses_entry_id,
+                }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        IntegrationCommand::PostCogsForFulfilmentToGl { fulfilment_id } => {
+            let id = match parse_id(&fulfilment_id, "fulfilment_id") {
+                Ok(v) => v,
+                Err(e) => return Some(err_json(STATUS_BAD_REQUEST, "BAD_REQUEST", e)),
+            };
+            match post_cogs_for_fulfilment_to_gl(db, business_id, id) {
+                Ok(j) => ok_json(JournalDto {
+                    id: j.id,
+                    doc_number: j.doc_number,
+                    entry_date_ms: j.entry_date_ms,
+                    status: j.status,
+                    source_type: j.source_type,
+                    source_id: j.source_id,
+                    description: j.description,
+                    total_minor: j.total_minor,
+                    reverses_entry_id: j.reverses_entry_id,
+                }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        IntegrationCommand::PostSalesReturnToGl { return_id } => {
+            let id = match parse_id(&return_id, "return_id") {
+                Ok(v) => v,
+                Err(e) => return Some(err_json(STATUS_BAD_REQUEST, "BAD_REQUEST", e)),
+            };
+            match post_sales_return_to_gl(db, business_id, id) {
+                Ok(j) => ok_json(JournalDto {
+                    id: j.id,
+                    doc_number: j.doc_number,
+                    entry_date_ms: j.entry_date_ms,
+                    status: j.status,
+                    source_type: j.source_type,
+                    source_id: j.source_id,
+                    description: j.description,
+                    total_minor: j.total_minor,
+                    reverses_entry_id: j.reverses_entry_id,
+                }),
+                Err(e) => map_storage_err(e),
+            }
+        }
+        IntegrationCommand::PostPurchaseReturnToGl { purchase_return_id } => {
+            let id = match parse_id(&purchase_return_id, "purchase_return_id") {
+                Ok(v) => v,
+                Err(e) => return Some(err_json(STATUS_BAD_REQUEST, "BAD_REQUEST", e)),
+            };
+            match post_purchase_return_to_gl(db, business_id, id) {
                 Ok(j) => ok_json(JournalDto {
                     id: j.id,
                     doc_number: j.doc_number,
