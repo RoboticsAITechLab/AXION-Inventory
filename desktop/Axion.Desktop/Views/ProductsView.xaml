@@ -31,9 +31,9 @@
           <!-- Toolbar -->
           <Border DockPanel.Dock="Top" Style="{StaticResource ToolbarCardStyle}" Margin="0,0,0,12">
             <DockPanel>
-              <Button DockPanel.Dock="Right" Content="+ New Product" Style="{StaticResource PrimaryButtonStyle}" Click="OnNewProductClick" Margin="10,0,0,0" />
+              <Button AutomationProperties.AutomationId="Products_NewBtn" DockPanel.Dock="Right" Content="+ New Product" Style="{StaticResource PrimaryButtonStyle}" Click="OnNewProductClick" Margin="10,0,0,0" />
               <WrapPanel VerticalAlignment="Center">
-                <TextBox x:Name="SearchBox" Width="230" Margin="0,0,8,0" Style="{StaticResource AxionTextBoxStyle}"
+                <TextBox AutomationProperties.AutomationId="Products_SearchText" x:Name="SearchBox" Width="230" Margin="0,0,8,0" Style="{StaticResource AxionTextBoxStyle}"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                          ToolTip="Search by Name, SKU, or Barcode (press Enter to search)">
                   <TextBox.InputBindings>
@@ -48,8 +48,8 @@
                           ItemsSource="{Binding StatusOptions}" SelectedValue="{Binding FilterStatus}" SelectedValuePath="Id" DisplayMemberPath="Label" />
                 <ComboBox Width="125" Margin="0,0,8,0" Style="{StaticResource AxionComboBoxStyle}"
                           ItemsSource="{Binding SortOptions}" SelectedValue="{Binding SortBy}" SelectedValuePath="Id" DisplayMemberPath="Label" />
-                <Button Content="Search" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SearchCommand}" Margin="0,0,6,0" />
-                <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetFiltersCommand}" />
+                <Button AutomationProperties.AutomationId="Products_SearchBtn" Content="Search" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SearchCommand}" Margin="0,0,6,0" />
+                <Button AutomationProperties.AutomationId="Products_ResetBtn" Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetFiltersCommand}" />
               </WrapPanel>
             </DockPanel>
           </Border>
@@ -58,15 +58,15 @@
           <Border DockPanel.Dock="Bottom" Style="{StaticResource ToolbarCardStyle}" Margin="0,12,0,0">
             <DockPanel>
               <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="View Details" Style="{StaticResource SecondaryButtonStyle}" Click="OnViewDetailsClick" Margin="0,0,8,0"
+                <Button AutomationProperties.AutomationId="Products_ViewDetailsBtn" Content="View Details" Style="{StaticResource SecondaryButtonStyle}" Click="OnViewDetailsClick" Margin="0,0,8,0"
                         IsEnabled="{Binding SelectedProduct, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
-                <Button Content="Edit" Style="{StaticResource SecondaryButtonStyle}" Click="OnEditProductClick" Margin="0,0,8,0"
+                <Button AutomationProperties.AutomationId="Products_EditBtn" Content="Edit" Style="{StaticResource SecondaryButtonStyle}" Click="OnEditProductClick" Margin="0,0,8,0"
                         IsEnabled="{Binding SelectedProduct, Converter={StaticResource ObjectNotNullToBoolConverter}}" />
-                <Button Content="Archive" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ArchiveSelectedProductCommand}"
+                <Button AutomationProperties.AutomationId="Products_ArchiveBtn" Content="Archive" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ArchiveSelectedProductCommand}"
                         Margin="0,0,8,0"
                         IsEnabled="{Binding CanArchiveSelectedProduct}"
                         ToolTip="Hide this active product from listings while preserving all historical records." />
-                <Button Content="Restore" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RestoreSelectedProductCommand}"
+                <Button AutomationProperties.AutomationId="Products_RestoreBtn" Content="Restore" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RestoreSelectedProductCommand}"
                         IsEnabled="{Binding CanRestoreSelectedProduct}"
                         ToolTip="Restore this archived product back to the Active catalogue." />
               </StackPanel>

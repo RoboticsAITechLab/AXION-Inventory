@@ -526,6 +526,8 @@ public sealed partial class AccountingViewModel : ObservableObject
         _ = RefreshAllAsync();
     }
 
+    public Task RefreshOnNavigateAsync() => IsBusy ? Task.CompletedTask : RefreshAllAsync();
+
     private static bool TryParseMinor(string text, out long minor)
     {
         minor = 0;
