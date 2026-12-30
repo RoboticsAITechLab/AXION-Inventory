@@ -1049,6 +1049,8 @@ public sealed partial class PurchasesViewModel : ObservableObject
     [ObservableProperty] private int _pendingOrdersCount;
     [ObservableProperty] private string _totalPoValueDisplay = "0.00";
     [ObservableProperty] private string _outstandingInvDisplay = "0.00";
+    [ObservableProperty] private string _unallocatedCreditDisplay = "0.00";
+    [ObservableProperty] private string _netPayableDisplay = "0.00";
 
     private readonly List<PurchaseOrderDto> _allOrders = [];
     private readonly List<GrnItemDto> _allGrnItems = [];
@@ -1497,6 +1499,8 @@ public sealed partial class PurchasesViewModel : ObservableObject
                 SupplierPayables.Add(ap);
             }
         }
+        UnallocatedCreditDisplay = ActiveCurrencyContext.FormatMinor(SupplierPayables.Sum(ap => ap.UnallocatedPaymentsMinor));
+        NetPayableDisplay = ActiveCurrencyContext.FormatMinor(SupplierPayables.Sum(ap => ap.NetPayableMinor));
     }
 
     [RelayCommand]

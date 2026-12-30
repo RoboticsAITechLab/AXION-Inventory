@@ -122,6 +122,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             "Help" => _helpGuide,
             _ => _dashboard
         };
+
+        if (route == "Accounting")
+        {
+            _ = _accounting.RefreshOnNavigateAsync();
+        }
     }
 
     public void Dispose() => _catalogService.Dispose();

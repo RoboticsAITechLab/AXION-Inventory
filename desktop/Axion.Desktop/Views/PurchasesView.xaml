@@ -16,7 +16,7 @@
               Visibility="{Binding StatusMessage, Converter={StaticResource StringNotEmptyToVisibilityConverter}}">
         <TextBlock AutomationProperties.AutomationId="Purchases_StatusText" Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" />
       </Border>
-      <UniformGrid Columns="4" Margin="0,0,0,12">
+      <UniformGrid Columns="6" Margin="0,0,0,12">
         <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
           <StackPanel>
             <TextBlock Text="TOTAL PURCHASE ORDERS" Style="{StaticResource KpiLabelStyle}" />
@@ -35,10 +35,22 @@
             <TextBlock Text="{Binding TotalPoValueDisplay, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" />
           </StackPanel>
         </Border>
-        <Border Style="{StaticResource CardStyle}" Padding="10">
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
           <StackPanel>
             <TextBlock Text="SUPPLIER INVOICES DUE" Style="{StaticResource KpiLabelStyle}" />
-            <TextBlock Text="{Binding OutstandingInvDisplay, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" Foreground="{DynamicResource DangerBrush}" />
+            <TextBlock AutomationProperties.AutomationId="Purchases_InvoicesDueKpi" Text="{Binding OutstandingInvDisplay, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" Foreground="{DynamicResource DangerBrush}" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0" Padding="10">
+          <StackPanel>
+            <TextBlock Text="UNALLOCATED CREDIT" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock AutomationProperties.AutomationId="Purchases_UnallocatedCreditKpi" Text="{Binding UnallocatedCreditDisplay, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" Foreground="{DynamicResource AccentBrush}" />
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CardStyle}" Padding="10">
+          <StackPanel>
+            <TextBlock Text="NET PAYABLE" Style="{StaticResource KpiLabelStyle}" />
+            <TextBlock AutomationProperties.AutomationId="Purchases_NetPayableKpi" Text="{Binding NetPayableDisplay, FallbackValue=0.00}" Style="{StaticResource KpiValueStyle}" FontSize="18" />
           </StackPanel>
         </Border>
       </UniformGrid>
@@ -350,6 +362,8 @@
                 </StackPanel>
                 <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetPaySearchCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
               </WrapPanel>
+              <TextBlock Text="Note: Payment Status (POSTED/REVERSED) reflects the operational payment record — separate from GL posting status. Unallocated payments post as supplier credit until explicitly allocated to an invoice."
+                         Style="{StaticResource CaptionTextStyle}" TextWrapping="Wrap" Margin="0,4,0,0" />
             </StackPanel>
           </Border>
           <DataGrid DockPanel.Dock="Bottom" ItemsSource="{Binding SelectedPaymentAllocations}"
@@ -373,7 +387,7 @@
               <DataGridTextColumn Header="Allocated" Binding="{Binding FormattedAllocated}" Width="110" />
               <DataGridTextColumn Header="Unallocated" Binding="{Binding FormattedUnallocated}" Width="110" />
               <DataGridTextColumn Header="Reference" Binding="{Binding ReferenceDisplay}" Width="120" />
-              <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95" />
+              <DataGridTextColumn Header="Payment Status" Binding="{Binding Status}" Width="115" />
               <DataGridTextColumn Header="Date" Binding="{Binding DateDisplay}" Width="135" />
             </DataGrid.Columns>
           </DataGrid>

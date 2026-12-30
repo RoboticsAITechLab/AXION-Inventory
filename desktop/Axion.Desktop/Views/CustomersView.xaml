@@ -59,35 +59,35 @@
                 <WrapPanel Margin="0,0,0,8">
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Code" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Width="95" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Optional customer code" />
+                    <TextBox AutomationProperties.AutomationId="Customers_CodeText" Width="95" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewCode, UpdateSourceTrigger=PropertyChanged}" ToolTip="Optional customer code" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Type" Style="{StaticResource FieldLabelStyle}" />
-                    <ComboBox Width="115" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding CustomerTypes}" SelectedItem="{Binding NewType}" />
+                    <ComboBox AutomationProperties.AutomationId="Customers_TypeCombo" Width="115" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding CustomerTypes}" SelectedItem="{Binding NewType}" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Customer Name *" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Width="190" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Customer display name" />
+                    <TextBox AutomationProperties.AutomationId="Customers_NameText" Width="190" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Customer display name" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Company Name" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Width="170" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding CompanyName, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox AutomationProperties.AutomationId="Customers_CompanyText" Width="170" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding CompanyName, UpdateSourceTrigger=PropertyChanged}" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Contact Person" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Width="140" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ContactPerson, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox AutomationProperties.AutomationId="Customers_ContactText" Width="140" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ContactPerson, UpdateSourceTrigger=PropertyChanged}" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Phone" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Width="125" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewPhone, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox AutomationProperties.AutomationId="Customers_PhoneText" Width="125" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding NewPhone, UpdateSourceTrigger=PropertyChanged}" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Email" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Width="165" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox AutomationProperties.AutomationId="Customers_EmailText" Width="165" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Tax ID" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Width="130" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxIdentifier, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBox AutomationProperties.AutomationId="Customers_TaxIdText" Width="130" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxIdentifier, UpdateSourceTrigger=PropertyChanged}" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Customer Group" Style="{StaticResource FieldLabelStyle}" />
@@ -123,19 +123,19 @@
                   </StackPanel>
                 </WrapPanel>
                 <WrapPanel VerticalAlignment="Center">
-                  <Button Content="New Customer" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding NewProfileCommand}" Margin="0,0,8,0" ToolTip="Clear form to create a new customer" />
-                  <Button Content="Save Customer" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddCustomerCommand}" Margin="0,0,8,0" ToolTip="Create new customer or update selected profile" />
-                  <Button Content="Archive" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ArchiveSelectedCommand}"
+                  <Button AutomationProperties.AutomationId="Customers_NewBtn" Content="New Customer" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding NewProfileCommand}" Margin="0,0,8,0" ToolTip="Clear form to create a new customer" />
+                  <Button AutomationProperties.AutomationId="Customers_SaveBtn" Content="Save Customer" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding AddCustomerCommand}" Margin="0,0,8,0" ToolTip="Create new customer or update selected profile" />
+                  <Button AutomationProperties.AutomationId="Customers_ArchiveBtn" Content="Archive" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding ArchiveSelectedCommand}"
                           IsEnabled="{Binding SelectedCustomer, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,0" ToolTip="Safely archive customer while preserving historical records" />
-                  <Button Content="Restore" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RestoreSelectedCommand}"
+                  <Button AutomationProperties.AutomationId="Customers_RestoreBtn" Content="Restore" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RestoreSelectedCommand}"
                           IsEnabled="{Binding SelectedCustomer, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,10,0" ToolTip="Restore an archived customer" />
-                  <TextBox Width="180" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search customers (press Enter)" Margin="0,0,6,0">
+                  <TextBox AutomationProperties.AutomationId="Customers_SearchText" Width="180" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Search customers (press Enter)" Margin="0,0,6,0">
                     <TextBox.InputBindings>
                       <KeyBinding Key="Return" Command="{Binding RefreshCommand}" />
                     </TextBox.InputBindings>
                   </TextBox>
-                  <Button Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetSearchCommand}" Margin="0,0,6,0" />
-                  <Button Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
+                  <Button AutomationProperties.AutomationId="Customers_ResetBtn" Content="Reset" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ResetSearchCommand}" Margin="0,0,6,0" />
+                  <Button AutomationProperties.AutomationId="Customers_RefreshBtn" Content="Refresh" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RefreshCommand}" />
                 </WrapPanel>
               </StackPanel>
             </Border>
