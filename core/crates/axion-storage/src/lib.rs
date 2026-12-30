@@ -70,18 +70,19 @@ pub use commerce::{
     CustomerRecord, GrnItemSummary, PoItemSummary, PoLineInput, PurchaseInvoiceSummary,
     PurchaseOrderSummary, RequisitionSummary, SalesInvoiceSummary, SalesOrderSummary,
     SoItemSummary, SupplierRecord, archive_supplier, create_customer, create_purchase_invoice,
-    create_purchase_order, create_purchase_return, create_requisition, create_sales_order,
-    create_supplier, fulfil_sales_order_line, fulfil_sales_order_line_from_warehouse,
-    issue_sales_invoice, list_customers, list_grn_items, list_po_items, list_purchase_invoices,
-    list_purchase_orders, list_requisitions, list_sales_invoices, list_sales_orders, list_so_items,
-    list_suppliers, receive_po_goods, receive_po_goods_to_warehouse, record_sales_invoice_payment,
-    update_draft_purchase_order_lines, update_requisition_status,
+    create_purchase_order, create_purchase_return, create_purchase_return_with_invoice,
+    create_requisition, create_sales_order, create_supplier, fulfil_sales_order_line,
+    fulfil_sales_order_line_from_warehouse, issue_sales_invoice, list_customers, list_grn_items,
+    list_po_items, list_purchase_invoices, list_purchase_orders, list_requisitions,
+    list_sales_invoices, list_sales_orders, list_so_items, list_suppliers, receive_po_goods,
+    receive_po_goods_to_warehouse, record_sales_invoice_payment, update_draft_purchase_order_lines,
+    update_requisition_status,
 };
 pub use commerce_returns::{
     ReturnLineInput, ReturnableFulfilmentLine, SalesReturnDetail, SalesReturnDetailLine,
-    SalesReturnSummary, create_multiline_sales_return, create_sales_return,
-    create_sales_return_for_fulfilment, get_sales_return_detail, list_returnable_fulfilments,
-    list_sales_returns,
+    SalesReturnSummary, create_multiline_sales_return, create_multiline_sales_return_with_invoice,
+    create_sales_return, create_sales_return_for_fulfilment, get_sales_return_detail,
+    list_returnable_fulfilments, list_sales_returns,
 };
 pub use config::{
     BusinessProfileRecord, CloudConfigRecord, RegionalSettingsRecord, TaxComponentInput,

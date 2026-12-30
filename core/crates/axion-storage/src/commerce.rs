@@ -1865,6 +1865,34 @@ pub fn create_purchase_return(
     reason: &str,
     idempotency_key: Option<&str>,
 ) -> Result<String, StorageError> {
+    create_purchase_return_with_invoice(
+        db,
+        business_id,
+        grn_item_id,
+        quantity_scaled,
+        unit_cost_minor,
+        reason,
+        idempotency_key,
+        None,
+    )
+}
+
+/// Records a Purchase Return against a GRN item with an optional explicit `original_invoice_id`.
+///
+/// Safety rule: when multiple non-cancelled purchase invoices exist for the same Purchase Order
+/// and `original_invoice_id` is `None`, the return is **rejected** rather than silently
+/// selecting the latest invoice.
+#[allow(clippy::too_many_arguments)]
+pub fn create_purchase_return_with_invoice(
+    db: &mut Database,
+    business_id: EntityId,
+    grn_item_id: EntityId,
+    quantity_scaled: i64,
+    unit_cost_minor: i64,
+    reason: &str,
+    idempotency_key: Option<&str>,
+    original_invoice_id: Option<EntityId>,
+) -> Result<String, StorageError> {
     if quantity_scaled <= 0 {
         return Err(StorageError::Conflict(
             "Return quantity must be positive.".to_owned(),
@@ -1932,19 +1960,51 @@ pub fn create_purchase_return(
         let doc_no = next_doc_number(tx, business_id, "PRET", "PRET")?;
         let now = UtcTimestamp::now().epoch_millis();
 
-        // Resolve linked purchase invoice (via goods_receipts.po_id) for exact proportional input tax reversal.
-        let linked_pinv: Option<(Vec<u8>, i64, i64)> = tx
-            .query_row(
+        // Resolve exact original purchase invoice — NEVER silently pick the latest invoice!
+        let linked_pinv: Option<(Vec<u8>, i64, i64)> = if let Some(explicit_id) = original_invoice_id {
+            let row: Option<(Vec<u8>, i64, i64)> = tx
+                .query_row(
+                    "SELECT pi.id, pi.total_minor, pi.tax_minor
+                     FROM goods_receipts g
+                     INNER JOIN purchase_invoices pi ON pi.id = ?3 AND pi.po_id = g.po_id AND pi.business_id = g.business_id
+                     WHERE g.id = ?1 AND g.business_id = ?2 AND pi.status != 'CANCELLED'",
+                    params![
+                        grn_id.as_bytes().as_slice(),
+                        business_id.as_bytes().as_slice(),
+                        explicit_id.as_bytes().as_slice()
+                    ],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .optional()?;
+            if row.is_none() {
+                return Err(StorageError::Conflict(
+                    "Specified original purchase invoice was not found, is cancelled, or does not belong to this GRN's purchase order."
+                        .to_owned(),
+                ));
+            }
+            row
+        } else {
+            let mut pinv_stmt = tx.prepare(
                 "SELECT pi.id, pi.total_minor, pi.tax_minor
                  FROM goods_receipts g
                  INNER JOIN purchase_invoices pi ON pi.po_id = g.po_id AND pi.business_id = g.business_id
                  WHERE g.id = ?1 AND g.business_id = ?2 AND pi.status != 'CANCELLED'
-                 ORDER BY pi.created_at DESC, pi.rowid DESC
-                 LIMIT 1",
-                params![grn_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-            )
-            .optional()?;
+                 LIMIT 2",
+            )?;
+            let candidates: Vec<(Vec<u8>, i64, i64)> = pinv_stmt
+                .query_map(
+                    params![grn_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )?
+                .collect::<Result<Vec<_>, _>>()?;
+            if candidates.len() > 1 {
+                return Err(StorageError::Conflict(
+                    "Multiple purchase invoices exist for this purchase order. Specify the exact original_invoice_id to prevent reversing input tax from the wrong invoice."
+                        .to_owned(),
+                ));
+            }
+            candidates.into_iter().next()
+        };
 
         let (original_pinv_b, tax_minor, taxable_minor, credit_total_minor): (
             Option<Vec<u8>>,

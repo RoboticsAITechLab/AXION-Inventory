@@ -380,3 +380,329 @@ fn upgrade_from_v19_to_v20_preserves_historical_returns_without_fabricating_tax(
         .unwrap();
     assert_eq!(fk_count, 0);
 }
+
+#[test]
+fn multi_invoice_per_order_rejects_ambiguous_and_links_exact_source_invoice() {
+    use axion_storage::{
+        create_multiline_sales_return_with_invoice, create_purchase_return_with_invoice,
+    };
+
+    let (mut db, _dir, bid, prod_id, sup_id, cust_id) = setup();
+
+    // --- Scenario B: One PO with TWO Purchase Invoices (Invoice A: $100+$18, Invoice B: $50+$9) ---
+    let (po_id, _, _) = create_purchase_order(
+        &mut db,
+        bid,
+        sup_id,
+        "USD",
+        0,
+        None,
+        &[PoLineInput {
+            product_id: prod_id,
+            ordered_scaled: 30_000,
+            unit_cost_minor: 5_000,
+            discount_bps: 0,
+            tax_rate_bps: 1800,
+        }],
+    )
+    .unwrap();
+    let po_item = list_po_items(&db, bid, po_id).unwrap().remove(0);
+    receive_po_goods(
+        &mut db,
+        bid,
+        po_id,
+        po_item.id,
+        prod_id,
+        30_000,
+        0,
+        5_000,
+        None,
+        Some("mi-grn-1"),
+    )
+    .unwrap();
+    let pinv_a = create_purchase_invoice(
+        &mut db,
+        bid,
+        sup_id,
+        Some(po_id),
+        "MI-PINV-A",
+        "USD",
+        11_800,
+        1_800,
+    )
+    .unwrap();
+    let pinv_b = create_purchase_invoice(
+        &mut db,
+        bid,
+        sup_id,
+        Some(po_id),
+        "MI-PINV-B",
+        "USD",
+        5_900,
+        900,
+    )
+    .unwrap();
+    let grn_item = list_grn_items(&db, bid).unwrap().remove(0);
+
+    // 1. Ambiguous (no original_invoice_id) MUST BE REJECTED!
+    let ambig_pr = create_purchase_return(
+        &mut db,
+        bid,
+        grn_item.grn_item_id,
+        10_000,
+        5_000,
+        "Ambiguous PR",
+        Some("mi-pr-ambig"),
+    );
+    assert!(
+        ambig_pr.is_err(),
+        "Purchase return without original_invoice_id must fail when multiple invoices exist"
+    );
+    assert!(
+        ambig_pr
+            .unwrap_err()
+            .to_string()
+            .contains("Multiple purchase invoices"),
+        "Must explain ambiguous purchase invoice error clearly"
+    );
+
+    // 2. Unrelated invoice (different PO) MUST BE REJECTED!
+    let fake_pinv = EntityId::new_v7();
+    let bad_pr = create_purchase_return_with_invoice(
+        &mut db,
+        bid,
+        grn_item.grn_item_id,
+        10_000,
+        5_000,
+        "Wrong invoice PR",
+        Some("mi-pr-wrong"),
+        Some(fake_pinv),
+    );
+    assert!(
+        bad_pr.is_err(),
+        "Unrelated purchase invoice must be rejected"
+    );
+
+    // 3. Explicit return against Invoice A -> links ONLY to Invoice A, reverses $9.00 input tax
+    let pr_a_doc = create_purchase_return_with_invoice(
+        &mut db,
+        bid,
+        grn_item.grn_item_id,
+        10_000,
+        5_000,
+        "Return vs PINV A",
+        Some("mi-pr-a"),
+        Some(pinv_a.id),
+    )
+    .unwrap();
+    let pr_a_id = find_purchase_return_id_by_doc_no(&db, bid, &pr_a_doc)
+        .unwrap()
+        .unwrap();
+    let (pr_a_inv, pr_a_tax): (Vec<u8>, i64) = db
+        .connection()
+        .query_row(
+            "SELECT original_invoice_id, tax_minor FROM purchase_returns WHERE id = ?1",
+            [pr_a_id.as_bytes().as_slice()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(pr_a_inv, pinv_a.id.as_bytes());
+    assert_eq!(pr_a_tax, 900);
+
+    // 4. Explicit return against Invoice B -> links ONLY to Invoice B, reverses $9.00 input tax
+    let pr_b_doc = create_purchase_return_with_invoice(
+        &mut db,
+        bid,
+        grn_item.grn_item_id,
+        10_000,
+        5_000,
+        "Return vs PINV B",
+        Some("mi-pr-b"),
+        Some(pinv_b.id),
+    )
+    .unwrap();
+    let pr_b_id = find_purchase_return_id_by_doc_no(&db, bid, &pr_b_doc)
+        .unwrap()
+        .unwrap();
+    let (pr_b_inv, pr_b_tax): (Vec<u8>, i64) = db
+        .connection()
+        .query_row(
+            "SELECT original_invoice_id, tax_minor FROM purchase_returns WHERE id = ?1",
+            [pr_b_id.as_bytes().as_slice()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(pr_b_inv, pinv_b.id.as_bytes());
+    assert_eq!(pr_b_tax, 900);
+
+    // --- Scenario A: One SO with TWO Sales Invoices (Invoice A: $100+$18, Invoice B: $50+$9) ---
+    let (so_id, _, _) = create_sales_order(
+        &mut db,
+        bid,
+        Some(cust_id),
+        "USD",
+        0,
+        &[PoLineInput {
+            product_id: prod_id,
+            ordered_scaled: 10_000,
+            unit_cost_minor: 5_000,
+            discount_bps: 0,
+            tax_rate_bps: 1800,
+        }],
+    )
+    .unwrap();
+    let so_item = list_so_items(&db, bid, so_id).unwrap().remove(0);
+    let ful_doc = fulfil_sales_order_line(
+        &mut db,
+        bid,
+        so_id,
+        so_item.id,
+        prod_id,
+        10_000,
+        Some("mi-ful-1"),
+    )
+    .unwrap();
+    let ful_id = find_fulfilment_id_by_doc_no(&db, bid, &ful_doc)
+        .unwrap()
+        .unwrap();
+
+    let (sinv_a_id, _) = issue_sales_invoice(
+        &mut db,
+        bid,
+        Some(cust_id),
+        Some(so_id),
+        "USD",
+        11_800,
+        1_800,
+    )
+    .unwrap();
+    let (sinv_b_id, _) =
+        issue_sales_invoice(&mut db, bid, Some(cust_id), Some(so_id), "USD", 5_900, 900).unwrap();
+
+    // 1. Ambiguous (no original_invoice_id) MUST BE REJECTED!
+    let ambig_sr = create_multiline_sales_return(
+        &mut db,
+        bid,
+        ful_id,
+        &[ReturnLineInput {
+            product_id: prod_id,
+            quantity_scaled: 5_000,
+            refund_minor: 5_900,
+            restock: true,
+        }],
+        "CASH",
+        "Ambiguous SR",
+        Some("mi-sr-ambig"),
+    );
+    assert!(
+        ambig_sr.is_err(),
+        "Sales return without original_invoice_id must fail when multiple invoices exist"
+    );
+    assert!(
+        ambig_sr
+            .unwrap_err()
+            .to_string()
+            .contains("Multiple sales invoices"),
+        "Must explain ambiguous sales invoice error clearly"
+    );
+
+    // 2. Unrelated invoice (different SO) MUST BE REJECTED!
+    let bad_sr = create_multiline_sales_return_with_invoice(
+        &mut db,
+        bid,
+        ful_id,
+        &[ReturnLineInput {
+            product_id: prod_id,
+            quantity_scaled: 5_000,
+            refund_minor: 5_900,
+            restock: true,
+        }],
+        "CASH",
+        "Wrong invoice SR",
+        Some("mi-sr-wrong"),
+        Some(EntityId::new_v7()),
+    );
+    assert!(bad_sr.is_err(), "Unrelated sales invoice must be rejected");
+
+    // 3. Explicit return against Sales Invoice A -> links ONLY to Invoice A, reverses $9.00
+    let sr_a_doc = create_multiline_sales_return_with_invoice(
+        &mut db,
+        bid,
+        ful_id,
+        &[ReturnLineInput {
+            product_id: prod_id,
+            quantity_scaled: 5_000,
+            refund_minor: 5_900,
+            restock: true,
+        }],
+        "CASH",
+        "Return vs SINV A",
+        Some("mi-sr-a"),
+        Some(sinv_a_id),
+    )
+    .unwrap();
+    let sr_a_id = find_sales_return_id_by_doc_no(&db, bid, &sr_a_doc)
+        .unwrap()
+        .unwrap();
+    let (sr_a_inv, sr_a_tax): (Vec<u8>, i64) = db
+        .connection()
+        .query_row(
+            "SELECT original_invoice_id, tax_minor FROM returns WHERE id = ?1",
+            [sr_a_id.as_bytes().as_slice()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(sr_a_inv, sinv_a_id.as_bytes());
+    assert_eq!(sr_a_tax, 900);
+
+    // 4. Explicit return against Sales Invoice B -> links ONLY to Invoice B, reverses $9.00
+    let sr_b_doc = create_multiline_sales_return_with_invoice(
+        &mut db,
+        bid,
+        ful_id,
+        &[ReturnLineInput {
+            product_id: prod_id,
+            quantity_scaled: 5_000,
+            refund_minor: 5_900,
+            restock: true,
+        }],
+        "CASH",
+        "Return vs SINV B",
+        Some("mi-sr-b"),
+        Some(sinv_b_id),
+    )
+    .unwrap();
+    let sr_b_id = find_sales_return_id_by_doc_no(&db, bid, &sr_b_doc)
+        .unwrap()
+        .unwrap();
+    let (sr_b_inv, sr_b_tax): (Vec<u8>, i64) = db
+        .connection()
+        .query_row(
+            "SELECT original_invoice_id, tax_minor FROM returns WHERE id = ?1",
+            [sr_b_id.as_bytes().as_slice()],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(sr_b_inv, sinv_b_id.as_bytes());
+    assert_eq!(sr_b_tax, 900);
+
+    // Verify zero cross-invoice tax consumption
+    let sr_a_sum: i64 = db
+        .connection()
+        .query_row(
+            "SELECT SUM(tax_minor) FROM returns WHERE original_invoice_id = ?1",
+            [sinv_a_id.as_bytes().as_slice()],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let sr_b_sum: i64 = db
+        .connection()
+        .query_row(
+            "SELECT SUM(tax_minor) FROM returns WHERE original_invoice_id = ?1",
+            [sinv_b_id.as_bytes().as_slice()],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(sr_a_sum, 900);
+    assert_eq!(sr_b_sum, 900);
+}

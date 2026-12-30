@@ -359,6 +359,35 @@ pub fn create_multiline_sales_return(
     reason: &str,
     idempotency_key: Option<&str>,
 ) -> Result<String, StorageError> {
+    create_multiline_sales_return_with_invoice(
+        db,
+        business_id,
+        fulfilment_id,
+        lines,
+        refund_method,
+        reason,
+        idempotency_key,
+        None,
+    )
+}
+
+/// Records a multi-line sales return linked to a specific `sales_fulfilments` record
+/// and optionally an explicit `original_invoice_id`.
+///
+/// Safety rule: when multiple non-cancelled sales invoices exist for the same Sales Order
+/// and `original_invoice_id` is `None`, the return is **rejected** rather than silently
+/// selecting the latest invoice.
+#[allow(clippy::too_many_arguments)]
+pub fn create_multiline_sales_return_with_invoice(
+    db: &mut Database,
+    business_id: EntityId,
+    fulfilment_id: EntityId,
+    lines: &[ReturnLineInput],
+    refund_method: &str,
+    reason: &str,
+    idempotency_key: Option<&str>,
+    original_invoice_id: Option<EntityId>,
+) -> Result<String, StorageError> {
     if lines.is_empty() {
         return Err(StorageError::Conflict(
             "At least one return line is required.".to_owned(),
@@ -474,22 +503,54 @@ pub fn create_multiline_sales_return(
             now,
         )?;
 
-        // Resolve linked sales invoice (via sales_fulfilments.so_id) for exact proportional tax reversal.
-        let linked_inv: Option<(Vec<u8>, i64, i64)> = tx
-            .query_row(
+        // Resolve exact original sales invoice — NEVER silently pick the latest invoice!
+        let linked_inv: Option<(Vec<u8>, i64, i64)> = if let Some(explicit_id) = original_invoice_id {
+            let row: Option<(Vec<u8>, i64, i64)> = tx
+                .query_row(
+                    "SELECT si.id, si.total_minor, si.tax_minor
+                     FROM sales_fulfilments sf
+                     INNER JOIN sales_invoices si ON si.id = ?3 AND si.so_id = sf.so_id AND si.business_id = sf.business_id
+                     WHERE sf.id = ?1 AND sf.business_id = ?2 AND si.status NOT IN ('CANCELLED', 'VOID')",
+                    params![
+                        fulfilment_id.as_bytes().as_slice(),
+                        business_id.as_bytes().as_slice(),
+                        explicit_id.as_bytes().as_slice()
+                    ],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .optional()?;
+            if row.is_none() {
+                return Err(StorageError::Conflict(
+                    "Specified original sales invoice was not found, is cancelled, or does not belong to this fulfilment's sales order."
+                        .to_owned(),
+                ));
+            }
+            row
+        } else {
+            let mut inv_stmt = tx.prepare(
                 "SELECT si.id, si.total_minor, si.tax_minor
                  FROM sales_fulfilments sf
                  INNER JOIN sales_invoices si ON si.so_id = sf.so_id AND si.business_id = sf.business_id
                  WHERE sf.id = ?1 AND sf.business_id = ?2 AND si.status NOT IN ('CANCELLED', 'VOID')
-                 ORDER BY si.created_at DESC, si.rowid DESC
-                 LIMIT 1",
-                params![
-                    fulfilment_id.as_bytes().as_slice(),
-                    business_id.as_bytes().as_slice()
-                ],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-            )
-            .optional()?;
+                 LIMIT 2",
+            )?;
+            let candidates: Vec<(Vec<u8>, i64, i64)> = inv_stmt
+                .query_map(
+                    params![
+                        fulfilment_id.as_bytes().as_slice(),
+                        business_id.as_bytes().as_slice()
+                    ],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )?
+                .collect::<Result<Vec<_>, _>>()?;
+            if candidates.len() > 1 {
+                return Err(StorageError::Conflict(
+                    "Multiple sales invoices exist for this sales order. Specify the exact original_invoice_id to prevent reversing tax from the wrong invoice."
+                        .to_owned(),
+                ));
+            }
+            candidates.into_iter().next()
+        };
 
         let (original_invoice_id_b, tax_minor, taxable_minor): (Option<Vec<u8>>, i64, i64) =
             if let Some((inv_b, inv_total, inv_tax)) = linked_inv {
