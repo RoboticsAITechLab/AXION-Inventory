@@ -40,3 +40,16 @@ CREATE INDEX idx_return_tax_snap_lookup
 
 CREATE INDEX idx_return_tax_snap_invoice
     ON return_tax_snapshot_lines (business_id, original_invoice_id);
+
+-- Enforce true append-only immutability at the SQLite engine level.
+CREATE TRIGGER trg_return_tax_snap_no_update
+BEFORE UPDATE ON return_tax_snapshot_lines
+BEGIN
+    SELECT RAISE(ABORT, 'return_tax_snapshot_lines rows are immutable');
+END;
+
+CREATE TRIGGER trg_return_tax_snap_no_delete
+BEFORE DELETE ON return_tax_snapshot_lines
+BEGIN
+    SELECT RAISE(ABORT, 'return_tax_snapshot_lines rows are immutable');
+END;

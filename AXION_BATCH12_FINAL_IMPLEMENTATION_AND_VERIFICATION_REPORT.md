@@ -96,7 +96,7 @@ All verified Trial Balances balance to exact integer minor units (`Total Debits 
 
 | Suite | Result |
 | --- | --- |
-| `.\scripts\validate-rust.ps1` (`cargo fmt`, `cargo clippy -D warnings`, `cargo build`, `cargo test`) | **PASS** (0 warnings; includes `batch12_return_tax_accounting_tests`, `batch12_returns_cogs_gl_tests`, `database_tests` v20) |
+| `.\scripts\validate-rust.ps1` (`cargo fmt`, `cargo clippy -D warnings`, `cargo build`, `cargo test`) | **PASS** (0 warnings; includes `batch12_return_tax_accounting_tests` 3/3: tax reversal, immutability triggers, v19→v20 upgrade) |
 | `cargo build --release -p axion-ffi` | **PASS** |
 | `dotnet build desktop\Axion.Inventory.slnx -c Debug` | **PASS** (0 warnings, 0 errors) |
 | `dotnet build desktop\Axion.Inventory.slnx -c Release` | **PASS** (0 warnings, 0 errors) |

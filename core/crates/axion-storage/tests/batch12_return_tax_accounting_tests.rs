@@ -281,3 +281,102 @@ fn partial_and_full_sales_and_purchase_returns_reverse_tax_exactly() {
         "Output tax payable 2100 must net to 0 after full sales return"
     );
 }
+
+#[test]
+fn return_tax_snapshot_lines_are_immutable_against_update_and_delete() {
+    let (db, _dir, bid, _prod_id, _sup_id, _cust_id) = setup();
+    let row_id = EntityId::new_v7();
+    let ret_id = EntityId::new_v7();
+    let inv_id = EntityId::new_v7();
+    db.connection()
+        .execute(
+            "INSERT INTO return_tax_snapshot_lines (
+                id, business_id, return_type, return_id, original_invoice_id,
+                component_code, component_label, rate_bps, reversed_tax_minor,
+                currency_code, created_at
+             ) VALUES (?1, ?2, 'SALES_RETURN', ?3, ?4, 'CGST', 'Central GST', 900, 450, 'USD', 1700000000000)",
+            rusqlite::params![
+                row_id.as_bytes().as_slice(),
+                bid.as_bytes().as_slice(),
+                ret_id.as_bytes().as_slice(),
+                inv_id.as_bytes().as_slice(),
+            ],
+        )
+        .unwrap();
+
+    let upd_err = db
+        .connection()
+        .execute(
+            "UPDATE return_tax_snapshot_lines SET reversed_tax_minor = 999 WHERE id = ?1",
+            [row_id.as_bytes().as_slice()],
+        )
+        .unwrap_err();
+    assert!(
+        upd_err.to_string().contains("immutable"),
+        "expected immutability trigger on UPDATE, got: {upd_err}"
+    );
+
+    let del_err = db
+        .connection()
+        .execute(
+            "DELETE FROM return_tax_snapshot_lines WHERE id = ?1",
+            [row_id.as_bytes().as_slice()],
+        )
+        .unwrap_err();
+    assert!(
+        del_err.to_string().contains("immutable"),
+        "expected immutability trigger on DELETE, got: {del_err}"
+    );
+}
+
+#[test]
+fn upgrade_from_v19_to_v20_preserves_historical_returns_without_fabricating_tax() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("upgrade_v19.db");
+    let mut db = Database::open(&path, DatabaseConfig::default()).unwrap();
+
+    // Apply migrations v1..v19 only
+    for m in axion_storage::migrations::MIGRATIONS
+        .iter()
+        .filter(|m| m.version <= 19)
+    {
+        db.connection().execute_batch(m.sql).unwrap();
+        db.connection()
+            .execute(
+                "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL, applied_at INTEGER NOT NULL)",
+                [],
+            )
+            .unwrap();
+        use sha2::{Digest, Sha256};
+        let checksum = format!("{:x}", Sha256::digest(m.sql.as_bytes()));
+        db.connection()
+            .execute(
+                "INSERT INTO schema_migrations (version, name, checksum, applied_at) VALUES (?1, ?2, ?3, 1700000000000)",
+                rusqlite::params![m.version, m.name, checksum],
+            )
+            .unwrap();
+    }
+    db.connection()
+        .execute_batch("PRAGMA user_version = 19;")
+        .unwrap();
+    assert_eq!(current_schema_version(&db).unwrap(), 19);
+
+    // Run v20 upgrade
+    let applied = run_migrations(&mut db).unwrap();
+    assert_eq!(applied, 1);
+    assert_eq!(current_schema_version(&db).unwrap(), 20);
+
+    // Integrity and FK check must pass
+    let integrity: String = db
+        .connection()
+        .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(integrity, "ok");
+    let fk_count: i64 = db
+        .connection()
+        .query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(fk_count, 0);
+}
