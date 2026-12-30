@@ -195,7 +195,13 @@ public sealed class CommerceService
         _session.ExecuteCommandAsync<List<GrnItemDto>>(new { op = "list_grn_items" }, ct);
 
     public Task<CoreResult<string>> CreatePurchaseReturnAsync(
-        string grnItemId, long quantityScaled, long unitCostMinor, string reason, string idempotencyKey, CancellationToken ct = default) =>
+        string grnItemId,
+        long quantityScaled,
+        long unitCostMinor,
+        string reason,
+        string idempotencyKey,
+        string? originalInvoiceId = null,
+        CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<string>(new
         {
             op = "create_purchase_return",
@@ -203,7 +209,8 @@ public sealed class CommerceService
             quantity_scaled = quantityScaled,
             unit_cost_minor = unitCostMinor,
             reason,
-            idempotency_key = idempotencyKey
+            idempotency_key = idempotencyKey,
+            original_invoice_id = originalInvoiceId
         }, ct);
 
     public Task<CoreResult<List<PurchaseInvoiceDto>>> ListPurchaseInvoicesAsync(CancellationToken ct = default) =>
@@ -234,6 +241,7 @@ public sealed class CommerceService
         string refundMethod,
         string reason,
         string idempotencyKey,
+        string? originalInvoiceId = null,
         CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<string>(new
         {
@@ -242,7 +250,8 @@ public sealed class CommerceService
             lines,
             refund_method = refundMethod,
             reason,
-            idempotency_key = idempotencyKey
+            idempotency_key = idempotencyKey,
+            original_invoice_id = originalInvoiceId
         }, ct);
 
     public Task<CoreResult<SalesReturnDetailDto>> GetSalesReturnDetailAsync(

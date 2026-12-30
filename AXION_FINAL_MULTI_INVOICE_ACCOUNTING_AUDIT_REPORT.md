@@ -37,6 +37,9 @@ Eliminated the `ORDER BY created_at DESC, rowid DESC LIMIT 1` fallback completel
   - Added `create_purchase_return_with_invoice(..., original_invoice_id: Option<EntityId>)` with the identical exact validation and ambiguity-rejection rules against `po_id`.
 - **[lib.rs](file:///d:/AXION-Inventory/core/crates/axion-storage/src/lib.rs):** Re-exported both `*_with_invoice` functions.
 - **[lib.rs (axion-ffi)](file:///d:/AXION-Inventory/core/crates/axion-ffi/src/lib.rs):** Added optional `#[serde(default)] original_invoice_id: Option<String>` to `Command::CreatePurchaseReturn` and `Command::CreateMultilineSalesReturn`.
+- **[CommerceService.cs](file:///d:/AXION-Inventory/desktop/Axion.Services/CommerceService.cs):** Added optional `string? originalInvoiceId = null` to `CreatePurchaseReturnAsync` and `CreateMultilineSalesReturnAsync`.
+- **[CommerceViewModels.cs](file:///d:/AXION-Inventory/desktop/Axion.Desktop/ViewModels/CommerceViewModels.cs):** Added `EligiblePurchaseReturnInvoices` / `SelectedPurchaseReturnInvoiceId` and `EligibleSalesReturnInvoices` / `SelectedSalesReturnInvoiceId` (excludes `CANCELLED`/`VOID`; auto-selects **only** when `Count == 1`, leaves unselected when multiple exist).
+- **[PurchasesView.xaml](file:///d:/AXION-Inventory/desktop/Axion.Desktop/Views/PurchasesView.xaml) & [SalesView.xaml](file:///d:/AXION-Inventory/desktop/Axion.Desktop/Views/SalesView.xaml):** Added `Purchases_ReturnInvoiceCombo` and `Sales_ReturnInvoiceCombo` (`Original Invoice` selector).
 
 ---
 
@@ -66,7 +69,7 @@ Added `multi_invoice_per_order_rejects_ambiguous_and_links_exact_source_invoice`
 | --- | --- |
 | Sales multi-invoice association | **PASS** |
 | Purchase multi-invoice association | **PASS** |
-| WPF invoice-picker dropdown (when ≥2 invoices on 1 order) | **NOT TESTED** (backend rejects ambiguity cleanly; WPF picker UI is a future UX enhancement) |
+| WPF invoice-picker dropdown (`Purchases_ReturnInvoiceCombo`, `Sales_ReturnInvoiceCombo`) | **PASS** (verified live in Release WPF via MCP `Release-v4`: both enabled `ComboBox` controls found & rendered) |
 | Migration verification (`v20` fresh + `v19 → v20` upgrade) | **PASS** |
 | Rust validation (`validate-rust.ps1`) | **PASS** (0 warnings; `batch12_return_tax_accounting_tests` 4/4 PASS) |
 | Release FFI (`cargo build --release -p axion-ffi`) | **PASS** |

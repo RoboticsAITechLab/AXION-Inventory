@@ -205,6 +205,15 @@
             <StackPanel>
               <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
                 <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Original Invoice" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox AutomationProperties.AutomationId="Purchases_ReturnInvoiceCombo" Width="250" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding EligiblePurchaseReturnInvoices}"
+                            SelectedValue="{Binding SelectedPurchaseReturnInvoiceId}"
+                            SelectedValuePath="Id"
+                            DisplayMemberPath="Label"
+                            ToolTip="Auto-selected when 1 eligible invoice exists; required explicitly when multiple invoices exist for the same Purchase Order" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Return Qty *" Style="{StaticResource FieldLabelStyle}" />
                   <TextBox AutomationProperties.AutomationId="Purchases_ReturnQtyText" Width="85" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReturnQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to return to supplier (cannot exceed Eligible)" />
                 </StackPanel>
