@@ -35,13 +35,14 @@ All verified Trial Balances balance to exact integer minor units (`Total Debits 
 | Customer payment (partial `CASH`) | Actual WPF + SQLite | **PASS** | `PARTIALLY_PAID` \| `JE-00002 (POSTED)` (Dr `1000` / Cr `1200` = `2000`) |
 | Customer payment (remaining `BANK_TRANSFER`) | Actual WPF + SQLite | **PASS** | `PAID` \| `JE-00003 (POSTED)` (Dr `1010` / Cr `1200` = `4000`); `paid_minor = 6000 / 6000` |
 | Overpayment guard | Actual WPF + SQLite | **PASS** | `$5.00` on `PAID` invoice rejected; zero extra payment/journal rows created |
-| Sales Return Auto-GL (`GAP-001`) | Rust + Real-FFI (`axion_core.dll`) | **PASS** | `$30.00` CASH refund + `$20.00` FIFO restock → `$50.00` balanced JE; idempotent retry verified |
+| Sales Return Auto-GL (`GAP-001`) | Actual WPF + SQLite + Rust/FFI | **PASS** | Empty-reason validation `'Return reason is required.'`; `SRET-00001` restored FIFO layer `3→5` (`[20000, 1000]`) → `JE-00003 (POSTED)` Dr `1300` / Cr `5000` = `2000`; Rust/FFI also verifies `$30.00` CASH refund leg (`$50.00` total JE) |
 | Purchase Return Auto-GL (`GAP-001`) | Actual WPF + SQLite + Rust/FFI | **PASS** | `PRET-00001` (`2000` minor units from `PO-00002`) → `JE-00001 (POSTED)` Dr `2000` AP / Cr `1300` Inventory = `2000` |
 | FIFO COGS Auto-GL (`GAP-002`) | Actual WPF + SQLite + Rust/FFI | **PASS** | Layers `5@$10` + `5@$20` → fulfil `7` (`SHP-00001`) → `JE-00002 (POSTED)` Dr `5000` / Cr `1300` = `9000` (`50000×1000 + 20000×2000`) |
 | Product AutomationIds (`GAP-003`) | Live UI Automation (`Release-v4`) | **PASS** | All `ProductForm_*` controls discovered & operated cleanly |
 | `DEF-015` validation text | Actual WPF (`Release-v4`) | **PASS (FIXED)** | Empty name displays `'Product name is required.'` (no internal `domain error: name:` prefix) |
 | `DEF-016` Purchase return unit cost | Actual WPF + SQLite | **PASS (FIXED)** | Resolved authoritative `poi.unit_cost_minor` in `create_purchase_return` when caller passes `0` |
-| Sales Return DataGrid interactive edit / Auto-GL OFF toggle on Returns / physical printer / high-DPI | Not interactively exercised / env limit | **UNVERIFIED** | Rust + real-FFI tests cover Sales Return (`$50.00` JE), idempotency, and Auto-GL ON/OFF; live WPF Sales Return line-editor DataGrid editing not scripted in this run |
+| Return tax reversal (`2100`/`1400`) & invoice FK | Architecture audit | **UNVERIFIED (NOT IN SCHEMA)** | `returns` and `purchase_returns` store total refund/credit only without `tax_minor` snapshots or invoice foreign keys; separate `2100`/`1400` tax reversal lines require a future schema migration |
+| Auto-GL OFF inline banner on Returns / physical printer / high-DPI | Not interactively exercised / env limit | **UNVERIFIED** | Return ViewModels call `doc_no`-returning commands without inline `SKIPPED`/`POSTED` banners; Auto-GL OFF/backfill is verified on Payments & Invoices and in Rust/FFI tests |
 | GL & Trial Balance reconciliation | SQLite + Automated Tests | **PASS** | Purchases run: `14000 == 14000`; Sales run: `12000 == 12000`; Batch 12 Rust/FFI balanced |
 | Multi-warehouse transfers / physical printer / high-DPI | Environment limited | **UNVERIFIED** | Existing `operations_tests` & `hardening_tests` cover logic; host is single 1920×1080 @ 96 DPI with no physical printer |
 
@@ -77,6 +78,16 @@ All verified Trial Balances balance to exact integer minor units (`Total Debits 
 - `INV-00001` (`$210.00`):
   - **`JE-00003` (`SALES_INVOICE`, `POSTED`)**: Dr `1200` AR = `21000` / Cr `4000` Revenue = `21000`
 - SQLite Trial Balance: `SUM(debit_minor) = 32000`, `SUM(credit_minor) = 32000`
+- `PRAGMA integrity_check`: `ok` | `PRAGMA foreign_key_check`: `[]`
+
+### D. Focused Sales Return Live WPF Run (`Release-v4`, isolated DB)
+- Empty reason validation: `'Return reason is required.'`
+- `SRET-00001` recorded against `SHP-00001` (`1 line(s): 1 restocked, 0 non-restocked`)
+- FIFO layer restored: `(50000, 50000, 1000, "OPEN")` (`fifo_returns`: `(20000, 1000)`)
+- **`JE-00001` (`SALES_FULFILMENT_COGS`, `POSTED`)**: Dr `5000` COGS = `2000` / Cr `1300` Inventory = `2000`
+- **`JE-00002` (`SALES_INVOICE`, `POSTED`)**: Dr `1200` AR = `6000` / Cr `4000` Revenue = `6000`
+- **`JE-00003` (`SALES_RETURN`, `POSTED`)**: Dr `1300` Inventory = `2000` / Cr `5000` COGS = `2000`
+- SQLite Trial Balance: `SUM(debit_minor) = 10000`, `SUM(credit_minor) = 10000`
 - `PRAGMA integrity_check`: `ok` | `PRAGMA foreign_key_check`: `[]`
 
 ---
