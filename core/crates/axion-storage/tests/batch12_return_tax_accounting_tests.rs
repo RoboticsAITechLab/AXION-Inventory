@@ -846,3 +846,192 @@ fn concurrent_returns_against_same_invoice_never_over_reverse_tax() {
         .unwrap();
     assert_eq!(fk_count, 0);
 }
+
+#[test]
+fn forced_failure_rolls_back_sales_and_purchase_returns_atomically_and_retry_succeeds() {
+    let (mut db, _dir, bid, prod_id, sup_id, cust_id) = setup();
+
+    // Setup PO + GRN + PINV ($100 net + $18 tax = $118)
+    let (po_id, _, _) = create_purchase_order(
+        &mut db,
+        bid,
+        sup_id,
+        "USD",
+        0,
+        None,
+        &[PoLineInput {
+            product_id: prod_id,
+            ordered_scaled: 20_000,
+            unit_cost_minor: 5_000,
+            discount_bps: 0,
+            tax_rate_bps: 1800,
+        }],
+    )
+    .unwrap();
+    let po_item = list_po_items(&db, bid, po_id).unwrap().remove(0);
+    receive_po_goods(
+        &mut db,
+        bid,
+        po_id,
+        po_item.id,
+        prod_id,
+        20_000,
+        0,
+        5_000,
+        None,
+        Some("rb-grn-1"),
+    )
+    .unwrap();
+    let pinv = create_purchase_invoice(
+        &mut db,
+        bid,
+        sup_id,
+        Some(po_id),
+        "RB-PINV-1",
+        "USD",
+        11_800,
+        1_800,
+    )
+    .unwrap();
+    let grn_item = list_grn_items(&db, bid).unwrap().remove(0);
+
+    // --- Forced failure inside Purchase Return transaction (after INSERT INTO purchase_returns) ---
+    db.connection()
+        .execute_batch(
+            "CREATE TRIGGER test_fail_pret AFTER INSERT ON purchase_returns
+             BEGIN SELECT RAISE(ABORT, 'deterministic test failure: purchase return'); END;",
+        )
+        .unwrap();
+    let failed_pr = axion_storage::create_purchase_return_with_invoice(
+        &mut db,
+        bid,
+        grn_item.grn_item_id,
+        10_000,
+        5_000,
+        "Should roll back",
+        Some("rb-pr-1"),
+        Some(pinv.id),
+    );
+    assert!(failed_pr.is_err(), "Forced trigger must fail transaction");
+
+    // Verify ZERO partial purchase_returns rows or tax consumed
+    let pr_cnt: i64 = db
+        .connection()
+        .query_row("SELECT COUNT(*) FROM purchase_returns", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(pr_cnt, 0, "Purchase return must roll back atomically");
+
+    // Remove test trigger and retry -> MUST succeed cleanly!
+    db.connection()
+        .execute_batch("DROP TRIGGER test_fail_pret;")
+        .unwrap();
+    let ok_pr_doc = axion_storage::create_purchase_return_with_invoice(
+        &mut db,
+        bid,
+        grn_item.grn_item_id,
+        10_000,
+        5_000,
+        "Retry succeeds",
+        Some("rb-pr-1"),
+        Some(pinv.id),
+    )
+    .unwrap();
+    let ok_pr_id = find_purchase_return_id_by_doc_no(&db, bid, &ok_pr_doc)
+        .unwrap()
+        .unwrap();
+    let pr_je = post_purchase_return_to_gl(&mut db, bid, ok_pr_id).unwrap();
+    let pr_je_retry = post_purchase_return_to_gl(&mut db, bid, ok_pr_id).unwrap();
+    assert_eq!(pr_je.id, pr_je_retry.id, "PR GL posting must be idempotent");
+
+    // --- Forced failure inside Sales Return transaction (after INSERT INTO returns) ---
+    let (so_id, _, _) = create_sales_order(
+        &mut db,
+        bid,
+        Some(cust_id),
+        "USD",
+        0,
+        &[PoLineInput {
+            product_id: prod_id,
+            ordered_scaled: 10_000,
+            unit_cost_minor: 5_000,
+            discount_bps: 0,
+            tax_rate_bps: 1800,
+        }],
+    )
+    .unwrap();
+    let so_item = list_so_items(&db, bid, so_id).unwrap().remove(0);
+    let ful_doc = fulfil_sales_order_line(
+        &mut db,
+        bid,
+        so_id,
+        so_item.id,
+        prod_id,
+        10_000,
+        Some("rb-ful-1"),
+    )
+    .unwrap();
+    let ful_id = find_fulfilment_id_by_doc_no(&db, bid, &ful_doc)
+        .unwrap()
+        .unwrap();
+    let (sinv_id, _) =
+        issue_sales_invoice(&mut db, bid, Some(cust_id), Some(so_id), "USD", 5_900, 900).unwrap();
+
+    db.connection()
+        .execute_batch(
+            "CREATE TRIGGER test_fail_sret AFTER INSERT ON returns
+             BEGIN SELECT RAISE(ABORT, 'deterministic test failure: sales return'); END;",
+        )
+        .unwrap();
+    let failed_sr = axion_storage::create_multiline_sales_return_with_invoice(
+        &mut db,
+        bid,
+        ful_id,
+        &[ReturnLineInput {
+            product_id: prod_id,
+            quantity_scaled: 10_000,
+            refund_minor: 5_900,
+            restock: true,
+        }],
+        "CASH",
+        "Should roll back",
+        Some("rb-sr-1"),
+        Some(sinv_id),
+    );
+    assert!(failed_sr.is_err(), "Forced trigger must fail transaction");
+
+    let sr_cnt: i64 = db
+        .connection()
+        .query_row("SELECT COUNT(*) FROM returns", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(sr_cnt, 0, "Sales return must roll back atomically");
+
+    db.connection()
+        .execute_batch("DROP TRIGGER test_fail_sret;")
+        .unwrap();
+    let ok_sr_doc = axion_storage::create_multiline_sales_return_with_invoice(
+        &mut db,
+        bid,
+        ful_id,
+        &[ReturnLineInput {
+            product_id: prod_id,
+            quantity_scaled: 10_000,
+            refund_minor: 5_900,
+            restock: true,
+        }],
+        "CASH",
+        "Retry succeeds",
+        Some("rb-sr-1"),
+        Some(sinv_id),
+    )
+    .unwrap();
+    let ok_sr_id = find_sales_return_id_by_doc_no(&db, bid, &ok_sr_doc)
+        .unwrap()
+        .unwrap();
+    let sr_je = post_sales_return_to_gl(&mut db, bid, ok_sr_id).unwrap();
+    let sr_je_retry = post_sales_return_to_gl(&mut db, bid, ok_sr_id).unwrap();
+    assert_eq!(sr_je.id, sr_je_retry.id, "SR GL posting must be idempotent");
+
+    let tb = get_trial_balance(&db, bid, None).unwrap();
+    assert!(tb.is_balanced);
+    assert_eq!(tb.total_debit_minor, tb.total_credit_minor);
+}
