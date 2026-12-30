@@ -69,7 +69,9 @@ Added `multi_invoice_per_order_rejects_ambiguous_and_links_exact_source_invoice`
 | --- | --- |
 | Sales multi-invoice association | **PASS** |
 | Purchase multi-invoice association | **PASS** |
-| WPF invoice-picker dropdown (`Purchases_ReturnInvoiceCombo`, `Sales_ReturnInvoiceCombo`) | **PASS** (verified live in Release WPF via MCP `Release-v4`: both enabled `ComboBox` controls found & rendered) |
+| WPF invoice-picker dropdown (`Purchases_ReturnInvoiceCombo`, `Sales_ReturnInvoiceCombo`) | **PASS** (verified live in Release WPF via MCP `Release-v4`: both enabled `ComboBox` controls found, selectable, and propagate `original_invoice_id` through FFI) |
+| Live WPF multi-invoice Sales Return (`SO-00001` → `INV-00001` & `INV-00002`) | **PASS** — explicitly selected **`INV-00001`** (`01A2C83F1BA77332803D748DB41032A7`) in `Sales_ReturnInvoiceCombo` → **`SRET-00001`** persisted **`original_invoice_id = 01A2C83F1BA77332803D748DB41032A7`** (NOT latest `INV-00002` `01A2C83F219C733588DDCA6B7FFB2F76`!). 6/6 GL journals `POSTED`; TB **`55000 == 55000`**; `integrity_check = ok`; `foreign_key_check = []`. |
+| Live WPF multi-invoice Purchase Return guard (`PO-00001` → `GRN-00001`, `PINV-00001`/`PINV-00002` unlinked) | **PASS (Guard)** / **NOT TESTED (PO-linked UI creation)** — `Supplier Invoices (3-Way Match)` creates unlinked invoices (`po_id = NULL`), and backend strictly rejected associating unlinked `PINV-00001` with `GRN-00001`. PO-linked multi-invoice association is verified in Rust (`batch12_return_tax_accounting_tests`). |
 | Migration verification (`v20` fresh + `v19 → v20` upgrade) | **PASS** |
 | Rust validation (`validate-rust.ps1`) | **PASS** (0 warnings; `batch12_return_tax_accounting_tests` 4/4 PASS) |
 | Release FFI (`cargo build --release -p axion-ffi`) | **PASS** |
