@@ -264,6 +264,12 @@
                             ToolTip="Select the supplier who issued this invoice" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Purchase Order" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox AutomationProperties.AutomationId="Purchases_InvPoCombo" Width="220" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding PurchaseOrderOptions}" SelectedValue="{Binding SelectedInvoicePoId}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                            ToolTip="Optional: link this supplier invoice to a specific Purchase Order for 3-way matching and exact return-tax tracking" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Supplier Invoice # *" Style="{StaticResource FieldLabelStyle}" />
                   <TextBox AutomationProperties.AutomationId="Purchases_InvNoText" Width="160" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding SupInvNo, UpdateSourceTrigger=PropertyChanged}"
                            ToolTip="Unique invoice number from supplier (duplicates rejected)" />

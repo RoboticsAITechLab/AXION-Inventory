@@ -1040,6 +1040,8 @@ public sealed partial class PurchasesViewModel : ObservableObject
     [ObservableProperty] private string _returnReason = string.Empty;
     public ObservableCollection<LookupOption> EligiblePurchaseReturnInvoices { get; } = [];
     [ObservableProperty] private string? _selectedPurchaseReturnInvoiceId;
+    public ObservableCollection<LookupOption> PurchaseOrderOptions { get; } = [];
+    [ObservableProperty] private string? _selectedInvoicePoId;
     [ObservableProperty] private string _supInvNo = string.Empty;
     [ObservableProperty] private string _supInvTotalText = "0.00";
 
@@ -1489,6 +1491,11 @@ public sealed partial class PurchasesViewModel : ObservableObject
             EligiblePurchaseReturnInvoices.Add(opt);
         }
         SelectedPurchaseReturnInvoiceId = eligiblePinvs.Count == 1 ? eligiblePinvs[0].Id : null;
+        PurchaseOrderOptions.Clear();
+        foreach (var o in _allOrders)
+        {
+            PurchaseOrderOptions.Add(new LookupOption(o.Id, $"{o.DocNumber} — {o.SupplierName} — {o.FormattedTotal}"));
+        }
         ApplyPinvoiceFilter();
         var invDueMinor = _allPurchaseInvoices.Sum(p => Math.Max(0, p.TotalMinor - p.PaidMinor));
         OutstandingInvDisplay = ActiveCurrencyContext.FormatMinor(invDueMinor);
@@ -1611,7 +1618,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
         }
         var res = await _commerce.CreatePurchaseInvoiceAsync(
             SelectedSupplierId,
-            SelectedOrder?.Id,
+            SelectedInvoicePoId ?? SelectedOrder?.Id,
             SupInvNo,
             ActiveCurrencyContext.CurrencyCode,
             (long)Math.Round(total * 100m),

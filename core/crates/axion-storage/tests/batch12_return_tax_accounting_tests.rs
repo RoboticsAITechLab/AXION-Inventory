@@ -706,3 +706,143 @@ fn multi_invoice_per_order_rejects_ambiguous_and_links_exact_source_invoice() {
     assert_eq!(sr_a_sum, 900);
     assert_eq!(sr_b_sum, 900);
 }
+
+#[test]
+fn concurrent_returns_against_same_invoice_never_over_reverse_tax() {
+    use std::thread;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("concurrent_returns.db");
+    let mut db = Database::open(&path, DatabaseConfig::default()).unwrap();
+    run_migrations(&mut db).unwrap();
+    let biz = ensure_default_business(&mut db, "Concurrent Co", "USD", "UTC").unwrap();
+    seed_default_accounts(&mut db, biz.id, "USD").unwrap();
+    let units = list_units(&db, biz.id).unwrap();
+    let prod = create_product(
+        &mut db,
+        &CreateProductInput {
+            business_id: biz.id,
+            category_id: None,
+            brand_id: None,
+            unit_id: units[0].id,
+            sku: "CONC-SKU-1",
+            barcode: None,
+            name: "Concurrent Widget",
+            description: None,
+            image_ref: None,
+            currency_code: "USD",
+            cost_price_minor: 5_000,
+            sale_price_minor: 5_000,
+            tax_rate_bps: 1800,
+            reorder_level_scaled: 10_000,
+        },
+    )
+    .unwrap();
+    let sup = create_supplier(&mut db, biz.id, None, "Conc Supplier", None, None, None).unwrap();
+    let (po_id, _, _) = create_purchase_order(
+        &mut db,
+        biz.id,
+        sup.id,
+        "USD",
+        0,
+        None,
+        &[PoLineInput {
+            product_id: prod.id,
+            ordered_scaled: 20_000,
+            unit_cost_minor: 5_000,
+            discount_bps: 0,
+            tax_rate_bps: 1800,
+        }],
+    )
+    .unwrap();
+    let po_item = list_po_items(&db, biz.id, po_id).unwrap().remove(0);
+    receive_po_goods(
+        &mut db,
+        biz.id,
+        po_id,
+        po_item.id,
+        prod.id,
+        20_000,
+        0,
+        5_000,
+        None,
+        Some("conc-grn-1"),
+    )
+    .unwrap();
+    let pinv = create_purchase_invoice(
+        &mut db,
+        biz.id,
+        sup.id,
+        Some(po_id),
+        "CONC-PINV-1",
+        "USD",
+        11_800,
+        1_800,
+    )
+    .unwrap();
+    let grn_item = list_grn_items(&db, biz.id).unwrap().remove(0);
+    drop(db);
+
+    // Spawn 2 concurrent threads each attempting to return 1 of 2 units simultaneously.
+    let p1 = path.clone();
+    let p2 = path.clone();
+    let bid = biz.id;
+    let gid = grn_item.grn_item_id;
+    let inv_id = pinv.id;
+
+    let h1 = thread::spawn(move || {
+        let mut c = Database::open(&p1, DatabaseConfig::default()).unwrap();
+        axion_storage::create_purchase_return_with_invoice(
+            &mut c,
+            bid,
+            gid,
+            10_000,
+            5_000,
+            "Thread 1 return",
+            Some("conc-ret-1"),
+            Some(inv_id),
+        )
+    });
+    let h2 = thread::spawn(move || {
+        let mut c = Database::open(&p2, DatabaseConfig::default()).unwrap();
+        axion_storage::create_purchase_return_with_invoice(
+            &mut c,
+            bid,
+            gid,
+            10_000,
+            5_000,
+            "Thread 2 return",
+            Some("conc-ret-2"),
+            Some(inv_id),
+        )
+    });
+
+    let _r1 = h1.join().unwrap();
+    let _r2 = h2.join().unwrap();
+
+    let verify = Database::open(&path, DatabaseConfig::default()).unwrap();
+    let total_tax_reversed: i64 = verify
+        .connection()
+        .query_row(
+            "SELECT COALESCE(SUM(tax_minor), 0) FROM purchase_returns WHERE original_invoice_id = ?1",
+            [inv_id.as_bytes().as_slice()],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(
+        total_tax_reversed <= 1_800,
+        "Concurrent returns must never exceed original invoice tax (got {total_tax_reversed})"
+    );
+    let integrity: String = verify
+        .connection()
+        .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(integrity, "ok");
+    let fk_count: i64 = verify
+        .connection()
+        .query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(fk_count, 0);
+}
