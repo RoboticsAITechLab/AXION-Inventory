@@ -4,10 +4,10 @@
 use crate::{STATUS_BAD_REQUEST, err_json, map_storage_err, ok_json};
 use axion_domain::EntityId;
 use axion_storage::{
-    Database, PoLineInput, SupplierAllocationInput, allocate_supplier_payment,
+    Database, PoLineInput, SupplierAllocationInput, allocate_supplier_payment, get_auto_post_gl,
     list_supplier_payables, list_supplier_payment_allocations, list_supplier_payments,
-    receive_po_goods_to_warehouse, record_supplier_payment, reverse_supplier_payment,
-    update_draft_purchase_order_lines,
+    post_supplier_payment_to_gl, receive_po_goods_to_warehouse, record_supplier_payment,
+    reverse_supplier_payment, update_draft_purchase_order_lines,
 };
 use serde::{Deserialize, Serialize};
 
@@ -84,6 +84,12 @@ enum SupplierPaymentCommand {
 struct PaymentCreatedDto {
     id: String,
     doc_number: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_post_status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_journal_doc_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_error: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -294,10 +300,24 @@ pub fn try_dispatch_supplier_payments(
                 idempotency_key.as_deref(),
                 &parsed,
             ) {
-                Ok((id, doc_number)) => ok_json(&PaymentCreatedDto {
-                    id: id.to_string(),
-                    doc_number,
-                }),
+                Ok((id, doc_number)) => {
+                    let (gl_post_status, gl_journal_doc_number, gl_error) =
+                        match get_auto_post_gl(db, business_id) {
+                            Ok(true) => match post_supplier_payment_to_gl(db, business_id, id) {
+                                Ok(je) => (Some("POSTED".to_string()), Some(je.doc_number), None),
+                                Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+                            },
+                            Ok(false) => (Some("SKIPPED".to_string()), None, None),
+                            Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+                        };
+                    ok_json(&PaymentCreatedDto {
+                        id: id.to_string(),
+                        doc_number,
+                        gl_post_status,
+                        gl_journal_doc_number,
+                        gl_error,
+                    })
+                }
                 Err(e) => map_storage_err(e),
             }
         }

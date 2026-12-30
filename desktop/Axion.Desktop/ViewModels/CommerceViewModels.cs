@@ -1298,7 +1298,18 @@ public sealed partial class PurchasesViewModel : ObservableObject
         PayReferenceText = string.Empty;
         PayNotesText = string.Empty;
         PayInvoiceId = null;
-        StatusMessage = $"Recorded supplier payment {res.Data.DocNumber}.";
+        var glSuffix = res.Data.GlPostStatus switch
+        {
+            "POSTED" => $" | GL: {res.Data.GlJournalDocNumber} (POSTED)",
+            "SKIPPED" => " | GL: skipped (auto-post disabled)",
+            "FAILED" => $" | GL FAILED: {res.Data.GlError}",
+            _ => string.Empty
+        };
+        if (res.Data.GlPostStatus == "FAILED")
+        {
+            ErrorMessage = $"Supplier payment {res.Data.DocNumber} recorded, but GL posting failed: {res.Data.GlError}";
+        }
+        StatusMessage = $"Recorded supplier payment {res.Data.DocNumber}{glSuffix}.";
         await RefreshAsync();
     }
 
@@ -2507,20 +2518,31 @@ public sealed partial class SalesViewModel : ObservableObject
             return;
         }
         var extRef = string.IsNullOrWhiteSpace(PaymentReferenceText) ? null : PaymentReferenceText.Trim();
-        var res = await _commerce.RecordSalesInvoicePaymentAsync(
+        var res = await _commerce.RecordSalesInvoicePaymentWithGlAsync(
             SelectedInvoice.Id,
             PaymentMethod,
             SelectedInvoice.CurrencyCode,
             (long)Math.Round(amount * 100m),
             extRef,
             Guid.NewGuid().ToString("N"));
-        if (!res.IsSuccess)
+        if (!res.IsSuccess || res.Data is null)
         {
             ErrorMessage = res.Error?.Message ?? "Payment failed.";
             return;
         }
         PaymentReferenceText = string.Empty;
-        StatusMessage = $"Payment recorded. Invoice status: {res.Data}.";
+        var glSuffix = res.Data.GlPostStatus switch
+        {
+            "POSTED" => $" | GL: {res.Data.GlJournalDocNumber} (POSTED)",
+            "SKIPPED" => " | GL: skipped (auto-post disabled)",
+            "FAILED" => $" | GL FAILED: {res.Data.GlError}",
+            _ => string.Empty
+        };
+        if (res.Data.GlPostStatus == "FAILED")
+        {
+            ErrorMessage = $"Payment recorded (invoice status: {res.Data.InvoiceStatus}), but GL posting failed: {res.Data.GlError}";
+        }
+        StatusMessage = $"Payment recorded. Invoice status: {res.Data.InvoiceStatus}{glSuffix}.";
         await RefreshAsync();
     }
 }

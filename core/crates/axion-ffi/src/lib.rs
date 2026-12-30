@@ -31,17 +31,17 @@ use axion_storage::{
     create_customer, create_multiline_sales_return, create_product, create_purchase_invoice,
     create_purchase_order, create_purchase_return, create_requisition, create_sales_order,
     create_sales_return_for_fulfilment, create_supplier, create_unit, create_verified_backup,
-    delete_product, ensure_default_business, fulfil_sales_order_line, get_auto_post_gl,
-    get_inventory_overview, get_product, get_product_stock_detail, get_sales_return_detail,
-    issue_sales_invoice, list_brands, list_categories, list_customers, list_grn_items,
-    list_inventory, list_po_items, list_products, list_purchase_invoices, list_purchase_orders,
-    list_requisitions, list_returnable_fulfilments, list_sales_invoices, list_sales_orders,
-    list_sales_returns, list_so_items, list_stock_movements, list_suppliers, list_units,
-    post_purchase_invoice_to_gl, post_sales_invoice_to_gl, receive_po_goods, reconcile_inventory,
-    record_damaged_goods, record_expired_goods, record_opening_stock, record_sales_invoice_payment,
-    record_stock_adjustment, record_stock_in, record_stock_out, restore_category, restore_product,
-    run_migrations, update_brand, update_category, update_product, update_requisition_status,
-    verify_backup_file,
+    delete_product, ensure_default_business, find_sales_payment_id, fulfil_sales_order_line,
+    get_auto_post_gl, get_inventory_overview, get_product, get_product_stock_detail,
+    get_sales_return_detail, issue_sales_invoice, list_brands, list_categories, list_customers,
+    list_grn_items, list_inventory, list_po_items, list_products, list_purchase_invoices,
+    list_purchase_orders, list_requisitions, list_returnable_fulfilments, list_sales_invoices,
+    list_sales_orders, list_sales_returns, list_so_items, list_stock_movements, list_suppliers,
+    list_units, post_purchase_invoice_to_gl, post_sales_invoice_to_gl, post_sales_payment_to_gl,
+    receive_po_goods, reconcile_inventory, record_damaged_goods, record_expired_goods,
+    record_opening_stock, record_sales_invoice_payment, record_stock_adjustment, record_stock_in,
+    record_stock_out, restore_category, restore_product, run_migrations, update_brand,
+    update_category, update_product, update_requisition_status, verify_backup_file,
 };
 use serde::{Deserialize, Serialize};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -339,6 +339,14 @@ enum Command {
         tax_minor: i64,
     },
     RecordSalesInvoicePayment {
+        invoice_id: String,
+        method: String,
+        currency_code: String,
+        amount_minor: i64,
+        external_ref: Option<String>,
+        idempotency_key: Option<String>,
+    },
+    RecordSalesInvoicePaymentWithGl {
         invoice_id: String,
         method: String,
         currency_code: String,
@@ -1207,6 +1215,18 @@ struct CreatedDocDto {
 }
 
 #[derive(Serialize)]
+struct SalesPaymentResultDto {
+    invoice_status: String,
+    payment_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_post_status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_journal_doc_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_error: Option<String>,
+}
+
+#[derive(Serialize)]
 struct SalesInvoiceDto {
     id: String,
     doc_number: String,
@@ -1483,6 +1503,46 @@ fn map_storage_err(err: StorageError) -> (i32, String) {
         StorageError::Sqlite(_) | StorageError::Io(_) => "STORAGE_ERROR",
     };
     err_json(STATUS_ERROR, code, err.to_string())
+}
+
+/// Resolves the sales payment ID written by `record_sales_invoice_payment` (preferring
+/// `idempotency_key` for deterministic retry matching) and posts it to the GL when
+/// `auto_post_gl` is enabled. Never fails or rolls back a successfully recorded payment.
+fn auto_post_sales_payment(
+    db: &mut Database,
+    bid: EntityId,
+    invoice_id: EntityId,
+    idempotency_key: Option<&str>,
+) -> (
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+) {
+    let pid = match find_sales_payment_id(db, bid, invoice_id, idempotency_key) {
+        Ok(Some(id)) => id,
+        Ok(None) => {
+            return (
+                None,
+                Some("FAILED".to_string()),
+                None,
+                Some("Recorded sales payment could not be resolved for GL posting.".to_string()),
+            );
+        }
+        Err(e) => {
+            return (None, Some("FAILED".to_string()), None, Some(e.to_string()));
+        }
+    };
+    let pid_str = pid.to_string();
+    let (status, je_no, err) = match get_auto_post_gl(db, bid) {
+        Ok(true) => match post_sales_payment_to_gl(db, bid, pid) {
+            Ok(je) => (Some("POSTED".to_string()), Some(je.doc_number), None),
+            Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+        },
+        Ok(false) => (Some("SKIPPED".to_string()), None, None),
+        Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+    };
+    (Some(pid_str), status, je_no, err)
 }
 
 fn parse_id(raw: &str, field: &str) -> Result<EntityId, (i32, String)> {
@@ -2398,7 +2458,56 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 external_ref.as_deref(),
                 idempotency_key.as_deref(),
             ) {
-                Ok(status) => ok_json(status),
+                Ok(status) => {
+                    let _ = auto_post_sales_payment(
+                        &mut state.db,
+                        bid,
+                        iid,
+                        idempotency_key.as_deref(),
+                    );
+                    ok_json(status)
+                }
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::RecordSalesInvoicePaymentWithGl {
+            invoice_id,
+            method,
+            currency_code,
+            amount_minor,
+            external_ref,
+            idempotency_key,
+        } => {
+            let iid = match parse_id(&invoice_id, "invoice_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match record_sales_invoice_payment(
+                &mut state.db,
+                bid,
+                iid,
+                &method,
+                &currency_code,
+                amount_minor,
+                external_ref.as_deref(),
+                idempotency_key.as_deref(),
+            ) {
+                Ok(invoice_status) => {
+                    let (payment_id, gl_post_status, gl_journal_doc_number, gl_error) =
+                        auto_post_sales_payment(
+                            &mut state.db,
+                            bid,
+                            iid,
+                            idempotency_key.as_deref(),
+                        );
+                    ok_json(SalesPaymentResultDto {
+                        invoice_status,
+                        payment_id,
+                        gl_post_status,
+                        gl_journal_doc_number,
+                        gl_error,
+                    })
+                }
                 Err(e) => map_storage_err(e),
             }
         }
