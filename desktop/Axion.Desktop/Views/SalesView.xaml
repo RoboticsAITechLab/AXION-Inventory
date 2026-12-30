@@ -313,21 +313,30 @@
                 <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Original Fulfilment *" Style="{StaticResource FieldLabelStyle}" />
-                    <ComboBox Width="380" Style="{StaticResource AxionComboBoxStyle}"
+                    <ComboBox AutomationProperties.AutomationId="Sales_ReturnFulfilmentCombo" Width="320" Style="{StaticResource AxionComboBoxStyle}"
                               ItemsSource="{Binding ReturnableFulfilments}"
                               SelectedItem="{Binding SelectedReturnableFulfilment}"
                               DisplayMemberPath="Label"
                               ToolTip="Select an eligible fulfilment to load its returnable lines" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
+                    <TextBlock Text="Original Invoice" Style="{StaticResource FieldLabelStyle}" />
+                    <ComboBox AutomationProperties.AutomationId="Sales_ReturnInvoiceCombo" Width="250" Style="{StaticResource AxionComboBoxStyle}"
+                              ItemsSource="{Binding EligibleSalesReturnInvoices}"
+                              SelectedValue="{Binding SelectedSalesReturnInvoiceId}"
+                              SelectedValuePath="Id"
+                              DisplayMemberPath="Label"
+                              ToolTip="Auto-selected when 1 eligible invoice exists; required explicitly when multiple invoices exist for the same Sales Order" />
+                  </StackPanel>
+                  <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Refund Method" Style="{StaticResource FieldLabelStyle}" />
-                    <ComboBox Width="125" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}" />
+                    <ComboBox AutomationProperties.AutomationId="Sales_ReturnMethodCombo" Width="125" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}" />
                   </StackPanel>
                   <StackPanel Margin="0,0,8,4">
                     <TextBlock Text="Return Reason *" Style="{StaticResource FieldLabelStyle}" />
-                    <TextBox Width="200" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Return reason (required)" />
+                    <TextBox AutomationProperties.AutomationId="Sales_ReturnReasonText" Width="200" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Return reason (required)" />
                   </StackPanel>
-                  <Button Content="Submit Multi-Line Return" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordSalesReturnCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
+                  <Button AutomationProperties.AutomationId="Sales_SubmitReturnBtn" Content="Submit Multi-Line Return" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordSalesReturnCommand}" Margin="0,0,0,4" VerticalAlignment="Bottom" />
                 </WrapPanel>
                 <DataGrid ItemsSource="{Binding ReturnLineEditors}"
                           AutoGenerateColumns="False"

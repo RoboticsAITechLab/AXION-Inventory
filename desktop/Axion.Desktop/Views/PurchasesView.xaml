@@ -64,23 +64,23 @@
               <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Supplier *" Style="{StaticResource FieldLabelStyle}" />
-                  <ComboBox Width="155" Style="{StaticResource AxionComboBoxStyle}"
+                  <ComboBox AutomationProperties.AutomationId="Purchases_PoSupplierCombo" Width="155" Style="{StaticResource AxionComboBoxStyle}"
                             ItemsSource="{Binding SupplierOptions}" SelectedValue="{Binding SelectedSupplierId}" SelectedValuePath="Id" DisplayMemberPath="Label"
                             ToolTip="Select the supplier for this purchase order" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Product *" Style="{StaticResource FieldLabelStyle}" />
-                  <ComboBox Width="195" Style="{StaticResource AxionComboBoxStyle}"
+                  <ComboBox AutomationProperties.AutomationId="Purchases_PoProductCombo" Width="195" Style="{StaticResource AxionComboBoxStyle}"
                             ItemsSource="{Binding ProductOptions}" SelectedValue="{Binding SelectedProductId}" SelectedValuePath="Id" DisplayMemberPath="Label"
                             ToolTip="Select the active product to order" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Qty *" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding OrderQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to order" />
+                  <TextBox AutomationProperties.AutomationId="Purchases_PoQtyText" Width="70" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding OrderQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to order" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Unit Cost *" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="85" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding UnitCostText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Supplier unit cost" />
+                  <TextBox AutomationProperties.AutomationId="Purchases_PoCostText" Width="85" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding UnitCostText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Supplier unit cost" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Discount %" Style="{StaticResource FieldLabelStyle}" />
@@ -98,9 +98,9 @@
                   <TextBox Width="60" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding TaxPercentText, UpdateSourceTrigger=PropertyChanged}"
                            IsEnabled="{Binding IsManualTaxEditable}" ToolTip="Applicable tax rate % (auto-filled when a Tax Profile is selected)" />
                 </StackPanel>
-                <Button Content="+ Create PO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                <Button AutomationProperties.AutomationId="Purchases_CreatePoBtn" Content="+ Create PO" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding CreateOrderCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom"
                         ToolTip="Create a new draft Purchase Order" />
-                <Button Content="Receive GRN" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReceiveFullSelectedOrderCommand}"
+                <Button AutomationProperties.AutomationId="Purchases_ReceiveBtn" Content="Receive GRN" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReceiveFullSelectedOrderCommand}"
                         IsEnabled="{Binding SelectedOrder, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,6,4" VerticalAlignment="Bottom"
                         ToolTip="Receive all remaining ordered lines into stock and create FIFO cost layers" />
                 <Button Content="Partial GRN..." Style="{StaticResource SecondaryButtonStyle}" Click="OnPartialGrnClick"
@@ -205,14 +205,23 @@
             <StackPanel>
               <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
                 <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Original Invoice" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox AutomationProperties.AutomationId="Purchases_ReturnInvoiceCombo" Width="250" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding EligiblePurchaseReturnInvoices}"
+                            SelectedValue="{Binding SelectedPurchaseReturnInvoiceId}"
+                            SelectedValuePath="Id"
+                            DisplayMemberPath="Label"
+                            ToolTip="Auto-selected when 1 eligible invoice exists; required explicitly when multiple invoices exist for the same Purchase Order" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Return Qty *" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="85" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReturnQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to return to supplier (cannot exceed Eligible)" />
+                  <TextBox AutomationProperties.AutomationId="Purchases_ReturnQtyText" Width="85" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReturnQtyText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Quantity to return to supplier (cannot exceed Eligible)" />
                 </StackPanel>
                 <StackPanel Margin="0,0,10,4">
                   <TextBlock Text="Return Reason *" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="240" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Mandatory reason for returning received stock" />
+                  <TextBox AutomationProperties.AutomationId="Purchases_ReturnReasonText" Width="240" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="Mandatory reason for returning received stock" />
                 </StackPanel>
-                <Button Content="Return to Supplier" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding CreatePurchaseReturnCommand}"
+                <Button AutomationProperties.AutomationId="Purchases_ReturnBtn" Content="Return to Supplier" Style="{StaticResource DangerOutlineButtonStyle}" Command="{Binding CreatePurchaseReturnCommand}"
                         IsEnabled="{Binding SelectedGrnItem, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,0,4" VerticalAlignment="Bottom"
                         ToolTip="Record a purchase return against the selected GRN line and deduct stock" />
               </WrapPanel>
@@ -253,6 +262,12 @@
                   <ComboBox AutomationProperties.AutomationId="Purchases_InvSupplierCombo" Width="170" Style="{StaticResource AxionComboBoxStyle}"
                             ItemsSource="{Binding SupplierOptions}" SelectedValue="{Binding SelectedSupplierId}" SelectedValuePath="Id" DisplayMemberPath="Label"
                             ToolTip="Select the supplier who issued this invoice" />
+                </StackPanel>
+                <StackPanel Margin="0,0,8,4">
+                  <TextBlock Text="Purchase Order" Style="{StaticResource FieldLabelStyle}" />
+                  <ComboBox AutomationProperties.AutomationId="Purchases_InvPoCombo" Width="220" Style="{StaticResource AxionComboBoxStyle}"
+                            ItemsSource="{Binding PurchaseOrderOptions}" SelectedValue="{Binding SelectedInvoicePoId}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                            ToolTip="Optional: link this supplier invoice to a specific Purchase Order for 3-way matching and exact return-tax tracking" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Supplier Invoice # *" Style="{StaticResource FieldLabelStyle}" />

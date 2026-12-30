@@ -1865,6 +1865,34 @@ pub fn create_purchase_return(
     reason: &str,
     idempotency_key: Option<&str>,
 ) -> Result<String, StorageError> {
+    create_purchase_return_with_invoice(
+        db,
+        business_id,
+        grn_item_id,
+        quantity_scaled,
+        unit_cost_minor,
+        reason,
+        idempotency_key,
+        None,
+    )
+}
+
+/// Records a Purchase Return against a GRN item with an optional explicit `original_invoice_id`.
+///
+/// Safety rule: when multiple non-cancelled purchase invoices exist for the same Purchase Order
+/// and `original_invoice_id` is `None`, the return is **rejected** rather than silently
+/// selecting the latest invoice.
+#[allow(clippy::too_many_arguments)]
+pub fn create_purchase_return_with_invoice(
+    db: &mut Database,
+    business_id: EntityId,
+    grn_item_id: EntityId,
+    quantity_scaled: i64,
+    unit_cost_minor: i64,
+    reason: &str,
+    idempotency_key: Option<&str>,
+    original_invoice_id: Option<EntityId>,
+) -> Result<String, StorageError> {
     if quantity_scaled <= 0 {
         return Err(StorageError::Conflict(
             "Return quantity must be positive.".to_owned(),
@@ -1889,23 +1917,26 @@ pub fn create_purchase_return(
             }
         }
 
-        let (grn_id_b, supplier_id_b, product_id_b, accepted, returned, currency_code): (
+        let (grn_id_b, supplier_id_b, product_id_b, accepted, returned, currency_code, po_unit_cost): (
             Vec<u8>,
             Vec<u8>,
             Vec<u8>,
             i64,
             i64,
             String,
+            i64,
         ) = tx.query_row(
             "SELECT g.id, g.supplier_id, gi.product_id, gi.accepted_scaled, gi.returned_scaled,
-                    COALESCE(po.currency_code, b.default_currency)
+                    COALESCE(po.currency_code, b.default_currency),
+                    COALESCE(poi.unit_cost_minor, 0)
              FROM goods_receipt_items gi
              INNER JOIN goods_receipts g ON g.id = gi.grn_id
+             LEFT JOIN purchase_order_items poi ON poi.id = gi.po_item_id
              LEFT JOIN purchase_orders po ON po.id = g.po_id
              INNER JOIN businesses b ON b.id = g.business_id
              WHERE gi.id = ?1 AND g.business_id = ?2",
             params![grn_item_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
         )?;
         let eligible = accepted.saturating_sub(returned);
         if quantity_scaled > eligible {
@@ -1916,17 +1947,107 @@ pub fn create_purchase_return(
 
         let grn_id = read_id(grn_id_b)?;
         let product_id = read_id(product_id_b)?;
+        let effective_unit_cost = if unit_cost_minor > 0 {
+            unit_cost_minor
+        } else {
+            po_unit_cost.max(0)
+        };
         let line_total = i64::try_from(
-            (i128::from(quantity_scaled) * i128::from(unit_cost_minor.max(0))) / 10_000,
+            (i128::from(quantity_scaled) * i128::from(effective_unit_cost)) / 10_000,
         )
         .unwrap_or(0);
         let ret_id = EntityId::new_v7();
         let doc_no = next_doc_number(tx, business_id, "PRET", "PRET")?;
         let now = UtcTimestamp::now().epoch_millis();
 
+        // Resolve exact original purchase invoice — NEVER silently pick the latest invoice!
+        let linked_pinv: Option<(Vec<u8>, i64, i64)> = if let Some(explicit_id) = original_invoice_id {
+            let row: Option<(Vec<u8>, i64, i64)> = tx
+                .query_row(
+                    "SELECT pi.id, pi.total_minor, pi.tax_minor
+                     FROM goods_receipts g
+                     INNER JOIN purchase_invoices pi ON pi.id = ?3 AND pi.po_id = g.po_id AND pi.business_id = g.business_id
+                     WHERE g.id = ?1 AND g.business_id = ?2 AND pi.status != 'CANCELLED'",
+                    params![
+                        grn_id.as_bytes().as_slice(),
+                        business_id.as_bytes().as_slice(),
+                        explicit_id.as_bytes().as_slice()
+                    ],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )
+                .optional()?;
+            if row.is_none() {
+                return Err(StorageError::Conflict(
+                    "Specified original purchase invoice was not found, is cancelled, or does not belong to this GRN's purchase order."
+                        .to_owned(),
+                ));
+            }
+            row
+        } else {
+            let mut pinv_stmt = tx.prepare(
+                "SELECT pi.id, pi.total_minor, pi.tax_minor
+                 FROM goods_receipts g
+                 INNER JOIN purchase_invoices pi ON pi.po_id = g.po_id AND pi.business_id = g.business_id
+                 WHERE g.id = ?1 AND g.business_id = ?2 AND pi.status != 'CANCELLED'
+                 LIMIT 2",
+            )?;
+            let candidates: Vec<(Vec<u8>, i64, i64)> = pinv_stmt
+                .query_map(
+                    params![grn_id.as_bytes().as_slice(), business_id.as_bytes().as_slice()],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                )?
+                .collect::<Result<Vec<_>, _>>()?;
+            if candidates.len() > 1 {
+                return Err(StorageError::Conflict(
+                    "Multiple purchase invoices exist for this purchase order. Specify the exact original_invoice_id to prevent reversing input tax from the wrong invoice."
+                        .to_owned(),
+                ));
+            }
+            candidates.into_iter().next()
+        };
+
+        let (original_pinv_b, tax_minor, taxable_minor, credit_total_minor): (
+            Option<Vec<u8>>,
+            i64,
+            i64,
+            i64,
+        ) = if let Some((pinv_b, inv_total, inv_tax)) = linked_pinv {
+            let inv_net = inv_total.saturating_sub(inv_tax);
+            if inv_tax > 0 && inv_net > 0 && line_total > 0 {
+                let (already_taxable, already_tax): (i64, i64) = tx.query_row(
+                    "SELECT COALESCE(SUM(taxable_minor), 0), COALESCE(SUM(tax_minor), 0)
+                     FROM purchase_returns
+                     WHERE business_id = ?1 AND original_invoice_id = ?2",
+                    params![business_id.as_bytes().as_slice(), pinv_b.as_slice()],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )?;
+                let rem_tax = inv_tax.saturating_sub(already_tax).max(0);
+                let rem_net = inv_net.saturating_sub(already_taxable).max(0);
+                let rev_tax = if line_total >= rem_net && rem_net > 0 {
+                    rem_tax
+                } else {
+                    let num = i128::from(line_total) * i128::from(inv_tax)
+                        + i128::from(inv_net) / 2;
+                    i64::try_from(num / i128::from(inv_net))
+                        .unwrap_or(0)
+                        .clamp(0, rem_tax)
+                };
+                (
+                    Some(pinv_b),
+                    rev_tax,
+                    line_total,
+                    line_total.saturating_add(rev_tax),
+                )
+            } else {
+                (Some(pinv_b), 0, line_total, line_total)
+            }
+        } else {
+            (None, 0, line_total, line_total)
+        };
+
         tx.execute(
-            "INSERT INTO purchase_returns (id, business_id, grn_id, supplier_id, doc_number, currency_code, credit_total_minor, reason, idempotency_key, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            "INSERT INTO purchase_returns (id, business_id, grn_id, supplier_id, doc_number, currency_code, credit_total_minor, original_invoice_id, tax_minor, taxable_minor, reason, idempotency_key, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 ret_id.as_bytes().as_slice(),
                 business_id.as_bytes().as_slice(),
@@ -1934,12 +2055,67 @@ pub fn create_purchase_return(
                 supplier_id_b.as_slice(),
                 doc_no,
                 currency_code,
-                line_total,
+                credit_total_minor,
+                original_pinv_b.as_deref(),
+                tax_minor,
+                taxable_minor,
                 reason.trim(),
                 idempotency_key,
                 now,
             ],
         )?;
+
+        if let Some(ref pinv_b) = original_pinv_b
+            && tax_minor > 0
+        {
+            let mut comp_stmt = tx.prepare(
+                "SELECT component_code, component_label, rate_bps, tax_minor
+                 FROM tax_breakdown_lines
+                 WHERE business_id = ?1 AND document_type = 'PURCHASE_INVOICE' AND document_id = ?2
+                 ORDER BY rowid ASC",
+            )?;
+            let comps: Vec<(String, String, i64, i64)> = comp_stmt
+                .query_map(
+                    params![business_id.as_bytes().as_slice(), pinv_b.as_slice()],
+                    |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                )?
+                .collect::<Result<Vec<_>, _>>()?;
+            let comp_sum: i64 = comps.iter().map(|c| c.3.max(0)).sum();
+            if comp_sum > 0 {
+                let mut allocated = 0i64;
+                for (i, (code, label, rate_bps, c_tax)) in comps.iter().enumerate() {
+                    let share = if i + 1 == comps.len() {
+                        tax_minor.saturating_sub(allocated).max(0)
+                    } else {
+                        let num = i128::from(tax_minor) * i128::from((*c_tax).max(0))
+                            + i128::from(comp_sum) / 2;
+                        i64::try_from(num / i128::from(comp_sum))
+                            .unwrap_or(0)
+                            .min(tax_minor.saturating_sub(allocated).max(0))
+                    };
+                    allocated = allocated.saturating_add(share);
+                    tx.execute(
+                        "INSERT INTO return_tax_snapshot_lines (
+                            id, business_id, return_type, return_id, original_invoice_id,
+                            component_code, component_label, rate_bps, reversed_tax_minor,
+                            currency_code, created_at
+                         ) VALUES (?1, ?2, 'PURCHASE_RETURN', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                        params![
+                            EntityId::new_v7().as_bytes().as_slice(),
+                            business_id.as_bytes().as_slice(),
+                            ret_id.as_bytes().as_slice(),
+                            pinv_b.as_slice(),
+                            code,
+                            label,
+                            rate_bps,
+                            share,
+                            currency_code,
+                            now,
+                        ],
+                    )?;
+                }
+            }
+        }
         tx.execute(
             "INSERT INTO purchase_return_items (id, return_id, grn_item_id, product_id, quantity_scaled, unit_cost_minor, line_total_minor)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -1949,7 +2125,7 @@ pub fn create_purchase_return(
                 grn_item_id.as_bytes().as_slice(),
                 product_id.as_bytes().as_slice(),
                 quantity_scaled,
-                unit_cost_minor.max(0),
+                effective_unit_cost,
                 line_total,
             ],
         )?;
@@ -1965,7 +2141,7 @@ pub fn create_purchase_return(
             product_id,
             MovementType::SupplierReturn,
             neg,
-            Some(unit_cost_minor.max(0)),
+            Some(effective_unit_cost),
             "PURCHASE_RETURN",
             ret_id,
             &doc_no,

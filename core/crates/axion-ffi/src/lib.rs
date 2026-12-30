@@ -28,20 +28,23 @@ use axion_storage::{
     SalesOrderSummary, SalesReturnSummary, SoItemSummary, SortDirection, StockMovementView,
     StockStatusFilter, StorageError, SupplierRecord, UnitRecord, UpdateProductInput, archive_brand,
     archive_category, archive_product, archive_supplier, create_brand, create_category,
-    create_customer, create_multiline_sales_return, create_product, create_purchase_invoice,
-    create_purchase_order, create_purchase_return, create_requisition, create_sales_order,
-    create_sales_return_for_fulfilment, create_supplier, create_unit, create_verified_backup,
-    delete_product, ensure_default_business, find_sales_payment_id, fulfil_sales_order_line,
-    get_auto_post_gl, get_inventory_overview, get_product, get_product_stock_detail,
-    get_sales_return_detail, issue_sales_invoice, list_brands, list_categories, list_customers,
-    list_grn_items, list_inventory, list_po_items, list_products, list_purchase_invoices,
-    list_purchase_orders, list_requisitions, list_returnable_fulfilments, list_sales_invoices,
-    list_sales_orders, list_sales_returns, list_so_items, list_stock_movements, list_suppliers,
-    list_units, post_purchase_invoice_to_gl, post_sales_invoice_to_gl, post_sales_payment_to_gl,
-    receive_po_goods, reconcile_inventory, record_damaged_goods, record_expired_goods,
-    record_opening_stock, record_sales_invoice_payment, record_stock_adjustment, record_stock_in,
-    record_stock_out, restore_category, restore_product, run_migrations, update_brand,
-    update_category, update_product, update_requisition_status, verify_backup_file,
+    create_customer, create_multiline_sales_return_with_invoice, create_product,
+    create_purchase_invoice, create_purchase_order, create_purchase_return_with_invoice,
+    create_requisition, create_sales_order, create_sales_return_for_fulfilment, create_supplier,
+    create_unit, create_verified_backup, delete_product, ensure_default_business,
+    find_fulfilment_id_by_doc_no, find_purchase_return_id_by_doc_no, find_sales_payment_id,
+    find_sales_return_id_by_doc_no, fulfil_sales_order_line, get_auto_post_gl,
+    get_inventory_overview, get_product, get_product_stock_detail, get_sales_return_detail,
+    issue_sales_invoice, list_brands, list_categories, list_customers, list_grn_items,
+    list_inventory, list_po_items, list_products, list_purchase_invoices, list_purchase_orders,
+    list_requisitions, list_returnable_fulfilments, list_sales_invoices, list_sales_orders,
+    list_sales_returns, list_so_items, list_stock_movements, list_suppliers, list_units,
+    post_cogs_for_fulfilment_to_gl, post_purchase_invoice_to_gl, post_purchase_return_to_gl,
+    post_sales_invoice_to_gl, post_sales_payment_to_gl, post_sales_return_to_gl, receive_po_goods,
+    reconcile_inventory, record_damaged_goods, record_expired_goods, record_opening_stock,
+    record_sales_invoice_payment, record_stock_adjustment, record_stock_in, record_stock_out,
+    restore_category, restore_product, run_migrations, update_brand, update_category,
+    update_product, update_requisition_status, verify_backup_file,
 };
 use serde::{Deserialize, Serialize};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -371,6 +374,8 @@ enum Command {
         unit_cost_minor: i64,
         reason: String,
         idempotency_key: Option<String>,
+        #[serde(default)]
+        original_invoice_id: Option<String>,
     },
     ListPurchaseInvoices,
     CreatePurchaseInvoice {
@@ -391,6 +396,8 @@ enum Command {
         reason: String,
         #[serde(default)]
         idempotency_key: Option<String>,
+        #[serde(default)]
+        original_invoice_id: Option<String>,
     },
     GetSalesReturnDetail {
         return_id: String,
@@ -1492,17 +1499,20 @@ fn err_json(status: i32, code: &'static str, message: String) -> (i32, String) {
 }
 
 fn map_storage_err(err: StorageError) -> (i32, String) {
-    let code = match &err {
-        StorageError::Domain(_) => "VALIDATION_ERROR",
-        StorageError::NotFound(_) => "NOT_FOUND",
-        StorageError::Conflict(_) => "CONFLICT",
-        StorageError::MigrationChecksumMismatch { .. } => "MIGRATION_ERROR",
-        StorageError::BackupVerificationFailed(_) | StorageError::BackupAlreadyExists(_) => {
-            "BACKUP_ERROR"
+    let (code, message) = match &err {
+        StorageError::Domain(axion_domain::DomainError::Validation { message, .. }) => {
+            ("VALIDATION_ERROR", message.clone())
         }
-        StorageError::Sqlite(_) | StorageError::Io(_) => "STORAGE_ERROR",
+        StorageError::Domain(_) => ("VALIDATION_ERROR", err.to_string()),
+        StorageError::NotFound(_) => ("NOT_FOUND", err.to_string()),
+        StorageError::Conflict(_) => ("CONFLICT", err.to_string()),
+        StorageError::MigrationChecksumMismatch { .. } => ("MIGRATION_ERROR", err.to_string()),
+        StorageError::BackupVerificationFailed(_) | StorageError::BackupAlreadyExists(_) => {
+            ("BACKUP_ERROR", err.to_string())
+        }
+        StorageError::Sqlite(_) | StorageError::Io(_) => ("STORAGE_ERROR", err.to_string()),
     };
-    err_json(STATUS_ERROR, code, err.to_string())
+    err_json(STATUS_ERROR, code, message)
 }
 
 /// Resolves the sales payment ID written by `record_sales_invoice_payment` (preferring
@@ -1543,6 +1553,37 @@ fn auto_post_sales_payment(
         Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
     };
     (Some(pid_str), status, je_no, err)
+}
+
+/// Best-effort FIFO COGS GL posting immediately after sales fulfilment when `auto_post_gl` is enabled.
+/// Zero-cost / no-FIFO-layer fulfilments return `SKIPPED` without failing the fulfilment.
+fn auto_post_fulfilment_cogs(db: &mut Database, bid: EntityId, doc_no: &str) {
+    if !matches!(get_auto_post_gl(db, bid), Ok(true)) {
+        return;
+    }
+    if let Ok(Some(fid)) = find_fulfilment_id_by_doc_no(db, bid, doc_no) {
+        let _ = post_cogs_for_fulfilment_to_gl(db, bid, fid);
+    }
+}
+
+/// Best-effort Sales Return GL posting immediately after return creation when `auto_post_gl` is enabled.
+fn auto_post_sales_return(db: &mut Database, bid: EntityId, doc_no: &str) {
+    if !matches!(get_auto_post_gl(db, bid), Ok(true)) {
+        return;
+    }
+    if let Ok(Some(rid)) = find_sales_return_id_by_doc_no(db, bid, doc_no) {
+        let _ = post_sales_return_to_gl(db, bid, rid);
+    }
+}
+
+/// Best-effort Purchase Return GL posting immediately after return creation when `auto_post_gl` is enabled.
+fn auto_post_purchase_return(db: &mut Database, bid: EntityId, doc_no: &str) {
+    if !matches!(get_auto_post_gl(db, bid), Ok(true)) {
+        return;
+    }
+    if let Ok(Some(rid)) = find_purchase_return_id_by_doc_no(db, bid, doc_no) {
+        let _ = post_purchase_return_to_gl(db, bid, rid);
+    }
 }
 
 fn parse_id(raw: &str, field: &str) -> Result<EntityId, (i32, String)> {
@@ -2382,7 +2423,10 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 quantity_scaled,
                 idempotency_key.as_deref(),
             ) {
-                Ok(doc_no) => ok_json(doc_no),
+                Ok(doc_no) => {
+                    auto_post_fulfilment_cogs(&mut state.db, bid, &doc_no);
+                    ok_json(doc_no)
+                }
                 Err(e) => map_storage_err(e),
             }
         }
@@ -2555,12 +2599,18 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
             unit_cost_minor,
             reason,
             idempotency_key,
+            original_invoice_id,
         } => {
             let gid = match parse_id(&grn_item_id, "grn_item_id") {
                 Ok(v) => v,
                 Err(e) => return e,
             };
-            match create_purchase_return(
+            let orig_inv = match parse_opt_id(original_invoice_id.as_deref(), "original_invoice_id")
+            {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match create_purchase_return_with_invoice(
                 &mut state.db,
                 bid,
                 gid,
@@ -2568,8 +2618,12 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 unit_cost_minor,
                 &reason,
                 idempotency_key.as_deref(),
+                orig_inv,
             ) {
-                Ok(doc_no) => ok_json(doc_no),
+                Ok(doc_no) => {
+                    auto_post_purchase_return(&mut state.db, bid, &doc_no);
+                    ok_json(doc_no)
+                }
                 Err(e) => map_storage_err(e),
             }
         }
@@ -2640,8 +2694,14 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
             refund_method,
             reason,
             idempotency_key,
+            original_invoice_id,
         } => {
             let fid = match parse_id(&fulfilment_id, "fulfilment_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let orig_inv = match parse_opt_id(original_invoice_id.as_deref(), "original_invoice_id")
+            {
                 Ok(v) => v,
                 Err(e) => return e,
             };
@@ -2658,7 +2718,7 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                     restock: l.restock,
                 });
             }
-            match create_multiline_sales_return(
+            match create_multiline_sales_return_with_invoice(
                 &mut state.db,
                 bid,
                 fid,
@@ -2666,8 +2726,12 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 &refund_method,
                 &reason,
                 idempotency_key.as_deref(),
+                orig_inv,
             ) {
-                Ok(doc_no) => ok_json(doc_no),
+                Ok(doc_no) => {
+                    auto_post_sales_return(&mut state.db, bid, &doc_no);
+                    ok_json(doc_no)
+                }
                 Err(e) => map_storage_err(e),
             }
         }
@@ -3510,7 +3574,10 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 fid,
                 idempotency_key.as_deref(),
             ) {
-                Ok(doc_no) => ok_json(doc_no),
+                Ok(doc_no) => {
+                    auto_post_sales_return(&mut state.db, bid, &doc_no);
+                    ok_json(doc_no)
+                }
                 Err(e) => map_storage_err(e),
             }
         }

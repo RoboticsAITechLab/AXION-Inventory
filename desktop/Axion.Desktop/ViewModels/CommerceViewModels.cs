@@ -1038,6 +1038,10 @@ public sealed partial class PurchasesViewModel : ObservableObject
     [ObservableProperty] private GrnItemDto? _selectedGrnItem;
     [ObservableProperty] private string _returnQtyText = "1";
     [ObservableProperty] private string _returnReason = string.Empty;
+    public ObservableCollection<LookupOption> EligiblePurchaseReturnInvoices { get; } = [];
+    [ObservableProperty] private string? _selectedPurchaseReturnInvoiceId;
+    public ObservableCollection<LookupOption> PurchaseOrderOptions { get; } = [];
+    [ObservableProperty] private string? _selectedInvoicePoId;
     [ObservableProperty] private string _supInvNo = string.Empty;
     [ObservableProperty] private string _supInvTotalText = "0.00";
 
@@ -1477,6 +1481,21 @@ public sealed partial class PurchasesViewModel : ObservableObject
         {
             _allPurchaseInvoices.AddRange(pinvRes.Data);
         }
+        var eligiblePinvs = _allPurchaseInvoices
+            .Where(i => !string.Equals(i.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase))
+            .Select(i => new LookupOption(i.Id, $"{i.DocNumber} ({i.SupplierInvoiceNo}) — {i.FormattedTotal}"))
+            .ToList();
+        EligiblePurchaseReturnInvoices.Clear();
+        foreach (var opt in eligiblePinvs)
+        {
+            EligiblePurchaseReturnInvoices.Add(opt);
+        }
+        SelectedPurchaseReturnInvoiceId = eligiblePinvs.Count == 1 ? eligiblePinvs[0].Id : null;
+        PurchaseOrderOptions.Clear();
+        foreach (var o in _allOrders)
+        {
+            PurchaseOrderOptions.Add(new LookupOption(o.Id, $"{o.DocNumber} — {o.SupplierName} — {o.FormattedTotal}"));
+        }
         ApplyPinvoiceFilter();
         var invDueMinor = _allPurchaseInvoices.Sum(p => Math.Max(0, p.TotalMinor - p.PaidMinor));
         OutstandingInvDisplay = ActiveCurrencyContext.FormatMinor(invDueMinor);
@@ -1575,7 +1594,8 @@ public sealed partial class PurchasesViewModel : ObservableObject
             (long)Math.Round(q * 10_000m),
             0,
             ReturnReason,
-            Guid.NewGuid().ToString("N"));
+            Guid.NewGuid().ToString("N"),
+            SelectedPurchaseReturnInvoiceId);
         if (!res.IsSuccess)
         {
             ErrorMessage = res.Error?.Message;
@@ -1598,7 +1618,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
         }
         var res = await _commerce.CreatePurchaseInvoiceAsync(
             SelectedSupplierId,
-            SelectedOrder?.Id,
+            SelectedInvoicePoId ?? SelectedOrder?.Id,
             SupInvNo,
             ActiveCurrencyContext.CurrencyCode,
             (long)Math.Round(total * 100m),
@@ -2105,6 +2125,8 @@ public sealed partial class SalesViewModel : ObservableObject
     [ObservableProperty] private string _returnRefundText = "0.00";
     [ObservableProperty] private bool _returnRestock = true;
     [ObservableProperty] private string _returnReason = string.Empty;
+    public ObservableCollection<LookupOption> EligibleSalesReturnInvoices { get; } = [];
+    [ObservableProperty] private string? _selectedSalesReturnInvoiceId;
     [ObservableProperty] private ReturnableFulfilmentLineDto? _selectedReturnableFulfilment;
     [ObservableProperty] private bool _isSubmittingReturn;
     [ObservableProperty] private SalesReturnDto? _selectedSalesReturn;
@@ -2244,6 +2266,17 @@ public sealed partial class SalesViewModel : ObservableObject
         {
             _allInvoices.AddRange(invRes.Data);
         }
+        var eligibleSinvs = _allInvoices
+            .Where(i => !string.Equals(i.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(i.Status, "VOID", StringComparison.OrdinalIgnoreCase))
+            .Select(i => new LookupOption(i.Id, $"{i.DocNumber} — {i.CustomerDisplay} — {i.FormattedTotal}"))
+            .ToList();
+        EligibleSalesReturnInvoices.Clear();
+        foreach (var opt in eligibleSinvs)
+        {
+            EligibleSalesReturnInvoices.Add(opt);
+        }
+        SelectedSalesReturnInvoiceId = eligibleSinvs.Count == 1 ? eligibleSinvs[0].Id : null;
         ApplyInvoiceFilter();
 
         var fulRes = await _commerce.ListReturnableFulfilmentsAsync();
@@ -2343,7 +2376,8 @@ public sealed partial class SalesViewModel : ObservableObject
                 reqLines,
                 PaymentMethod,
                 ReturnReason.Trim(),
-                idemKey);
+                idemKey,
+                SelectedSalesReturnInvoiceId);
             if (!res.IsSuccess)
             {
                 ErrorMessage = res.Error?.Message ?? "Failed to record multi-line sales return.";

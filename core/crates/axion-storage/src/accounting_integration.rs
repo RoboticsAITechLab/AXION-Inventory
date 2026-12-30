@@ -544,3 +544,396 @@ pub fn get_gst_summary(
         basis_note: "Preparation/reconciliation summary derived from stored invoice tax snapshots and GL accounts 2100/1400. Not a direct tax authority portal filing.".to_owned(),
     })
 }
+
+/// Resolves a `sales_fulfilments.id` by its document number (`SHP-...`).
+pub fn find_fulfilment_id_by_doc_no(
+    db: &Database,
+    business_id: EntityId,
+    doc_number: &str,
+) -> Result<Option<EntityId>, StorageError> {
+    let bytes: Option<[u8; 16]> = db
+        .connection()
+        .query_row(
+            "SELECT id FROM sales_fulfilments
+             WHERE business_id = ?1 AND doc_number = ?2
+             LIMIT 1",
+            params![business_id.as_bytes().as_slice(), doc_number.trim()],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(bytes.map(EntityId::from_bytes))
+}
+
+/// Computes the exact integer FIFO cost consumed for a sales fulfilment.
+/// Uses `i128` accumulation so large quantities/costs never overflow or touch floats.
+pub fn compute_fulfilment_fifo_cogs_minor(
+    db: &Database,
+    business_id: EntityId,
+    fulfilment_id: EntityId,
+) -> Result<i64, StorageError> {
+    let mut stmt = db.connection().prepare(
+        "SELECT qty_consumed_scaled, unit_cost_minor
+         FROM inventory_valuation_layer_consumptions
+         WHERE business_id = ?1 AND fulfilment_id = ?2",
+    )?;
+    let rows = stmt.query_map(
+        params![
+            business_id.as_bytes().as_slice(),
+            fulfilment_id.as_bytes().as_slice()
+        ],
+        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
+    )?;
+    let mut total: i128 = 0;
+    for row in rows {
+        let (qty_scaled, unit_cost_minor) = row?;
+        let line_cost =
+            (i128::from(qty_scaled.max(0)) * i128::from(unit_cost_minor.max(0))) / 10_000;
+        total = total
+            .checked_add(line_cost)
+            .ok_or_else(|| StorageError::Conflict("FIFO COGS total overflow.".to_owned()))?;
+    }
+    i64::try_from(total)
+        .map_err(|_| StorageError::Conflict("FIFO COGS total exceeds i64 range.".to_owned()))
+}
+
+/// Automatically posts FIFO COGS for a Sales Fulfilment to the General Ledger (idempotent).
+///
+/// Mapping (derived strictly from `inventory_valuation_layer_consumptions`):
+/// - Dr `5000` Cost of Goods Sold = exact consumed FIFO cost
+/// - Cr `1300` Inventory Asset    = exact consumed FIFO cost
+pub fn post_cogs_for_fulfilment_to_gl(
+    db: &mut Database,
+    business_id: EntityId,
+    fulfilment_id: EntityId,
+) -> Result<JournalEntrySummary, StorageError> {
+    let idem_key = format!("auto-cogs-ful-{fulfilment_id}");
+    if let Some(existing) = find_existing_journal(db, business_id, &idem_key)? {
+        return Ok(existing);
+    }
+
+    let row: Option<(String, i64)> = db
+        .connection()
+        .query_row(
+            "SELECT doc_number, dispatch_date_ms
+             FROM sales_fulfilments WHERE id = ?1 AND business_id = ?2",
+            params![
+                fulfilment_id.as_bytes().as_slice(),
+                business_id.as_bytes().as_slice()
+            ],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    let Some((doc_no, dispatch_date_ms)) = row else {
+        return Err(StorageError::NotFound(
+            "Sales fulfilment not found.".to_owned(),
+        ));
+    };
+
+    let cogs_minor = compute_fulfilment_fifo_cogs_minor(db, business_id, fulfilment_id)?;
+    if cogs_minor <= 0 {
+        return Err(StorageError::Conflict(format!(
+            "No positive FIFO cost layers consumed for fulfilment '{doc_no}'."
+        )));
+    }
+
+    let cogs_acct = find_account_id_str(db, business_id, "5000")?;
+    let inv_acct = find_account_id_str(db, business_id, "1300")?;
+
+    create_and_post_journal(
+        db,
+        business_id,
+        dispatch_date_ms,
+        &format!("Auto-post FIFO COGS for Fulfilment {doc_no}"),
+        "SALES_FULFILMENT_COGS",
+        Some(&fulfilment_id.to_string()),
+        Some(&idem_key),
+        &[
+            JournalLineInput {
+                account_id: cogs_acct,
+                debit_minor: cogs_minor,
+                credit_minor: 0,
+                memo: Some(format!("FIFO COGS for {doc_no}")),
+            },
+            JournalLineInput {
+                account_id: inv_acct,
+                debit_minor: 0,
+                credit_minor: cogs_minor,
+                memo: Some(format!("Inventory issued for {doc_no}")),
+            },
+        ],
+    )
+}
+
+/// Resolves a `returns.id` (sales return) by its document number (`SRET-...`).
+pub fn find_sales_return_id_by_doc_no(
+    db: &Database,
+    business_id: EntityId,
+    doc_number: &str,
+) -> Result<Option<EntityId>, StorageError> {
+    let bytes: Option<[u8; 16]> = db
+        .connection()
+        .query_row(
+            "SELECT id FROM returns
+             WHERE business_id = ?1 AND document_number = ?2
+             LIMIT 1",
+            params![business_id.as_bytes().as_slice(), doc_number.trim()],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(bytes.map(EntityId::from_bytes))
+}
+
+/// Computes the exact integer FIFO cost restored by a sales return.
+pub fn compute_sales_return_restored_cost_minor(
+    db: &Database,
+    business_id: EntityId,
+    return_id: EntityId,
+) -> Result<i64, StorageError> {
+    let mut stmt = db.connection().prepare(
+        "SELECT qty_restored_scaled, unit_cost_minor
+         FROM inventory_valuation_layer_returns
+         WHERE business_id = ?1 AND return_id = ?2",
+    )?;
+    let rows = stmt.query_map(
+        params![
+            business_id.as_bytes().as_slice(),
+            return_id.as_bytes().as_slice()
+        ],
+        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
+    )?;
+    let mut total: i128 = 0;
+    for row in rows {
+        let (qty_scaled, unit_cost_minor) = row?;
+        let line_cost =
+            (i128::from(qty_scaled.max(0)) * i128::from(unit_cost_minor.max(0))) / 10_000;
+        total = total
+            .checked_add(line_cost)
+            .ok_or_else(|| StorageError::Conflict("Sales return FIFO cost overflow.".to_owned()))?;
+    }
+    i64::try_from(total)
+        .map_err(|_| StorageError::Conflict("Sales return FIFO cost exceeds i64 range.".to_owned()))
+}
+
+/// Automatically posts a Sales Return to the General Ledger (idempotent).
+///
+/// Mapping:
+/// - Revenue / Refund leg (when `total_return_minor > 0`):
+///   - Dr `4000` Sales Revenue = `total_return_minor`
+///   - Cr `1000` Cash (if CASH refund) / `1010` Bank (other refund) / `1200` AR (no refund)
+/// - Restock / COGS reversal leg (when FIFO layers were restored):
+///   - Dr `1300` Inventory Asset    = `restored_cost_minor`
+///   - Cr `5000` Cost of Goods Sold = `restored_cost_minor`
+pub fn post_sales_return_to_gl(
+    db: &mut Database,
+    business_id: EntityId,
+    return_id: EntityId,
+) -> Result<JournalEntrySummary, StorageError> {
+    let idem_key = format!("auto-sret-{return_id}");
+    if let Some(existing) = find_existing_journal(db, business_id, &idem_key)? {
+        return Ok(existing);
+    }
+
+    let row: Option<(String, i64, i64, i64)> = db
+        .connection()
+        .query_row(
+            "SELECT document_number, total_return_minor, tax_minor, created_at
+             FROM returns WHERE id = ?1 AND business_id = ?2",
+            params![
+                return_id.as_bytes().as_slice(),
+                business_id.as_bytes().as_slice()
+            ],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()?;
+    let Some((doc_no, total_return_minor, tax_minor, created_at)) = row else {
+        return Err(StorageError::NotFound("Sales return not found.".to_owned()));
+    };
+
+    let refund_method: Option<String> = db
+        .connection()
+        .query_row(
+            "SELECT method FROM refunds
+             WHERE business_id = ?1 AND return_id = ?2
+             ORDER BY created_at DESC LIMIT 1",
+            params![
+                business_id.as_bytes().as_slice(),
+                return_id.as_bytes().as_slice()
+            ],
+            |r| r.get(0),
+        )
+        .optional()?;
+
+    let restored_cost_minor = compute_sales_return_restored_cost_minor(db, business_id, return_id)?;
+    let refund_minor = total_return_minor.max(0);
+    let rev_tax_minor = tax_minor.max(0).min(refund_minor);
+    let net_revenue_minor = refund_minor.saturating_sub(rev_tax_minor);
+    if refund_minor <= 0 && restored_cost_minor <= 0 {
+        return Err(StorageError::Conflict(format!(
+            "Sales return '{doc_no}' has zero refund and zero restored FIFO cost."
+        )));
+    }
+
+    let mut lines = Vec::new();
+    if refund_minor > 0 {
+        let credit_acct = match refund_method.as_deref() {
+            Some(m) if m.eq_ignore_ascii_case("CASH") => {
+                find_account_id_str(db, business_id, "1000")?
+            }
+            Some(_) => find_account_id_str(db, business_id, "1010")?,
+            None => find_account_id_str(db, business_id, "1200")?,
+        };
+        let memo_credit = match refund_method.as_deref() {
+            Some(m) => format!("Refund via {m} ({doc_no})"),
+            None => format!("AR credit for {doc_no}"),
+        };
+        if net_revenue_minor > 0 {
+            let rev_acct = find_account_id_str(db, business_id, "4000")?;
+            lines.push(JournalLineInput {
+                account_id: rev_acct,
+                debit_minor: net_revenue_minor,
+                credit_minor: 0,
+                memo: Some(format!("Sales return revenue reversal ({doc_no})")),
+            });
+        }
+        if rev_tax_minor > 0 {
+            let out_tax_acct = find_account_id_str(db, business_id, "2100")?;
+            lines.push(JournalLineInput {
+                account_id: out_tax_acct,
+                debit_minor: rev_tax_minor,
+                credit_minor: 0,
+                memo: Some(format!("Output tax reversal ({doc_no})")),
+            });
+        }
+        lines.push(JournalLineInput {
+            account_id: credit_acct,
+            debit_minor: 0,
+            credit_minor: refund_minor,
+            memo: Some(memo_credit),
+        });
+    }
+    if restored_cost_minor > 0 {
+        let inv_acct = find_account_id_str(db, business_id, "1300")?;
+        let cogs_acct = find_account_id_str(db, business_id, "5000")?;
+        lines.push(JournalLineInput {
+            account_id: inv_acct,
+            debit_minor: restored_cost_minor,
+            credit_minor: 0,
+            memo: Some(format!("Inventory restocked ({doc_no})")),
+        });
+        lines.push(JournalLineInput {
+            account_id: cogs_acct,
+            debit_minor: 0,
+            credit_minor: restored_cost_minor,
+            memo: Some(format!("COGS reversed ({doc_no})")),
+        });
+    }
+
+    create_and_post_journal(
+        db,
+        business_id,
+        created_at,
+        &format!("Auto-post Sales Return {doc_no}"),
+        "SALES_RETURN",
+        Some(&return_id.to_string()),
+        Some(&idem_key),
+        &lines,
+    )
+}
+
+/// Resolves a `purchase_returns.id` by its document number (`PRET-...`).
+pub fn find_purchase_return_id_by_doc_no(
+    db: &Database,
+    business_id: EntityId,
+    doc_number: &str,
+) -> Result<Option<EntityId>, StorageError> {
+    let bytes: Option<[u8; 16]> = db
+        .connection()
+        .query_row(
+            "SELECT id FROM purchase_returns
+             WHERE business_id = ?1 AND doc_number = ?2
+             LIMIT 1",
+            params![business_id.as_bytes().as_slice(), doc_number.trim()],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(bytes.map(EntityId::from_bytes))
+}
+
+/// Automatically posts a Purchase Return to the General Ledger (idempotent).
+///
+/// Mapping:
+/// - Dr `2000` Accounts Payable = `credit_total_minor`
+/// - Cr `1300` Inventory Asset  = `credit_total_minor`
+pub fn post_purchase_return_to_gl(
+    db: &mut Database,
+    business_id: EntityId,
+    purchase_return_id: EntityId,
+) -> Result<JournalEntrySummary, StorageError> {
+    let idem_key = format!("auto-pret-{purchase_return_id}");
+    if let Some(existing) = find_existing_journal(db, business_id, &idem_key)? {
+        return Ok(existing);
+    }
+
+    let row: Option<(String, i64, i64, i64)> = db
+        .connection()
+        .query_row(
+            "SELECT doc_number, credit_total_minor, tax_minor, created_at
+             FROM purchase_returns WHERE id = ?1 AND business_id = ?2",
+            params![
+                purchase_return_id.as_bytes().as_slice(),
+                business_id.as_bytes().as_slice()
+            ],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .optional()?;
+    let Some((doc_no, credit_total_minor, tax_minor, created_at)) = row else {
+        return Err(StorageError::NotFound(
+            "Purchase return not found.".to_owned(),
+        ));
+    };
+    if credit_total_minor <= 0 {
+        return Err(StorageError::Conflict(format!(
+            "Purchase return '{doc_no}' credit total must be positive for GL posting."
+        )));
+    }
+
+    let rev_tax_minor = tax_minor.max(0).min(credit_total_minor);
+    let net_inv_minor = credit_total_minor.saturating_sub(rev_tax_minor);
+
+    let ap_acct = find_account_id_str(db, business_id, "2000")?;
+    let mut lines = vec![JournalLineInput {
+        account_id: ap_acct,
+        debit_minor: credit_total_minor,
+        credit_minor: 0,
+        memo: Some(format!("AP credit for {doc_no}")),
+    }];
+    if net_inv_minor > 0 {
+        let inv_acct = find_account_id_str(db, business_id, "1300")?;
+        lines.push(JournalLineInput {
+            account_id: inv_acct,
+            debit_minor: 0,
+            credit_minor: net_inv_minor,
+            memo: Some(format!("Inventory returned ({doc_no})")),
+        });
+    }
+    if rev_tax_minor > 0 {
+        let in_tax_acct = find_account_id_str(db, business_id, "1400")?;
+        lines.push(JournalLineInput {
+            account_id: in_tax_acct,
+            debit_minor: 0,
+            credit_minor: rev_tax_minor,
+            memo: Some(format!("Input tax reversal ({doc_no})")),
+        });
+    }
+
+    create_and_post_journal(
+        db,
+        business_id,
+        created_at,
+        &format!("Auto-post Purchase Return {doc_no}"),
+        "PURCHASE_RETURN",
+        Some(&purchase_return_id.to_string()),
+        Some(&idem_key),
+        &lines,
+    )
+}

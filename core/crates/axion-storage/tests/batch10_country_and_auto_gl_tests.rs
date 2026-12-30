@@ -19,7 +19,7 @@ fn open_temp_db() -> (Database, tempfile::TempDir) {
 #[test]
 fn country_identity_supports_gb_de_in_us_ca_and_preserves_legacy_eu_custom() {
     let (mut db, _dir) = open_temp_db();
-    assert_eq!(current_schema_version(&db).unwrap(), 19);
+    assert_eq!(current_schema_version(&db).unwrap(), 20);
     let biz = ensure_default_business(&mut db, "Batch10 Test", "USD", "UTC").unwrap();
 
     // Explicit ISO country codes distinct from legacy region_code

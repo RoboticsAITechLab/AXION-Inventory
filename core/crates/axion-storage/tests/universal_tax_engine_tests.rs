@@ -139,7 +139,7 @@ fn multicomponent_exclusive_inclusive_and_exempt_snapshots() {
     assert_eq!(ca_calc.total_minor, 22_400);
 
     // 4. Schema version & SQLite integrity
-    assert_eq!(current_schema_version(&db).unwrap(), 19);
+    assert_eq!(current_schema_version(&db).unwrap(), 20);
     let integrity: String = db
         .connection()
         .query_row("PRAGMA integrity_check;", [], |r| r.get(0))
