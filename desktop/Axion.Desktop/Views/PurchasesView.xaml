@@ -298,18 +298,18 @@
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Method *" Style="{StaticResource FieldLabelStyle}" />
-                  <ComboBox Width="135" Style="{StaticResource AxionComboBoxStyle}"
+                  <ComboBox AutomationProperties.AutomationId="Purchases_PayMethodCombo" Width="135" Style="{StaticResource AxionComboBoxStyle}"
                             ItemsSource="{Binding SupplierPaymentMethods}" SelectedItem="{Binding PayMethod}"
                             ToolTip="Payment method (Cash, Bank Transfer, Card, UPI, Cheque, Other)" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Amount *" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="105" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PayAmountText, UpdateSourceTrigger=PropertyChanged}"
+                  <TextBox AutomationProperties.AutomationId="Purchases_PayAmountText" Width="105" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PayAmountText, UpdateSourceTrigger=PropertyChanged}"
                            ToolTip="Total payment amount (integer minor units in Rust)" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Reference #" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="130" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PayReferenceText, UpdateSourceTrigger=PropertyChanged}"
+                  <TextBox AutomationProperties.AutomationId="Purchases_PayRefText" Width="130" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PayReferenceText, UpdateSourceTrigger=PropertyChanged}"
                            ToolTip="Optional bank transfer, UPI, or cheque reference number" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
@@ -323,7 +323,7 @@
                             ItemsSource="{Binding PurchaseInvoices}" SelectedValue="{Binding PayInvoiceId}" SelectedValuePath="Id" DisplayMemberPath="Label"
                             ToolTip="Optionally allocate this payment immediately to a supplier invoice" />
                 </StackPanel>
-                <Button Content="+ Record Payment" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordSupplierPaymentCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom"
+                <Button AutomationProperties.AutomationId="Purchases_RecordPaymentBtn" Content="+ Record Payment" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordSupplierPaymentCommand}" Margin="0,0,8,4" VerticalAlignment="Bottom"
                         ToolTip="Post a supplier payment and optionally allocate to the selected invoice" />
               </WrapPanel>
               <WrapPanel VerticalAlignment="Bottom">

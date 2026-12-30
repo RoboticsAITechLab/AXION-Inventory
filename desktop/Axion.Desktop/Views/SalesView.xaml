@@ -242,20 +242,20 @@
               <WrapPanel VerticalAlignment="Bottom" Margin="0,0,0,8">
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Payment Method" Style="{StaticResource FieldLabelStyle}" />
-                  <ComboBox Width="140" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}"
+                  <ComboBox AutomationProperties.AutomationId="Sales_PayMethodCombo" Width="140" Style="{StaticResource AxionComboBoxStyle}" ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding PaymentMethod}"
                             ToolTip="Select the payment method received from the customer" />
                 </StackPanel>
                 <StackPanel Margin="0,0,8,4">
                   <TextBlock Text="Payment Amount *" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="120" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PaymentAmountText, UpdateSourceTrigger=PropertyChanged}"
+                  <TextBox AutomationProperties.AutomationId="Sales_PayAmountText" Width="120" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PaymentAmountText, UpdateSourceTrigger=PropertyChanged}"
                            ToolTip="Enter partial or full payment amount (auto-fills remaining balance on selection)" />
                 </StackPanel>
                 <StackPanel Margin="0,0,10,4">
                   <TextBlock Text="Reference" Style="{StaticResource FieldLabelStyle}" />
-                  <TextBox Width="150" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PaymentReferenceText, UpdateSourceTrigger=PropertyChanged}"
+                  <TextBox AutomationProperties.AutomationId="Sales_PayRefText" Width="150" Style="{StaticResource AxionTextBoxStyle}" Text="{Binding PaymentReferenceText, UpdateSourceTrigger=PropertyChanged}"
                            ToolTip="Optional receipt, card, or bank transfer reference" />
                 </StackPanel>
-                <Button Content="Record Payment" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordPaymentCommand}"
+                <Button AutomationProperties.AutomationId="Sales_RecordPaymentBtn" Content="Record Payment" Style="{StaticResource PrimaryButtonStyle}" Command="{Binding RecordPaymentCommand}"
                         IsEnabled="{Binding SelectedInvoice, Converter={StaticResource ObjectNotNullToBoolConverter}}" Margin="0,0,8,4" VerticalAlignment="Bottom"
                         ToolTip="Record a partial or full payment against the selected invoice" />
                 <Button Content="Preview / PDF / Print" Style="{StaticResource SecondaryButtonStyle}" Click="OnPrintInvoiceClick"

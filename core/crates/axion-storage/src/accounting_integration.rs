@@ -215,6 +215,44 @@ pub fn post_sales_invoice_to_gl(
     )
 }
 
+/// Resolves the sales payment ID recorded for an invoice (preferring `idempotency_key`
+/// for deterministic retry matching, otherwise selecting the most recent payment).
+pub fn find_sales_payment_id(
+    db: &Database,
+    business_id: EntityId,
+    invoice_id: EntityId,
+    idempotency_key: Option<&str>,
+) -> Result<Option<EntityId>, StorageError> {
+    let conn = db.connection();
+    let bytes: Option<[u8; 16]> = if let Some(key) =
+        idempotency_key.filter(|k| !k.trim().is_empty())
+    {
+        conn.query_row(
+            "SELECT id FROM payments
+             WHERE business_id = ?1 AND direction = 'IN' AND reference_type = 'SALE' AND idempotency_key = ?2
+             LIMIT 1",
+            params![business_id.as_bytes().as_slice(), key],
+            |r| r.get(0),
+        )
+        .optional()?
+    } else {
+        None
+    };
+    let resolved = match bytes {
+        Some(b) => Some(b),
+        None => conn
+            .query_row(
+                "SELECT id FROM payments
+                 WHERE business_id = ?1 AND direction = 'IN' AND reference_type = 'SALE' AND reference_id = ?2
+                 ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                params![business_id.as_bytes().as_slice(), invoice_id.as_bytes().as_slice()],
+                |r| r.get(0),
+            )
+            .optional()?,
+    };
+    Ok(resolved.map(EntityId::from_bytes))
+}
+
 /// Automatically posts a Customer Payment (`payments.direction = 'IN'`) to the GL (idempotent).
 ///
 /// Mapping:

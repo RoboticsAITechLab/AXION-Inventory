@@ -507,7 +507,9 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "issue_sales_invoice"
         | "create_multiline_sales_return"
         | "create_sales_return" => Some("sales.create"),
-        "record_sales_invoice_payment" => Some("payments.create"),
+        "record_sales_invoice_payment" | "record_sales_invoice_payment_with_gl" => {
+            Some("payments.create")
+        }
 
         // Accounting & BI
         "list_accounts"

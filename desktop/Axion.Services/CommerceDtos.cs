@@ -208,9 +208,19 @@ public sealed record PoLineEditDto(
     [property: JsonPropertyName("discount_bps")] long DiscountBps,
     [property: JsonPropertyName("tax_rate_bps")] long TaxRateBps);
 
+public sealed record SalesPaymentResultDto(
+    [property: JsonPropertyName("invoice_status")] string InvoiceStatus,
+    [property: JsonPropertyName("payment_id")] string? PaymentId,
+    [property: JsonPropertyName("gl_post_status")] string? GlPostStatus = null,
+    [property: JsonPropertyName("gl_journal_doc_number")] string? GlJournalDocNumber = null,
+    [property: JsonPropertyName("gl_error")] string? GlError = null);
+
 public sealed record SupplierPaymentCreatedDto(
     [property: JsonPropertyName("id")] string Id,
-    [property: JsonPropertyName("doc_number")] string DocNumber);
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("gl_post_status")] string? GlPostStatus = null,
+    [property: JsonPropertyName("gl_journal_doc_number")] string? GlJournalDocNumber = null,
+    [property: JsonPropertyName("gl_error")] string? GlError = null);
 
 public sealed record SupplierPaymentDto(
     [property: JsonPropertyName("id")] string Id,

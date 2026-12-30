@@ -183,6 +183,12 @@ public sealed class AccountingService
     public Task<CoreResult<JournalEntryDto>> PostPurchaseInvoiceToGlAsync(string purchaseInvoiceId, CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<JournalEntryDto>(new { op = "post_purchase_invoice_to_gl", purchase_invoice_id = purchaseInvoiceId }, ct);
 
+    public Task<CoreResult<JournalEntryDto>> PostSalesPaymentToGlAsync(string paymentId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<JournalEntryDto>(new { op = "post_sales_payment_to_gl", payment_id = paymentId }, ct);
+
+    public Task<CoreResult<JournalEntryDto>> PostSupplierPaymentToGlAsync(string supplierPaymentId, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<JournalEntryDto>(new { op = "post_supplier_payment_to_gl", supplier_payment_id = supplierPaymentId }, ct);
+
     public Task<CoreResult<AccountingSettingsDto>> GetAccountingSettingsAsync(CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<AccountingSettingsDto>(new { op = "get_accounting_settings" }, ct);
 

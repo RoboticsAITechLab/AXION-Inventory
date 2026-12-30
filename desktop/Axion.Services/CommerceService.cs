@@ -162,6 +162,19 @@ public sealed class CommerceService
             idempotency_key = idempotencyKey
         }, ct);
 
+    public Task<CoreResult<SalesPaymentResultDto>> RecordSalesInvoicePaymentWithGlAsync(
+        string invoiceId, string method, string currencyCode, long amountMinor, string? externalRef, string idempotencyKey, CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<SalesPaymentResultDto>(new
+        {
+            op = "record_sales_invoice_payment_with_gl",
+            invoice_id = invoiceId,
+            method,
+            currency_code = currencyCode,
+            amount_minor = amountMinor,
+            external_ref = externalRef,
+            idempotency_key = idempotencyKey
+        }, ct);
+
     public Task<CoreResult<List<RequisitionDto>>> ListRequisitionsAsync(CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<RequisitionDto>>(new { op = "list_requisitions" }, ct);
 

@@ -48,9 +48,9 @@ pub use accounting::{
     set_accounting_period_status,
 };
 pub use accounting_integration::{
-    GstSummaryReport, get_auto_post_gl, get_gst_summary, post_purchase_invoice_to_gl,
-    post_sales_invoice_to_gl, post_sales_payment_to_gl, post_supplier_payment_to_gl,
-    set_auto_post_gl,
+    GstSummaryReport, find_sales_payment_id, get_auto_post_gl, get_gst_summary,
+    post_purchase_invoice_to_gl, post_sales_invoice_to_gl, post_sales_payment_to_gl,
+    post_supplier_payment_to_gl, set_auto_post_gl,
 };
 pub use backup::{
     BackupReport, create_verified_backup, restore_verified_backup, verify_backup_file,
