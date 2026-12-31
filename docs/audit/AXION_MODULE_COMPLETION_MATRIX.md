@@ -1,6 +1,6 @@
 # AXION Inventory — Module Completion Matrix
 
-Updated to reflect schema **v19** (`0001`–`0019`), Global Tax Engine, Batch 10 (Country Identity & Auto-GL for Invoices), Batch 11 (Payment & Settlement Auto-GL Orchestration), and Batch 12 (Returns & FIFO COGS Auto-GL + `ProductFormDialog` AutomationIds).
+Updated to reflect schema **v20** (`0001`–`0020`), Global Tax Engine, Batch 10 (Country Identity & Auto-GL for Invoices), Batch 11 (Payment & Settlement Auto-GL Orchestration), Batch 12 (Returns & FIFO COGS Auto-GL, Return Tax Accounting v20, Multi-Invoice `original_invoice_id`, `DEF-015`/`DEF-016` fixes), and Batch 13 (SO/PO-scoped Return Invoice Filtering & Inline Return GL Status Banners).
 
 | Module | UI | Backend | Database | Integration | Tests | Notes | Priority | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

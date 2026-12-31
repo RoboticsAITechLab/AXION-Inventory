@@ -377,6 +377,15 @@ enum Command {
         #[serde(default)]
         original_invoice_id: Option<String>,
     },
+    CreatePurchaseReturnWithGl {
+        grn_item_id: String,
+        quantity_scaled: i64,
+        unit_cost_minor: i64,
+        reason: String,
+        idempotency_key: Option<String>,
+        #[serde(default)]
+        original_invoice_id: Option<String>,
+    },
     ListPurchaseInvoices,
     CreatePurchaseInvoice {
         supplier_id: String,
@@ -390,6 +399,16 @@ enum Command {
     ListSalesReturns,
     ListReturnableFulfilments,
     CreateMultilineSalesReturn {
+        fulfilment_id: String,
+        lines: Vec<ReturnLineReq>,
+        refund_method: String,
+        reason: String,
+        #[serde(default)]
+        idempotency_key: Option<String>,
+        #[serde(default)]
+        original_invoice_id: Option<String>,
+    },
+    CreateMultilineSalesReturnWithGl {
         fulfilment_id: String,
         lines: Vec<ReturnLineReq>,
         refund_method: String,
@@ -1243,6 +1262,7 @@ struct SalesInvoiceDto {
     total_minor: i64,
     paid_minor: i64,
     created_at: i64,
+    so_id: Option<String>,
 }
 
 impl From<SalesInvoiceSummary> for SalesInvoiceDto {
@@ -1256,6 +1276,7 @@ impl From<SalesInvoiceSummary> for SalesInvoiceDto {
             total_minor: i.total_minor,
             paid_minor: i.paid_minor,
             created_at: i.created_at,
+            so_id: i.so_id.map(|id| id.to_string()),
         }
     }
 }
@@ -1290,6 +1311,7 @@ struct GrnItemDto {
     product_name: String,
     accepted_scaled: i64,
     returned_scaled: i64,
+    po_id: String,
 }
 
 impl From<GrnItemSummary> for GrnItemDto {
@@ -1302,6 +1324,7 @@ impl From<GrnItemSummary> for GrnItemDto {
             product_name: g.product_name,
             accepted_scaled: g.accepted_scaled,
             returned_scaled: g.returned_scaled,
+            po_id: g.po_id.to_string(),
         }
     }
 }
@@ -1317,6 +1340,7 @@ struct PurchaseInvoiceDto {
     currency_code: String,
     total_minor: i64,
     paid_minor: i64,
+    po_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     gl_post_status: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1337,11 +1361,25 @@ impl From<PurchaseInvoiceSummary> for PurchaseInvoiceDto {
             currency_code: p.currency_code,
             total_minor: p.total_minor,
             paid_minor: p.paid_minor,
+            po_id: p.po_id.map(|id| id.to_string()),
             gl_post_status: None,
             gl_journal_doc_number: None,
             gl_error: None,
         }
     }
+}
+
+#[derive(Serialize)]
+struct ReturnGlResultDto {
+    doc_number: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    return_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_post_status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_journal_doc_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gl_error: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1413,6 +1451,7 @@ struct ReturnableFulfilmentLineDto {
     fulfilment_id: String,
     fulfilment_doc_no: String,
     so_doc_no: String,
+    so_id: String,
     customer_name: String,
     product_id: String,
     sku: String,
@@ -1430,6 +1469,7 @@ impl From<axion_storage::ReturnableFulfilmentLine> for ReturnableFulfilmentLineD
             fulfilment_id: r.fulfilment_id.to_string(),
             fulfilment_doc_no: r.fulfilment_doc_no,
             so_doc_no: r.so_doc_no,
+            so_id: r.so_id.to_string(),
             customer_name: r.customer_name,
             product_id: r.product_id.to_string(),
             sku: r.sku,
@@ -1567,23 +1607,77 @@ fn auto_post_fulfilment_cogs(db: &mut Database, bid: EntityId, doc_no: &str) {
 }
 
 /// Best-effort Sales Return GL posting immediately after return creation when `auto_post_gl` is enabled.
-fn auto_post_sales_return(db: &mut Database, bid: EntityId, doc_no: &str) {
-    if !matches!(get_auto_post_gl(db, bid), Ok(true)) {
-        return;
-    }
-    if let Ok(Some(rid)) = find_sales_return_id_by_doc_no(db, bid, doc_no) {
-        let _ = post_sales_return_to_gl(db, bid, rid);
-    }
+fn auto_post_sales_return(
+    db: &mut Database,
+    bid: EntityId,
+    doc_no: &str,
+) -> (
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+) {
+    let rid = match find_sales_return_id_by_doc_no(db, bid, doc_no) {
+        Ok(Some(id)) => id,
+        Ok(None) => {
+            return (
+                None,
+                Some("FAILED".to_string()),
+                None,
+                Some("Sales return record could not be resolved for GL posting.".to_string()),
+            );
+        }
+        Err(e) => {
+            return (None, Some("FAILED".to_string()), None, Some(e.to_string()));
+        }
+    };
+    let rid_str = rid.to_string();
+    let (status, je_no, err) = match get_auto_post_gl(db, bid) {
+        Ok(true) => match post_sales_return_to_gl(db, bid, rid) {
+            Ok(je) => (Some("POSTED".to_string()), Some(je.doc_number), None),
+            Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+        },
+        Ok(false) => (Some("SKIPPED".to_string()), None, None),
+        Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+    };
+    (Some(rid_str), status, je_no, err)
 }
 
 /// Best-effort Purchase Return GL posting immediately after return creation when `auto_post_gl` is enabled.
-fn auto_post_purchase_return(db: &mut Database, bid: EntityId, doc_no: &str) {
-    if !matches!(get_auto_post_gl(db, bid), Ok(true)) {
-        return;
-    }
-    if let Ok(Some(rid)) = find_purchase_return_id_by_doc_no(db, bid, doc_no) {
-        let _ = post_purchase_return_to_gl(db, bid, rid);
-    }
+fn auto_post_purchase_return(
+    db: &mut Database,
+    bid: EntityId,
+    doc_no: &str,
+) -> (
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+) {
+    let rid = match find_purchase_return_id_by_doc_no(db, bid, doc_no) {
+        Ok(Some(id)) => id,
+        Ok(None) => {
+            return (
+                None,
+                Some("FAILED".to_string()),
+                None,
+                Some("Purchase return record could not be resolved for GL posting.".to_string()),
+            );
+        }
+        Err(e) => {
+            return (None, Some("FAILED".to_string()), None, Some(e.to_string()));
+        }
+    };
+    let rid_str = rid.to_string();
+    let (status, je_no, err) = match get_auto_post_gl(db, bid) {
+        Ok(true) => match post_purchase_return_to_gl(db, bid, rid) {
+            Ok(je) => (Some("POSTED".to_string()), Some(je.doc_number), None),
+            Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+        },
+        Ok(false) => (Some("SKIPPED".to_string()), None, None),
+        Err(e) => (Some("FAILED".to_string()), None, Some(e.to_string())),
+    };
+    (Some(rid_str), status, je_no, err)
 }
 
 fn parse_id(raw: &str, field: &str) -> Result<EntityId, (i32, String)> {
@@ -2621,8 +2715,49 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 orig_inv,
             ) {
                 Ok(doc_no) => {
-                    auto_post_purchase_return(&mut state.db, bid, &doc_no);
+                    let _ = auto_post_purchase_return(&mut state.db, bid, &doc_no);
                     ok_json(doc_no)
+                }
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::CreatePurchaseReturnWithGl {
+            grn_item_id,
+            quantity_scaled,
+            unit_cost_minor,
+            reason,
+            idempotency_key,
+            original_invoice_id,
+        } => {
+            let gid = match parse_id(&grn_item_id, "grn_item_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let orig_inv = match parse_opt_id(original_invoice_id.as_deref(), "original_invoice_id")
+            {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            match create_purchase_return_with_invoice(
+                &mut state.db,
+                bid,
+                gid,
+                quantity_scaled,
+                unit_cost_minor,
+                &reason,
+                idempotency_key.as_deref(),
+                orig_inv,
+            ) {
+                Ok(doc_no) => {
+                    let (return_id, gl_post_status, gl_journal_doc_number, gl_error) =
+                        auto_post_purchase_return(&mut state.db, bid, &doc_no);
+                    ok_json(ReturnGlResultDto {
+                        doc_number: doc_no,
+                        return_id,
+                        gl_post_status,
+                        gl_journal_doc_number,
+                        gl_error,
+                    })
                 }
                 Err(e) => map_storage_err(e),
             }
@@ -2729,8 +2864,62 @@ fn dispatch_json(state: &mut EngineState, req_json: &str) -> (i32, String) {
                 orig_inv,
             ) {
                 Ok(doc_no) => {
-                    auto_post_sales_return(&mut state.db, bid, &doc_no);
+                    let _ = auto_post_sales_return(&mut state.db, bid, &doc_no);
                     ok_json(doc_no)
+                }
+                Err(e) => map_storage_err(e),
+            }
+        }
+        Command::CreateMultilineSalesReturnWithGl {
+            fulfilment_id,
+            lines,
+            refund_method,
+            reason,
+            idempotency_key,
+            original_invoice_id,
+        } => {
+            let fid = match parse_id(&fulfilment_id, "fulfilment_id") {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let orig_inv = match parse_opt_id(original_invoice_id.as_deref(), "original_invoice_id")
+            {
+                Ok(v) => v,
+                Err(e) => return e,
+            };
+            let mut parsed = Vec::with_capacity(lines.len());
+            for l in lines {
+                let pid = match parse_id(&l.product_id, "product_id") {
+                    Ok(v) => v,
+                    Err(e) => return e,
+                };
+                parsed.push(axion_storage::ReturnLineInput {
+                    product_id: pid,
+                    quantity_scaled: l.quantity_scaled,
+                    refund_minor: l.refund_minor,
+                    restock: l.restock,
+                });
+            }
+            match create_multiline_sales_return_with_invoice(
+                &mut state.db,
+                bid,
+                fid,
+                &parsed,
+                &refund_method,
+                &reason,
+                idempotency_key.as_deref(),
+                orig_inv,
+            ) {
+                Ok(doc_no) => {
+                    let (return_id, gl_post_status, gl_journal_doc_number, gl_error) =
+                        auto_post_sales_return(&mut state.db, bid, &doc_no);
+                    ok_json(ReturnGlResultDto {
+                        doc_number: doc_no,
+                        return_id,
+                        gl_post_status,
+                        gl_journal_doc_number,
+                        gl_error,
+                    })
                 }
                 Err(e) => map_storage_err(e),
             }

@@ -1544,6 +1544,8 @@ pub struct SalesInvoiceSummary {
     pub paid_minor: i64,
     /// Creation timestamp (UTC ms).
     pub created_at: i64,
+    /// Optional linked Sales Order UUIDv7.
+    pub so_id: Option<EntityId>,
 }
 
 /// Lists sales orders for the business.
@@ -1582,13 +1584,14 @@ pub fn list_sales_invoices(
     business_id: EntityId,
 ) -> Result<Vec<SalesInvoiceSummary>, StorageError> {
     let mut stmt = db.connection().prepare(
-        "SELECT si.id, si.doc_number, c.name, si.status, si.currency_code, si.total_minor, si.paid_minor, si.created_at
+        "SELECT si.id, si.doc_number, c.name, si.status, si.currency_code, si.total_minor, si.paid_minor, si.created_at, si.so_id
          FROM sales_invoices si
          LEFT JOIN customers c ON c.id = si.customer_id
          WHERE si.business_id = ?1
          ORDER BY si.created_at DESC",
     )?;
     let rows = stmt.query_map([business_id.as_bytes().as_slice()], |r| {
+        let so_id_b: Option<Vec<u8>> = r.get(8)?;
         Ok(SalesInvoiceSummary {
             id: read_id(r.get(0)?)?,
             doc_number: r.get(1)?,
@@ -1598,6 +1601,7 @@ pub fn list_sales_invoices(
             total_minor: r.get(5)?,
             paid_minor: r.get(6)?,
             created_at: r.get(7)?,
+            so_id: so_id_b.map(read_id).transpose()?,
         })
     })?;
     let mut out = Vec::new();
@@ -1821,6 +1825,8 @@ pub struct GrnItemSummary {
     pub accepted_scaled: i64,
     /// Already returned quantity scaled.
     pub returned_scaled: i64,
+    /// Parent Purchase Order UUIDv7.
+    pub po_id: EntityId,
 }
 
 /// Lists GRN items with remaining returnable quantities.
@@ -1829,7 +1835,7 @@ pub fn list_grn_items(
     business_id: EntityId,
 ) -> Result<Vec<GrnItemSummary>, StorageError> {
     let mut stmt = db.connection().prepare(
-        "SELECT g.id, g.doc_number, gi.id, gi.product_id, p.name, gi.accepted_scaled, gi.returned_scaled
+        "SELECT g.id, g.doc_number, gi.id, gi.product_id, p.name, gi.accepted_scaled, gi.returned_scaled, g.po_id
          FROM goods_receipt_items gi
          INNER JOIN goods_receipts g ON g.id = gi.grn_id
          INNER JOIN products p ON p.id = gi.product_id
@@ -1845,6 +1851,7 @@ pub fn list_grn_items(
             product_name: r.get(4)?,
             accepted_scaled: r.get(5)?,
             returned_scaled: r.get(6)?,
+            po_id: read_id(r.get(7)?)?,
         })
     })?;
     let mut out = Vec::new();
@@ -2176,6 +2183,8 @@ pub struct PurchaseInvoiceSummary {
     pub total_minor: i64,
     /// Paid minor units.
     pub paid_minor: i64,
+    /// Optional linked Purchase Order UUIDv7.
+    pub po_id: Option<EntityId>,
 }
 
 /// Registers a supplier invoice and computes automatic 3-way match status (PO <-> GRN <-> Invoice).
@@ -2268,6 +2277,7 @@ pub fn create_purchase_invoice(
             currency_code: currency.code().to_owned(),
             total_minor: total_minor.max(0),
             paid_minor: 0,
+            po_id,
         })
     })
 }
@@ -2279,13 +2289,14 @@ pub fn list_purchase_invoices(
 ) -> Result<Vec<PurchaseInvoiceSummary>, StorageError> {
     let mut stmt = db.connection().prepare(
         "SELECT pi.id, pi.doc_number, pi.supplier_invoice_no, s.name, pi.status, pi.match_status,
-                pi.currency_code, pi.total_minor, pi.paid_minor
+                pi.currency_code, pi.total_minor, pi.paid_minor, pi.po_id
          FROM purchase_invoices pi
          INNER JOIN suppliers s ON s.id = pi.supplier_id
          WHERE pi.business_id = ?1
          ORDER BY pi.created_at DESC",
     )?;
     let rows = stmt.query_map([business_id.as_bytes().as_slice()], |r| {
+        let po_id_b: Option<Vec<u8>> = r.get(9)?;
         Ok(PurchaseInvoiceSummary {
             id: read_id(r.get(0)?)?,
             doc_number: r.get(1)?,
@@ -2296,6 +2307,7 @@ pub fn list_purchase_invoices(
             currency_code: r.get(6)?,
             total_minor: r.get(7)?,
             paid_minor: r.get(8)?,
+            po_id: po_id_b.map(read_id).transpose()?,
         })
     })?;
     let mut out = Vec::new();

@@ -482,6 +482,7 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "set_product_hsn_sac"
         | "create_requisition"
         | "create_purchase_return"
+        | "create_purchase_return_with_gl"
         | "create_purchase_invoice" => Some("procurement.create"),
         "update_requisition_status" | "transition_po_status" => Some("procurement.approve"),
 
@@ -506,6 +507,7 @@ fn required_permission_for_op(op: &str) -> Option<&'static str> {
         | "fulfil_sales_order_line"
         | "issue_sales_invoice"
         | "create_multiline_sales_return"
+        | "create_multiline_sales_return_with_gl"
         | "create_sales_return" => Some("sales.create"),
         "record_sales_invoice_payment" | "record_sales_invoice_payment_with_gl" => {
             Some("payments.create")

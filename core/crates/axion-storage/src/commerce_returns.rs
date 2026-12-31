@@ -100,6 +100,8 @@ pub struct ReturnableFulfilmentLine {
     pub fulfilment_doc_no: String,
     /// Original sales order document number (e.g. `SO-00001`).
     pub so_doc_no: String,
+    /// Original sales order UUIDv7.
+    pub so_id: EntityId,
     /// Customer display name (or `Walk-in Customer`).
     pub customer_name: String,
     /// Product UUIDv7.
@@ -843,6 +845,7 @@ pub fn list_returnable_fulfilments(
             f.id,
             f.doc_number,
             so.doc_number,
+            so.id,
             COALESCE(c.name, 'Walk-in Customer'),
             fi.product_id,
             p.sku,
@@ -872,19 +875,20 @@ pub fn list_returnable_fulfilments(
          ORDER BY f.dispatch_date_ms DESC, f.doc_number DESC",
     )?;
     let rows = stmt.query_map([business_id.as_bytes().as_slice()], |r| {
-        let fulfilled_scaled: i64 = r.get(8)?;
-        let returned_scaled: i64 = r.get(9)?;
-        let trace_count: i64 = r.get(10)?;
+        let fulfilled_scaled: i64 = r.get(9)?;
+        let returned_scaled: i64 = r.get(10)?;
+        let trace_count: i64 = r.get(11)?;
         let remaining = fulfilled_scaled.saturating_sub(returned_scaled).max(0);
         Ok(ReturnableFulfilmentLine {
             fulfilment_id: read_id(r.get(0)?)?,
             fulfilment_doc_no: r.get(1)?,
             so_doc_no: r.get(2)?,
-            customer_name: r.get(3)?,
-            product_id: read_id(r.get(4)?)?,
-            sku: r.get(5)?,
-            product_name: r.get(6)?,
-            fulfilled_at_ms: r.get(7)?,
+            so_id: read_id(r.get(3)?)?,
+            customer_name: r.get(4)?,
+            product_id: read_id(r.get(5)?)?,
+            sku: r.get(6)?,
+            product_name: r.get(7)?,
+            fulfilled_at_ms: r.get(8)?,
             fulfilled_scaled,
             returned_scaled,
             remaining_returnable_scaled: remaining,

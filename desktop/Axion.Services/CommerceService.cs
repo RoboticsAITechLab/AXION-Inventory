@@ -213,6 +213,25 @@ public sealed class CommerceService
             original_invoice_id = originalInvoiceId
         }, ct);
 
+    public Task<CoreResult<ReturnGlResultDto>> CreatePurchaseReturnWithGlAsync(
+        string grnItemId,
+        long quantityScaled,
+        long unitCostMinor,
+        string reason,
+        string idempotencyKey,
+        string? originalInvoiceId = null,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<ReturnGlResultDto>(new
+        {
+            op = "create_purchase_return_with_gl",
+            grn_item_id = grnItemId,
+            quantity_scaled = quantityScaled,
+            unit_cost_minor = unitCostMinor,
+            reason,
+            idempotency_key = idempotencyKey,
+            original_invoice_id = originalInvoiceId
+        }, ct);
+
     public Task<CoreResult<List<PurchaseInvoiceDto>>> ListPurchaseInvoicesAsync(CancellationToken ct = default) =>
         _session.ExecuteCommandAsync<List<PurchaseInvoiceDto>>(new { op = "list_purchase_invoices" }, ct);
 
@@ -246,6 +265,25 @@ public sealed class CommerceService
         _session.ExecuteCommandAsync<string>(new
         {
             op = "create_multiline_sales_return",
+            fulfilment_id = fulfilmentId,
+            lines,
+            refund_method = refundMethod,
+            reason,
+            idempotency_key = idempotencyKey,
+            original_invoice_id = originalInvoiceId
+        }, ct);
+
+    public Task<CoreResult<ReturnGlResultDto>> CreateMultilineSalesReturnWithGlAsync(
+        string fulfilmentId,
+        IReadOnlyList<ReturnLineRequestDto> lines,
+        string refundMethod,
+        string reason,
+        string idempotencyKey,
+        string? originalInvoiceId = null,
+        CancellationToken ct = default) =>
+        _session.ExecuteCommandAsync<ReturnGlResultDto>(new
+        {
+            op = "create_multiline_sales_return_with_gl",
             fulfilment_id = fulfilmentId,
             lines,
             refund_method = refundMethod,

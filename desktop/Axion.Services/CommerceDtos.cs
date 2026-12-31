@@ -111,7 +111,8 @@ public sealed record SalesInvoiceDto(
     [property: JsonPropertyName("currency_code")] string CurrencyCode,
     [property: JsonPropertyName("total_minor")] long TotalMinor,
     [property: JsonPropertyName("paid_minor")] long PaidMinor,
-    [property: JsonPropertyName("created_at")] long CreatedAt)
+    [property: JsonPropertyName("created_at")] long CreatedAt,
+    [property: JsonPropertyName("so_id")] string? SoId = null)
 {
     public string CustomerDisplay => CustomerName ?? "Walk-in";
     public string FormattedTotal => $"{CurrencyCode} {TotalMinor / 100.0m:F2}";
@@ -169,7 +170,8 @@ public sealed record GrnItemDto(
     [property: JsonPropertyName("product_id")] string ProductId,
     [property: JsonPropertyName("product_name")] string ProductName,
     [property: JsonPropertyName("accepted_scaled")] long AcceptedScaled,
-    [property: JsonPropertyName("returned_scaled")] long ReturnedScaled)
+    [property: JsonPropertyName("returned_scaled")] long ReturnedScaled,
+    [property: JsonPropertyName("po_id")] string PoId = "")
 {
     public long EligibleReturnScaled => Math.Max(0, AcceptedScaled - ReturnedScaled);
     public string AcceptedDisplay => $"{AcceptedScaled / 10_000.0m:0.####}";
@@ -187,6 +189,7 @@ public sealed record PurchaseInvoiceDto(
     [property: JsonPropertyName("currency_code")] string CurrencyCode,
     [property: JsonPropertyName("total_minor")] long TotalMinor,
     [property: JsonPropertyName("paid_minor")] long PaidMinor,
+    [property: JsonPropertyName("po_id")] string? PoId = null,
     [property: JsonPropertyName("gl_post_status")] string? GlPostStatus = null,
     [property: JsonPropertyName("gl_journal_doc_number")] string? GlJournalDocNumber = null,
     [property: JsonPropertyName("gl_error")] string? GlError = null)
@@ -196,6 +199,13 @@ public sealed record PurchaseInvoiceDto(
     public string FormattedDue => $"{CurrencyCode} {Math.Max(0, TotalMinor - PaidMinor) / 100.0m:F2}";
     public string Label => $"{DocNumber} ({SupplierInvoiceNo}) — {SupplierName} [Due: {FormattedDue}]";
 }
+
+public sealed record ReturnGlResultDto(
+    [property: JsonPropertyName("doc_number")] string DocNumber,
+    [property: JsonPropertyName("return_id")] string? ReturnId = null,
+    [property: JsonPropertyName("gl_post_status")] string? GlPostStatus = null,
+    [property: JsonPropertyName("gl_journal_doc_number")] string? GlJournalDocNumber = null,
+    [property: JsonPropertyName("gl_error")] string? GlError = null);
 
 public sealed record SupplierAllocationInputDto(
     [property: JsonPropertyName("purchase_invoice_id")] string PurchaseInvoiceId,
@@ -287,6 +297,7 @@ public sealed record ReturnableFulfilmentLineDto(
     [property: JsonPropertyName("fulfilment_id")] string FulfilmentId,
     [property: JsonPropertyName("fulfilment_doc_no")] string FulfilmentDocNo,
     [property: JsonPropertyName("so_doc_no")] string SoDocNo,
+    [property: JsonPropertyName("so_id")] string SoId,
     [property: JsonPropertyName("customer_name")] string CustomerName,
     [property: JsonPropertyName("product_id")] string ProductId,
     [property: JsonPropertyName("sku")] string Sku,

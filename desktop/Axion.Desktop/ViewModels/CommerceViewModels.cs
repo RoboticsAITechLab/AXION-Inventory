@@ -1481,16 +1481,7 @@ public sealed partial class PurchasesViewModel : ObservableObject
         {
             _allPurchaseInvoices.AddRange(pinvRes.Data);
         }
-        var eligiblePinvs = _allPurchaseInvoices
-            .Where(i => !string.Equals(i.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase))
-            .Select(i => new LookupOption(i.Id, $"{i.DocNumber} ({i.SupplierInvoiceNo}) — {i.FormattedTotal}"))
-            .ToList();
-        EligiblePurchaseReturnInvoices.Clear();
-        foreach (var opt in eligiblePinvs)
-        {
-            EligiblePurchaseReturnInvoices.Add(opt);
-        }
-        SelectedPurchaseReturnInvoiceId = eligiblePinvs.Count == 1 ? eligiblePinvs[0].Id : null;
+        RefreshEligiblePurchaseReturnInvoices(SelectedGrnItem);
         PurchaseOrderOptions.Clear();
         foreach (var o in _allOrders)
         {
@@ -1576,6 +1567,31 @@ public sealed partial class PurchasesViewModel : ObservableObject
         await RefreshAsync();
     }
 
+    partial void OnSelectedGrnItemChanged(GrnItemDto? value)
+    {
+        RefreshEligiblePurchaseReturnInvoices(value);
+    }
+
+    private void RefreshEligiblePurchaseReturnInvoices(GrnItemDto? grnItem)
+    {
+        EligiblePurchaseReturnInvoices.Clear();
+        if (grnItem is null || string.IsNullOrWhiteSpace(grnItem.PoId))
+        {
+            SelectedPurchaseReturnInvoiceId = null;
+            return;
+        }
+        var eligiblePinvs = _allPurchaseInvoices
+            .Where(i => string.Equals(i.PoId, grnItem.PoId, StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(i.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase))
+            .Select(i => new LookupOption(i.Id, $"{i.DocNumber} ({i.SupplierInvoiceNo}) — {i.FormattedTotal}"))
+            .ToList();
+        foreach (var opt in eligiblePinvs)
+        {
+            EligiblePurchaseReturnInvoices.Add(opt);
+        }
+        SelectedPurchaseReturnInvoiceId = eligiblePinvs.Count == 1 ? eligiblePinvs[0].Id : null;
+    }
+
     [RelayCommand]
     private async Task CreatePurchaseReturnAsync()
     {
@@ -1589,20 +1605,27 @@ public sealed partial class PurchasesViewModel : ObservableObject
             ErrorMessage = "Enter a valid positive return quantity and reason.";
             return;
         }
-        var res = await _commerce.CreatePurchaseReturnAsync(
+        var res = await _commerce.CreatePurchaseReturnWithGlAsync(
             SelectedGrnItem.GrnItemId,
             (long)Math.Round(q * 10_000m),
             0,
             ReturnReason,
             Guid.NewGuid().ToString("N"),
             SelectedPurchaseReturnInvoiceId);
-        if (!res.IsSuccess)
+        if (!res.IsSuccess || res.Data is null)
         {
             ErrorMessage = res.Error?.Message;
             return;
         }
         ReturnReason = string.Empty;
-        StatusMessage = $"Recorded purchase return {res.Data}; stock deducted.";
+        var glSuffix = res.Data.GlPostStatus switch
+        {
+            "POSTED" => $" | GL: {res.Data.GlJournalDocNumber} (POSTED)",
+            "SKIPPED" => " | GL: skipped (auto-post disabled)",
+            "FAILED" => $" | GL FAILED: {res.Data.GlError}",
+            _ => string.Empty
+        };
+        StatusMessage = $"Recorded purchase return {res.Data.DocNumber}; stock deducted.{glSuffix}";
         await RefreshAsync();
     }
 
@@ -2132,9 +2155,31 @@ public sealed partial class SalesViewModel : ObservableObject
     [ObservableProperty] private SalesReturnDto? _selectedSalesReturn;
     [ObservableProperty] private SalesReturnDetailDto? _selectedSalesReturnDetail;
 
+    private void RefreshEligibleSalesReturnInvoices(ReturnableFulfilmentLineDto? fulfilment)
+    {
+        EligibleSalesReturnInvoices.Clear();
+        if (fulfilment is null || string.IsNullOrWhiteSpace(fulfilment.SoId))
+        {
+            SelectedSalesReturnInvoiceId = null;
+            return;
+        }
+        var eligibleSinvs = _allInvoices
+            .Where(i => string.Equals(i.SoId, fulfilment.SoId, StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(i.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase) &&
+                        !string.Equals(i.Status, "VOID", StringComparison.OrdinalIgnoreCase))
+            .Select(i => new LookupOption(i.Id, $"{i.DocNumber} — {i.CustomerDisplay} — {i.FormattedTotal}"))
+            .ToList();
+        foreach (var opt in eligibleSinvs)
+        {
+            EligibleSalesReturnInvoices.Add(opt);
+        }
+        SelectedSalesReturnInvoiceId = eligibleSinvs.Count == 1 ? eligibleSinvs[0].Id : null;
+    }
+
     partial void OnSelectedReturnableFulfilmentChanged(ReturnableFulfilmentLineDto? value)
     {
         ReturnLineEditors.Clear();
+        RefreshEligibleSalesReturnInvoices(value);
         if (value is null)
         {
             return;
@@ -2266,17 +2311,7 @@ public sealed partial class SalesViewModel : ObservableObject
         {
             _allInvoices.AddRange(invRes.Data);
         }
-        var eligibleSinvs = _allInvoices
-            .Where(i => !string.Equals(i.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase) &&
-                        !string.Equals(i.Status, "VOID", StringComparison.OrdinalIgnoreCase))
-            .Select(i => new LookupOption(i.Id, $"{i.DocNumber} — {i.CustomerDisplay} — {i.FormattedTotal}"))
-            .ToList();
-        EligibleSalesReturnInvoices.Clear();
-        foreach (var opt in eligibleSinvs)
-        {
-            EligibleSalesReturnInvoices.Add(opt);
-        }
-        SelectedSalesReturnInvoiceId = eligibleSinvs.Count == 1 ? eligibleSinvs[0].Id : null;
+        RefreshEligibleSalesReturnInvoices(SelectedReturnableFulfilment);
         ApplyInvoiceFilter();
 
         var fulRes = await _commerce.ListReturnableFulfilmentsAsync();
@@ -2371,22 +2406,29 @@ public sealed partial class SalesViewModel : ObservableObject
         try
         {
             var idemKey = $"ui-ret-{Guid.NewGuid():N}";
-            var res = await _commerce.CreateMultilineSalesReturnAsync(
+            var res = await _commerce.CreateMultilineSalesReturnWithGlAsync(
                 header.FulfilmentId,
                 reqLines,
                 PaymentMethod,
                 ReturnReason.Trim(),
                 idemKey,
                 SelectedSalesReturnInvoiceId);
-            if (!res.IsSuccess)
+            if (!res.IsSuccess || res.Data is null)
             {
                 ErrorMessage = res.Error?.Message ?? "Failed to record multi-line sales return.";
                 return;
             }
             var restockedCount = reqLines.Count(l => l.Restock);
             var nonRestockedCount = reqLines.Count - restockedCount;
+            var glSuffix = res.Data.GlPostStatus switch
+            {
+                "POSTED" => $" | GL: {res.Data.GlJournalDocNumber} (POSTED)",
+                "SKIPPED" => " | GL: skipped (auto-post disabled)",
+                "FAILED" => $" | GL FAILED: {res.Data.GlError}",
+                _ => string.Empty
+            };
             ReturnReason = string.Empty;
-            StatusMessage = $"Sales return {res.Data} recorded against {header.FulfilmentDocNo} ({reqLines.Count} line(s): {restockedCount} restocked, {nonRestockedCount} non-restocked).";
+            StatusMessage = $"Sales return {res.Data.DocNumber} recorded against {header.FulfilmentDocNo} ({reqLines.Count} line(s): {restockedCount} restocked, {nonRestockedCount} non-restocked).{glSuffix}";
             await RefreshAsync();
         }
         finally
